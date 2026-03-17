@@ -22,7 +22,9 @@ module.exports = (sequelize, DataTypes) => {
             defaultValue: true
         }
     }, {
-        timestamps: true
+        timestamps: true,
+        underscored: true
+
     });
 
     return SubCategory;
