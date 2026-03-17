@@ -1,0 +1,947 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:inventory/models/security/app_user_model.dart';
+import 'package:inventory/screens/reports/return_report_screen.dart';
+import 'package:syncfusion_flutter_charts/charts.dart';
+
+import '../../controllers/dashboard/dashboard_controller.dart'
+    as UserProfiledata;
+import '../../controllers/reports/inventory_dashboard_controller.dart';
+import '../../controllers/settings/notification_services.dart';
+import '../../core/api/api_client.dart';
+import '../../core/auth/token_storage.dart';
+import '../../models/auth/permission_service.dart';
+import '../auth/inventorylogin.dart' show InventoryLoginScreen;
+import '../auth/usermanagementinv.dart';
+import '../inventory/damageiteminv.dart';
+import '../inventory/issuescreen.dart';
+import '../inventory/itemmasterinv.dart';
+import '../inventory/purchaseorderinv.dart';
+import '../inventory/receiving.dart';
+import '../inventory/requestiteminv.dart';
+import '../inventory/returnissueitem.dart';
+import '../inventory/suppliermaster.dart';
+import '../modify/purchase_modify.dart';
+import '../modify/receiving_modify.dart';
+import '../modify/request_modify.dart';
+import '../modify/stock_out_modify.dart';
+import '../reports/closingreportinv.dart';
+import '../reports/damage_report_screen.dart';
+import '../reports/damagereportinv.dart';
+import '../reports/purchasereport.dart';
+import '../reports/request_report_screen.dart';
+import '../reports/stockbalance.dart';
+import '../reports/stockinreport.dart';
+import '../reports/stockoutreportfo.dart';
+import '../reports/supplierpayment.dart';
+import '../settings/helpinv.dart';
+import '../settings/numberingfo.dart';
+import '../settings/propertyinfoinv.dart';
+import '../settings/stocklocationinv.dart';
+import 'notification_screen.dart';
+
+class UserInventoryDashboard extends StatefulWidget {
+  const UserInventoryDashboard({super.key});
+
+  @override
+  State<UserInventoryDashboard> createState() => _UserInventoryDashboardState();
+}
+
+class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
+  // USER SESSION
+
+  final DateTime _loginTime =
+      DateTime.now().subtract(const Duration(hours: 3, minutes: 20));
+
+  UserProfile? user;
+  // 🔥 SUPPLIER FINANCE DATA
+  // KPI
+  int todayIn = 24;
+  int todayOut = 31;
+  int lowStock = 12;
+  double stockValue = 642300;
+
+  // DATA
+  List<String> lowStockItems = [];
+  List<_TxnDay> issueReceive7 = [];
+  List<_DeptIssue> deptIssue = [];
+  List<_DamageDay> damage7 = [];
+  List<_CategoryStock> categoryStock = [];
+  List<_SupplierPayment> supplierPayments = [];
+  List<_UnpaidSupplier> unpaidSuppliers = [];
+  Timer? _notificationTimer;
+  final InventoryDashboardController dashboardCtrl =
+      InventoryDashboardController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDashboard();
+    loadUser();
+  }
+
+  Future<void> loadUser() async {
+    final u = await UserProfiledata.load();
+    try {
+      setState(() {
+        user = u;
+      });
+
+      var token = await TokenStorage.read();
+
+      final bool isTokenValid = token != null && !TokenStorage.isExpired(token);
+
+      if (!isTokenValid) {
+        return;
+      }
+
+      _notificationTimer?.cancel(); // prevent duplicate timers
+
+      _notificationTimer =
+          Timer.periodic(const Duration(minutes: 1), (timer) async {
+        final bool isTokenValid = !TokenStorage.isExpired(token);
+        if (!isTokenValid) {
+          await TokenStorage.clear();
+          _notificationTimer?.cancel();
+          Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (context) => const InventoryLoginScreen()));
+          return;
+        }
+
+        final res = await ApiClient.get('/api/notifications');
+
+        for (final n in res['data']) {
+          if (n['is_read'] == false) {
+            NotificationService.show(n['id'], n['title'], n['message']);
+          }
+        }
+      });
+    } catch (e) {}
+  }
+
+  Future<void> _loadDashboard() async {
+    final data = await dashboardCtrl.load();
+
+    setState(() {
+      // KPI
+      todayIn = int.parse(data['kpis']['todayIn'].toString());
+      todayOut = int.parse(data['kpis']['todayOut'].toString());
+      lowStock = data['kpis']['lowStock'];
+      stockValue = data['kpis']['stockValue'].toDouble();
+
+      // Low stock list
+      lowStockItems = List<String>.from(data['lowStockItems']);
+
+      // Issue vs Receive
+      issueReceive7 = (data['issueReceive7Days'] as List)
+          .map((e) => _TxnDay(
+                e['day'],
+                double.parse(e['received']),
+                double.parse(e['issued']),
+              ))
+          .toList();
+
+      // Department issue
+      deptIssue = (data['departmentIssue'] as List)
+          .map((e) => _DeptIssue(
+                e['dept'] ?? "HK",
+                double.parse(e['qty'].toString()),
+              ))
+          .toList();
+
+      // Damage trend
+      damage7 = (data['damageTrend7Days'] as List)
+          .map((e) => _DamageDay(
+                e['day'],
+                double.parse(e['qty'].toString()),
+              ))
+          .toList();
+
+      // Category stock
+      categoryStock = (data['categoryStock'] as List)
+          .map((e) => _CategoryStock(
+                e['category'],
+                int.parse(e['percent'].toString()),
+              ))
+          .toList();
+
+      // Supplier payments
+      supplierPayments = (data['supplierPayments'] as List)
+          .map((e) => _SupplierPayment(
+                e['supplier'],
+                double.parse(e['paid'].toString()),
+                double.parse(e['unpaid'].toString()),
+              ))
+          .toList();
+
+      // Unpaid suppliers
+      unpaidSuppliers = (data['unpaidSuppliers'] as List)
+          .map((e) => _UnpaidSupplier(
+                e['supplier'],
+                double.parse(e['amount'].toString()),
+              ))
+          .toList();
+    });
+  }
+
+  @override
+  void dispose() {
+    _notificationTimer?.cancel();
+    super.dispose();
+  }
+
+  String get sessionDuration {
+    final d = DateTime.now().difference(_loginTime);
+    return '${d.inHours}h ${d.inMinutes % 60}m';
+  }
+
+  // ================= UI =================
+  @override
+  Widget build(BuildContext context) {
+    final isWide = MediaQuery.of(context).size.width > 1000;
+
+    return Scaffold(
+      drawer: _buildInventoryDrawer(),
+      appBar: AppBar(
+        title: const Text('Inventory Dashboard'),
+        actions: [
+          IconButton(
+              tooltip: 'Refresh',
+              onPressed: () {
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (context) => const UserInventoryDashboard()));
+              },
+              icon: const Icon(Icons.refresh)),
+          IconButton(
+              tooltip: 'Notifications',
+              onPressed: () {
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (context) => const NotificationScreen()));
+              },
+              icon: const Icon(Icons.notifications_none)),
+          IconButton(
+              tooltip: 'Logout',
+              onPressed: () async {
+                await TokenStorage.clear();
+                _notificationTimer?.cancel();
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (context) => const InventoryLoginScreen()));
+              },
+              icon: const Icon(Icons.logout)),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            _kpiRow(),
+            const SizedBox(height: 12),
+
+            // ALERT
+            _lowStockAlert(),
+
+            const SizedBox(height: 12),
+
+            Expanded(
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          _card(_issueReceiveChart()),
+                          const SizedBox(height: 12),
+                          _card(_damageChart()),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    width: isWide ? 420 : 320,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          _card(_deptIssueChart()),
+                          const SizedBox(height: 12),
+                          _card(_categoryStockChart()),
+                          const SizedBox(height: 12),
+                          _card(_supplierPaidUnpaidChart()),
+                          const SizedBox(height: 12),
+                          _card(_supplierValueChart()),
+                          const SizedBox(height: 12),
+                          _card(_unpaidSupplierList()),
+                        ],
+                      ),
+                    ),
+                  )
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ================= SUPPLIER CHARTS =================
+
+  Widget _supplierPaidUnpaidChart() {
+    return SfCartesianChart(
+      title: const ChartTitle(text: 'Supplier Paid vs Unpaid'),
+      primaryXAxis: const CategoryAxis(),
+      legend: const Legend(isVisible: true),
+      series: [
+        ColumnSeries<_SupplierPayment, String>(
+          name: 'Paid',
+          dataSource: supplierPayments,
+          xValueMapper: (d, _) => d.supplier,
+          yValueMapper: (d, _) => d.paid,
+        ),
+        ColumnSeries<_SupplierPayment, String>(
+          name: 'Unpaid',
+          dataSource: supplierPayments,
+          xValueMapper: (d, _) => d.supplier,
+          yValueMapper: (d, _) => d.unpaid,
+        ),
+      ],
+    );
+  }
+
+  Widget _supplierValueChart() {
+    return SfCircularChart(
+      title: const ChartTitle(text: 'Supplier Value Share'),
+      legend: const Legend(isVisible: true),
+      series: [
+        DoughnutSeries<_SupplierPayment, String>(
+          dataSource: supplierPayments,
+          xValueMapper: (d, _) => d.supplier,
+          yValueMapper: (d, _) => d.paid + d.unpaid,
+          dataLabelSettings: const DataLabelSettings(isVisible: true),
+        ),
+      ],
+    );
+  }
+
+  Widget _unpaidSupplierList() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('⚠ Unpaid Suppliers',
+            style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        ...unpaidSuppliers.map(
+          (e) => ListTile(
+            leading: const Icon(Icons.warning_amber, color: Colors.red),
+            title: Text(e.supplier),
+            trailing: Text(
+              '₹${e.amount.toStringAsFixed(0)}',
+              style: const TextStyle(
+                  color: Colors.red, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ================= DRAWER =================
+  Widget _buildInventoryDrawer() {
+    // replace with logged-in user data
+    final userName = user?.username ?? "";
+    final userRole = user?.role ?? "";
+    final userEmail = user?.name ?? "";
+    final hotelName = user?.propertyName ?? "";
+
+    return Drawer(
+      child: ListView(
+        children: [
+          // ================= HEADER =================
+          UserAccountsDrawerHeader(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primaryContainer,
+            ),
+            currentAccountPicture: CircleAvatar(
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                child: userName.isNotEmpty
+                    ? Text(
+                        userName.substring(0, 1).toUpperCase() ?? "",
+                        style: const TextStyle(color: Colors.black),
+                      )
+                    : const Icon(Icons.person)),
+            accountName: Text(
+              userRole,
+              style: const TextStyle(
+                  color: Colors.black, fontWeight: FontWeight.bold),
+            ),
+            accountEmail: Text(
+              '$userEmail • $userName',
+              style: const TextStyle(color: Colors.black),
+            ),
+            otherAccountsPictures: [
+              IconButton(
+                tooltip: 'Profile',
+                onPressed: () {
+                  // Navigator.push(
+                  //   context,
+                  //   MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                  // );
+                },
+                icon: const Icon(Icons.person),
+              ),
+            ],
+          ),
+
+          // ================= STOCK OPERATIONS =================
+          if (_hasAnyPermission([
+            'PURCHASE_ORDER',
+            'ITEM_REQUEST',
+            'STOCK_IN',
+            'STOCK_OUT',
+            'RETURN',
+            'DAMAGE',
+            'SUPPLIER_PAYMENT'
+          ])) ...[
+            _sectionTitle('Stock Operations'),
+            _drawerItem(Icons.shopping_cart_checkout, 'Purchase Order',
+                permission: 'PURCHASE_ORDER', onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const PurchaseOrderScreen()),
+              );
+            }),
+            _drawerItem(Icons.assignment_outlined, 'Item Request',
+                permission: 'ITEM_REQUEST', onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const RequestItemScreen()),
+              );
+            }),
+            _drawerItem(Icons.download, 'Stock In (Receive)',
+                permission: 'STOCK_IN', onTap: () {
+              Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const ReceivingScreen()));
+            }),
+            _drawerItem(Icons.upload, 'Stock Out (Issue)',
+                permission: 'STOCK_OUT', onTap: () {
+              Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const IssueScreen()));
+            }),
+            _drawerItem(Icons.undo, 'Return Issued Items', permission: 'RETURN',
+                onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const ReturnIssuedItemScreen()));
+            }),
+            _drawerItem(Icons.warning_amber, 'Damage Items',
+                permission: 'DAMAGE', onTap: () {
+              Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const DamageItemScreen()));
+            }),
+            _drawerItem(Icons.payment, 'Supplier Payment',
+                permission: 'SUPPLIER_PAYMENT', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const SupplierPaymentScreen()));
+            }),
+            const Divider(),
+          ],
+
+          if (_hasAnyPermission([
+            'MODIFY_REQUEST',
+            'MODIFY_PURCHASE',
+            'MODIFY_RECEIVING',
+            'MODIFY_ISSUE'
+          ])) ...[
+            _sectionTitle('Modify'),
+            _drawerItem(
+              Icons.edit_note,
+              'Modify Request',
+              permission: 'MODIFY_REQUEST',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const RequestModifyScreen()),
+                );
+              },
+            ),
+            _drawerItem(
+              Icons.assignment,
+              'Modify Purchase Order',
+              permission: 'MODIFY_PURCHASE',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const PurchaseOrderModifyScreen()),
+                );
+              },
+            ),
+            _drawerItem(
+              Icons.inventory_2,
+              'Modify Receiving (GRN)',
+              permission: 'MODIFY_RECEIVING',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const ModifyReceivingScreen()),
+                );
+              },
+            ),
+            _drawerItem(
+              Icons.outbox,
+              'Modify Issue',
+              permission: 'MODIFY_ISSUE',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const IssueModifyScreen()),
+                );
+              },
+            ),
+            const Divider(),
+          ],
+
+          if (_hasAnyPermission([
+            'ITEM_MASTER',
+            'SUPPLIER_MASTER',
+            'NUMBERING_SETTINGS',
+            'PROPERTY_INFORMATION',
+            'STOCK_LOCATION',
+            'USER_MANAGEMENT'
+          ])) ...[
+            // ================= MASTERS =================
+            _sectionTitle('Masters'),
+
+            _drawerItem(Icons.inventory_2_outlined, 'Item Master',
+                permission: 'ITEM_MASTER', onTap: () {
+              Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const ItemMasterScreen()));
+            }),
+            _drawerItem(Icons.store, 'Supplier Master',
+                permission: 'SUPPLIER_MASTER', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const SupplierMasterScreen()));
+            }),
+
+            _drawerItem(Icons.settings_suggest_outlined, 'Numbering Settings',
+                permission: 'NUMBERING_SETTINGS', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const NumberingSettingsScreen()));
+            }),
+
+            _drawerItem(Icons.business_outlined, 'Property Information',
+                permission: 'PROPERTY_INFORMATION', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const PropertyInfoScreen(
+                            outletid: 0,
+                          )));
+            }),
+
+            _drawerItem(Icons.location_on_outlined, 'Stock Locations',
+                permission: 'STOCK_LOCATION', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const StockLocationScreen()));
+            }),
+
+            _drawerItem(Icons.supervised_user_circle, 'User Management',
+                permission: 'USER_MANAGEMENT', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const UserManagementScreen()));
+            }),
+
+            const Divider(),
+          ],
+
+          if (_hasAnyPermission([
+            'STOCK_BALANCE',
+            'DAMAGE_SUMMARY',
+          ])) ...[
+            _sectionTitle('Stock View'),
+            _drawerItem(Icons.inventory_2, 'Stock Balance',
+                permission: 'STOCK_BALANCE', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const StockBalanceScreen()));
+            }),
+            _drawerItem(Icons.warning, 'Damage Summary',
+                permission: 'DAMAGE_SUMMARY', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const DamageReportScreen()));
+            }),
+            const Divider(),
+          ],
+
+          if (_hasAnyPermission([
+            'STOCK_IN_REPORT',
+            'STOCK_OUT_REPORT',
+            'CLOSING_REPORT',
+            'PURCHASE_REPORT',
+            'RETURN_REPORT',
+            'REQUEST_REPORT',
+            'DAMAGE_REPORT'
+          ])) ...[
+            // ================= REPORTS =================
+            _sectionTitle('Reports'),
+            _drawerItem(Icons.receipt_long, 'Stock In Report',
+                permission: 'STOCK_IN_REPORT', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const StockInReportScreen()));
+            }),
+            _drawerItem(Icons.receipt, 'Stock Out Report',
+                permission: 'STOCK_OUT_REPORT', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const StockOutReportScreen()));
+            }),
+
+            _drawerItem(Icons.inventory, 'Closing Report',
+                permission: 'CLOSING_REPORT', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const ClosingReportScreen()));
+            }),
+            _drawerItem(Icons.store, 'Purchase Report',
+                permission: 'PURCHASE_REPORT', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const PurchaseOrderReportScreen()));
+            }),
+            _drawerItem(Icons.refresh, 'Return Report',
+                permission: 'RETURN_REPORT', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const ReturnReportScreen()));
+            }),
+            _drawerItem(Icons.outbond_rounded, 'Request Report',
+                permission: 'REQUEST_REPORT', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const RequestReportScreen()));
+            }),
+            _drawerItem(Icons.warehouse, 'Damage Report',
+                permission: 'DAMAGE_REPORT', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const DamageReportSumScreen()));
+            }),
+
+            const Divider(),
+          ],
+
+          if (_hasAnyPermission(['SETTINGS'])) ...[
+            _sectionTitle('System'),
+            _drawerItem(Icons.help_outline, 'Help', onTap: () {
+              Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const HelpScreen()));
+            }),
+            // _drawerItem(Icons.settings, 'Settings', permission: 'SETTINGS',
+            //     onTap: () {
+            //   Navigator.push(context,
+            //       MaterialPageRoute(builder: (_) => const SettingsScreen()));
+            // }),
+            _drawerItem(Icons.logout, 'Logout', onTap: () async {
+              await TokenStorage.clear();
+              _notificationTimer?.cancel();
+
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const InventoryLoginScreen()),
+              );
+            }),
+          ],
+          // ================= FOOTER =================
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    hotelName,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('v 2.2.574', style: TextStyle(fontSize: 12)),
+                    SizedBox(height: 4),
+                    Text('Build: 2025-12-04', style: TextStyle(fontSize: 11)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _drawerItem(
+    IconData ic,
+    String label, {
+    VoidCallback? onTap,
+    String? permission,
+  }) {
+    if (permission != null && !PermissionService.can(permission)) {
+      return const SizedBox();
+    }
+
+    return ListTile(
+      leading: Icon(ic),
+      title: Text(label),
+      trailing: const Icon(Icons.chevron_right, size: 20),
+      onTap: onTap ?? () => Navigator.of(context).pop(),
+    );
+  }
+
+  // Widget _drawerItem(IconData ic, String label, {VoidCallback? onTap}) {
+  //   return ListTile(
+  //     leading: Icon(ic),
+  //     title: Text(label),
+  //     trailing: const Icon(Icons.chevron_right, size: 20),
+  //     onTap: onTap ?? () => Navigator.of(context).pop(),
+  //   );
+  // }
+
+  Widget _sectionTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          text,
+          style: Theme.of(context)
+              .textTheme
+              .labelSmall
+              ?.copyWith(fontWeight: FontWeight.bold),
+        ),
+      ),
+    );
+  }
+
+  bool _hasAnyPermission(List<String> perms) {
+    for (final p in perms) {
+      if (PermissionService.can(p)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // ================= KPI =================
+  Widget _kpiRow() {
+    return Row(
+      children: [
+        _kpi('Today In', '$todayIn', Icons.input, Colors.green),
+        const SizedBox(width: 12),
+        _kpi('Today Out', '$todayOut', Icons.output, Colors.orange),
+        const SizedBox(width: 12),
+        _kpi('Low Stock', '$lowStock', Icons.warning, Colors.red),
+        const SizedBox(width: 12),
+        _kpi('Stock Value', '₹${stockValue.toStringAsFixed(0)}',
+            Icons.currency_rupee, Colors.purple),
+      ],
+    );
+  }
+
+  Widget _kpi(String t, String v, IconData i, Color c) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: c.withOpacity(.08),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+                backgroundColor: c, child: Icon(i, color: Colors.white)),
+            const SizedBox(width: 14),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t, style: const TextStyle(fontSize: 13)),
+                const SizedBox(height: 6),
+                Text(v,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.bold)),
+              ],
+            )
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ================= ALERT =================
+  Widget _lowStockAlert() {
+    return _card(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('⚠ Low Stock / Reorder Alert',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 12,
+            children: lowStockItems
+                .map((e) => Chip(
+                      label: Text(e),
+                      backgroundColor: Colors.red.shade50,
+                    ))
+                .toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ================= CHARTS =================
+  Widget _issueReceiveChart() {
+    return SfCartesianChart(
+      title: const ChartTitle(text: 'Issue vs Receive (7 Days)'),
+      primaryXAxis: const CategoryAxis(),
+      legend: const Legend(isVisible: true),
+      series: [
+        ColumnSeries<_TxnDay, String>(
+          name: 'Received',
+          dataSource: issueReceive7,
+          xValueMapper: (d, _) => d.day,
+          yValueMapper: (d, _) => d.received,
+        ),
+        ColumnSeries<_TxnDay, String>(
+          name: 'Issued',
+          dataSource: issueReceive7,
+          xValueMapper: (d, _) => d.day,
+          yValueMapper: (d, _) => d.issued,
+        ),
+      ],
+    );
+  }
+
+  Widget _deptIssueChart() {
+    return SfCartesianChart(
+      title: const ChartTitle(text: 'Department-wise Issue'),
+      primaryXAxis: const CategoryAxis(),
+      series: [
+        BarSeries<_DeptIssue, String>(
+          dataSource: deptIssue,
+          xValueMapper: (d, _) => d.dept,
+          yValueMapper: (d, _) => d.qty,
+          dataLabelSettings: const DataLabelSettings(isVisible: true),
+        ),
+      ],
+    );
+  }
+
+  Widget _damageChart() {
+    return SfCartesianChart(
+      title: const ChartTitle(text: 'Damage / Wastage (7 Days)'),
+      primaryXAxis: const CategoryAxis(),
+      series: [
+        LineSeries<_DamageDay, String>(
+          dataSource: damage7,
+          xValueMapper: (d, _) => d.day,
+          yValueMapper: (d, _) => d.qty,
+          markerSettings: const MarkerSettings(isVisible: true),
+        ),
+      ],
+    );
+  }
+
+  Widget _categoryStockChart() {
+    return SfCircularChart(
+      title: const ChartTitle(text: 'Stock Balance'),
+      legend: const Legend(isVisible: true),
+      series: [
+        DoughnutSeries<_CategoryStock, String>(
+          dataSource: categoryStock,
+          xValueMapper: (d, _) => d.category,
+          yValueMapper: (d, _) => d.percent,
+          dataLabelSettings: const DataLabelSettings(isVisible: true),
+        ),
+      ],
+    );
+  }
+
+  Widget _card(Widget c) => Card(
+        elevation: 2,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        child: Padding(padding: const EdgeInsets.all(12), child: c),
+      );
+}
+
+// ================= MODELS =================
+class _TxnDay {
+  final String day;
+  final double received;
+  final double issued;
+  _TxnDay(this.day, this.received, this.issued);
+}
+
+class _DeptIssue {
+  final String dept;
+  final double qty;
+  _DeptIssue(this.dept, this.qty);
+}
+
+class _DamageDay {
+  final String day;
+  final double qty;
+  _DamageDay(this.day, this.qty);
+}
+
+class _CategoryStock {
+  final String category;
+  final int percent;
+  _CategoryStock(this.category, this.percent);
+}
+
+class _SupplierPayment {
+  final String supplier;
+  final double paid;
+  final double unpaid;
+  _SupplierPayment(this.supplier, this.paid, this.unpaid);
+}
+
+class _UnpaidSupplier {
+  final String supplier;
+  final double amount;
+  _UnpaidSupplier(this.supplier, this.amount);
+}

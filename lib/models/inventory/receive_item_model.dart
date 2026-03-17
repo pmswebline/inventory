@@ -1,0 +1,40 @@
+class ReceiveItem {
+  final String itemId;
+  final String code;
+  final String name;
+  final String brand;
+  final String unit;
+  final double qty;
+  final double rate;
+  final double tax;
+  final DateTime? expiryDate;
+  final String? department;
+
+  ReceiveItem(
+      {required this.itemId,
+      required this.code,
+      required this.name,
+      required this.brand,
+      required this.unit,
+      required this.qty,
+      required this.rate,
+      required this.tax,
+      this.expiryDate,
+      required this.department});
+
+  double get amount => qty * rate;
+  double get gst => amount * tax / 100;
+
+  Map<String, dynamic> toJson() => {
+        'item_id': itemId,
+        'code': code,
+        'name': name,
+        'brand': brand,
+        'unit': unit,
+        'qty': qty,
+        'rate': rate,
+        'tax': tax,
+        'expiry_date': expiryDate?.toIso8601String(),
+        'department': department
+      };
+}

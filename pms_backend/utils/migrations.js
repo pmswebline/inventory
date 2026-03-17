@@ -1,0 +1,606 @@
+const migrations = [
+    {
+        version: 1,
+        description: "Initial schema",
+        up: async (db) => {
+
+            await db.query(`
+BEGIN;
+
+-- -- =========================
+-- -- OUTLETS 
+-- -- =========================
+CREATE TABLE IF NOT EXISTS outlets (
+  id SERIAL PRIMARY KEY,
+  outlet_code VARCHAR(20) UNIQUE,
+  outlet_name VARCHAR(100),
+  outlet_type VARCHAR(50),
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ===============================
+-- USERS
+-- ===============================
+
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  outlet_id INT NOT NULL,
+  username VARCHAR(50) UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  full_name VARCHAR(100) NOT NULL,
+  mobile VARCHAR(15),
+  role VARCHAR(30) NOT NULL,  -- ADMIN, STORE, ACCOUNTS
+  is_active BOOLEAN DEFAULT TRUE,
+  last_login TIMESTAMP,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- ===============================
+-- SUPPLIER MASTER
+-- ===============================
+CREATE TABLE IF NOT EXISTS supplier_master (
+  id SERIAL PRIMARY KEY,
+
+  outlet_id INT NOT NULL REFERENCES outlets(id),
+
+  supplier_code VARCHAR(30) NOT NULL,
+  supplier_name VARCHAR(150) NOT NULL,
+  address TEXT,
+  phone VARCHAR(20),
+  is_active BOOLEAN DEFAULT TRUE,
+  tax_id_number VARCHAR(100),
+  tax_id_type VARCHAR(50),
+   tax_country_code VARCHAR(10),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+  UNIQUE (outlet_id, supplier_code)
+);
+
+
+-- ===============================
+-- ITEM MASTER
+-- ===============================
+
+CREATE TABLE IF NOT EXISTS item_groups (
+    id SERIAL PRIMARY KEY,
+    outlet_id INTEGER NOT NULL,
+    group_name VARCHAR(100) NOT NULL,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS item_subcategories (
+    id SERIAL PRIMARY KEY,
+    outlet_id INTEGER NOT NULL,
+    group_id INTEGER NOT NULL REFERENCES item_groups(id),
+    subcategory_name VARCHAR(100) NOT NULL,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS brands (
+    id SERIAL PRIMARY KEY,
+    outlet_id INTEGER NOT NULL,
+    brand_name VARCHAR(100) NOT NULL,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS item_master (
+  id SERIAL PRIMARY KEY,
+
+  outlet_id INT NOT NULL REFERENCES outlets(id),
+
+  item_code VARCHAR(30) NOT NULL,
+  item_name VARCHAR(150) NOT NULL,
+
+  item_group VARCHAR(100) NOT NULL,
+  sub_category VARCHAR(100) NOT NULL,
+  brand VARCHAR(100),
+
+  unit VARCHAR(20) NOT NULL,
+
+  rate NUMERIC(12,2) DEFAULT 0,
+  opening_balance NUMERIC(12,2) DEFAULT 0,
+
+  min_level INT DEFAULT 0,
+  max_level INT DEFAULT 0,
+
+  stockable BOOLEAN DEFAULT TRUE,
+  is_active BOOLEAN DEFAULT TRUE,
+  group_id INTEGER REFERENCES item_groups(id),
+  subcategory_id INTEGER REFERENCES item_subcategories(id),
+  brand_id INTEGER REFERENCES brands(id),
+
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+  UNIQUE (outlet_id, item_code)
+);
+
+
+-- ===============================
+-- SUPPLIER BILL
+-- ===============================
+
+CREATE TABLE IF NOT EXISTS supplier_bills (
+  id SERIAL PRIMARY KEY,
+
+  outlet_id INT NOT NULL REFERENCES outlets(id),
+  supplier_id INT NOT NULL REFERENCES supplier_master(id),
+
+  bill_no VARCHAR(50) NOT NULL,
+  bill_date DATE NOT NULL,
+
+  bill_amount NUMERIC(12,2) NOT NULL,
+  paid_amount NUMERIC(12,2) DEFAULT 0,
+
+  status VARCHAR(20) 
+    CHECK (status IN ('PAID','UNPAID','PARTIAL'))
+    DEFAULT 'UNPAID',
+
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+  UNIQUE (outlet_id, supplier_id, bill_no)
+);
+
+-- ===============================
+-- SUPPLIER PAYMENT
+-- ===============================
+
+CREATE TABLE IF NOT EXISTS supplier_payments (
+  id SERIAL PRIMARY KEY,
+
+  outlet_id INT NOT NULL REFERENCES outlets(id),
+  supplier_id INT NOT NULL REFERENCES supplier_master(id),
+  bill_id INT NOT NULL REFERENCES supplier_bills(id),
+
+  payment_date DATE NOT NULL,
+  amount NUMERIC(12,2) NOT NULL,
+
+  payment_mode VARCHAR(20)
+    CHECK (payment_mode IN ('CASH','CARD','UPI','BANK')),
+
+  reference_no VARCHAR(50),
+  created_by INT REFERENCES users(id),
+
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ===============================
+-- STOCK LOCATION MASTER
+-- ===============================
+CREATE TABLE IF NOT EXISTS stock_locations (
+  id SERIAL PRIMARY KEY,
+
+  outlet_id INT NOT NULL REFERENCES outlets(id),
+
+  location_code VARCHAR(30) NOT NULL,
+  location_name VARCHAR(150) NOT NULL,
+  description TEXT,
+
+  is_active BOOLEAN DEFAULT TRUE,
+
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+  UNIQUE (outlet_id, location_code)
+);
+
+-- ===============================
+-- NUMBERING SETTINGS
+-- ===============================
+CREATE TABLE IF NOT EXISTS numbering_settings (
+  id SERIAL PRIMARY KEY,
+
+  outlet_id INT NOT NULL REFERENCES outlets(id),
+
+  module VARCHAR(50) NOT NULL,
+  start_date DATE NOT NULL,
+
+  start_no INT NOT NULL,
+  prefix VARCHAR(20),
+  postfix VARCHAR(20),
+
+  last_used_no INT DEFAULT 0,
+
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+  UNIQUE (outlet_id, module)
+);
+
+-- ===============================
+-- PROPERTY INFORMATION
+-- ===============================
+CREATE TABLE IF NOT EXISTS property_info (
+  id SERIAL PRIMARY KEY,
+
+  outlet_id INT NOT NULL REFERENCES outlets(id),
+
+  property_name VARCHAR(150) NOT NULL,
+  legal_name VARCHAR(150),
+
+  address TEXT,
+  city VARCHAR(100),
+  state VARCHAR(100),
+  pin_code VARCHAR(10),
+
+  contact_person VARCHAR(100),
+  mobile VARCHAR(20),
+  email VARCHAR(100),
+
+  gst_no VARCHAR(20),
+  pan_no VARCHAR(20),
+  fssai_no VARCHAR(30),
+
+  logo_path TEXT,
+
+  is_active BOOLEAN DEFAULT TRUE,
+
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+  UNIQUE (outlet_id)
+);
+
+-- ===============================
+-- SYSTEM / INVENTORY SETTINGS
+-- ===============================
+CREATE TABLE IF NOT EXISTS system_settings (
+  id SERIAL PRIMARY KEY,
+
+  outlet_id INT NOT NULL REFERENCES outlets(id),
+
+  auto_reorder BOOLEAN DEFAULT TRUE,
+  allow_negative_stock BOOLEAN DEFAULT FALSE,
+  damage_approval_required BOOLEAN DEFAULT TRUE,
+  enable_audit_log BOOLEAN DEFAULT TRUE,
+  auto_print_on_save BOOLEAN DEFAULT FALSE,
+
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+  UNIQUE (outlet_id)
+);
+
+
+-- ===============================
+-- PERMISSIONS
+-- ===============================
+
+CREATE TABLE IF NOT EXISTS permissions (
+  id SERIAL PRIMARY KEY,
+  perm_key VARCHAR(50) UNIQUE NOT NULL,
+  perm_label VARCHAR(100) NOT NULL
+);
+
+-- ===============================
+-- USER PERMISSIONS
+-- ===============================
+
+CREATE TABLE IF NOT EXISTS user_permissions (
+  id SERIAL PRIMARY KEY,
+  user_id INT REFERENCES users(id) ON DELETE CASCADE,
+  perm_key VARCHAR(50)
+);
+-- ===============================
+-- AUDIT LOG
+-- ===============================
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id SERIAL PRIMARY KEY,
+
+  outlet_id INT NOT NULL,
+  user_id INT REFERENCES users(id),
+
+  module VARCHAR(50),          -- ITEM_MASTER, ISSUE, RECEIVING, LOGIN, etc
+  action VARCHAR(50),          -- CREATE, UPDATE, DELETE, LOGIN, LOGOUT
+  table_name VARCHAR(50),
+  record_id INT,
+
+  old_data JSONB,              -- before change
+  new_data JSONB,              -- after change
+
+  ip_address VARCHAR(45),
+  user_agent TEXT,
+
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_user ON audit_logs(user_id);
+CREATE INDEX IF NOT EXISTS idx_audit_module ON audit_logs(module);
+CREATE INDEX IF NOT EXISTS idx_audit_date ON audit_logs(created_at);
+
+
+
+-- ===============================
+-- PURCHASE ORDER
+-- ===============================
+
+CREATE TABLE IF NOT EXISTS purchase_orders (
+  id SERIAL PRIMARY KEY,
+
+  outlet_id INT NOT NULL,
+  po_no VARCHAR(30) UNIQUE NOT NULL,
+  manual_no VARCHAR(30),
+
+  supplier_id INT REFERENCES supplier_master(id),
+  po_date DATE NOT NULL,
+
+  total_amount NUMERIC(12,2) DEFAULT 0,
+  status VARCHAR(20) DEFAULT 'OPEN', -- OPEN / CLOSED / CANCELLED
+
+  created_by INT REFERENCES users(id),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ===============================
+-- PURCHASE ORDER ITEMS
+-- ===============================
+
+CREATE TABLE IF NOT EXISTS purchase_order_items (
+  id SERIAL PRIMARY KEY,
+  po_id INT REFERENCES purchase_orders(id) ON DELETE CASCADE,
+  item_id INT REFERENCES item_master(id),
+  item_code VARCHAR(30),
+  item_name VARCHAR(150),
+  brand VARCHAR(100),
+  unit VARCHAR(20),
+  qty NUMERIC(12,2) NOT NULL,
+  rate NUMERIC(12,2) NOT NULL,
+  amount NUMERIC(12,2) NOT NULL,
+  department VARCHAR(150)
+);
+
+-- ===============================
+-- RECEIVING RECEIVING
+-- ===============================
+
+
+
+CREATE TABLE IF NOT EXISTS goods_receipts (
+  id SERIAL PRIMARY KEY,
+
+  outlet_id INT NOT NULL,
+  grn_no VARCHAR(30) UNIQUE NOT NULL,
+  manual_no VARCHAR(30),
+
+  po_no VARCHAR(30),
+  supplier_id INT REFERENCES supplier_master(id),
+
+  receipt_date DATE NOT NULL,
+  supplier_bill_no VARCHAR(50),
+
+  total_amount NUMERIC(12,2) DEFAULT 0,
+  total_gst NUMERIC(12,2) DEFAULT 0,
+  net_amount NUMERIC(12,2) DEFAULT 0,
+
+  status VARCHAR(20) DEFAULT 'OPEN', -- OPEN / CLOSE
+
+  created_by INT REFERENCES users(id),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- ===============================
+-- RECEIVING RECEIVING ITEMS
+-- ===============================
+
+CREATE TABLE IF NOT EXISTS goods_receipt_items (
+  id SERIAL PRIMARY KEY,
+
+  grn_id INT REFERENCES goods_receipts(id) ON DELETE CASCADE,
+  item_code VARCHAR(30),
+  item_name VARCHAR(150),
+  brand VARCHAR(100),
+  unit VARCHAR(20),
+
+  qty NUMERIC(12,2) NOT NULL,
+  rate NUMERIC(12,2) NOT NULL,
+  tax NUMERIC(5,2) NOT NULL,
+
+  amount NUMERIC(12,2) NOT NULL,
+  gst_amount NUMERIC(12,2) NOT NULL,
+  expiry_date DATE
+);
+
+-- ===============================
+-- STOCK LEDGER
+-- ===============================
+
+
+CREATE TABLE IF NOT EXISTS stock_ledger (
+  id SERIAL PRIMARY KEY,
+  outlet_id INT NOT NULL,
+  item_code VARCHAR(30),
+  txn_date DATE,
+  txn_type VARCHAR(20), -- IN / OUT / RETURN / DAMAGE
+  ref_no VARCHAR(30),
+
+  qty_in NUMERIC(12,2) DEFAULT 0,
+  qty_out NUMERIC(12,2) DEFAULT 0,
+  balance NUMERIC(12,2),
+
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- ===============================
+-- ISSUE HEADER
+-- ===============================
+
+CREATE TABLE IF NOT EXISTS issue_headers (
+  id SERIAL PRIMARY KEY,
+  outlet_id INT NOT NULL,
+  issue_no VARCHAR(30) UNIQUE NOT NULL,
+  department VARCHAR(100),
+  indent_no VARCHAR(50),
+  issue_type VARCHAR(30),
+  issue_date DATE NOT NULL,
+  open_request_no VARCHAR(50),
+  status VARCHAR(20) DEFAULT 'OPEN',
+  created_by INT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ===============================
+-- ISSUE ITEMS
+-- ===============================
+
+CREATE TABLE IF NOT EXISTS issue_items (
+  id SERIAL PRIMARY KEY,
+  issue_id INT REFERENCES issue_headers(id) ON DELETE CASCADE,
+  item_id INT REFERENCES item_master(id),
+  qty NUMERIC(12,2) NOT NULL CHECK (qty > 0),
+  rate NUMERIC(12,2) NOT NULL,
+  tax NUMERIC(5,2) DEFAULT 0,
+  amount NUMERIC(12,2),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ===============================
+-- DAMAGE HEADER
+-- ===============================
+
+CREATE TABLE IF NOT EXISTS damage_headers (
+  id SERIAL PRIMARY KEY,
+  outlet_id INT NOT NULL,
+  damage_no VARCHAR(30) UNIQUE NOT NULL,
+  damage_date DATE NOT NULL,
+  total_value NUMERIC(12,2) DEFAULT 0,
+  status VARCHAR(20) DEFAULT 'OPEN',
+  created_by INT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ===============================
+-- DAMAGE ITEMS
+-- ===============================
+
+CREATE TABLE IF NOT EXISTS damage_items (
+  id SERIAL PRIMARY KEY,
+  damage_id INT REFERENCES damage_headers(id) ON DELETE CASCADE,
+  item_id INT REFERENCES item_master(id),
+  qty NUMERIC(12,2) NOT NULL CHECK (qty > 0),
+  rate NUMERIC(12,2) NOT NULL,
+  remarks TEXT,
+  amount NUMERIC(12,2),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ===============================
+-- RETURN HEADERS
+-- ===============================
+
+
+CREATE TABLE IF NOT EXISTS return_headers (
+  id SERIAL PRIMARY KEY,
+  return_no VARCHAR(30) UNIQUE NOT NULL,
+  issue_id INT NOT NULL REFERENCES issue_headers(id),
+  return_date DATE NOT NULL,
+  outlet_id INT NOT NULL,
+  created_by INT REFERENCES users(id),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ===============================
+-- RETURN ITEMS
+-- ===============================
+
+CREATE TABLE IF NOT EXISTS return_items (
+  id SERIAL PRIMARY KEY,
+  return_id INT NOT NULL REFERENCES return_headers(id) ON DELETE CASCADE,
+  issue_item_id INT NOT NULL REFERENCES issue_items(id),
+  item_id INT NOT NULL REFERENCES item_master(id),
+  qty NUMERIC(12,2) NOT NULL CHECK (qty > 0),
+  rate NUMERIC(12,2) NOT NULL
+);
+
+-- ===============================
+-- REQUEST ITEMS
+-- ===============================
+
+
+CREATE TABLE IF NOT EXISTS request_headers (
+  id SERIAL PRIMARY KEY,
+  request_no VARCHAR(30) UNIQUE NOT NULL,
+  department VARCHAR(100) NOT NULL,
+  request_date DATE NOT NULL,
+  open_request_no VARCHAR(30),
+  status VARCHAR(20) DEFAULT 'OPEN',
+  outlet_id INT NOT NULL,
+  created_by INT REFERENCES users(id),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
+CREATE TABLE IF NOT EXISTS system_notifications (
+    id SERIAL PRIMARY KEY,
+    outlet_id INT,
+    module VARCHAR(50),
+    title VARCHAR(150),
+    message TEXT,
+    type VARCHAR(30), -- INFO | WARNING | ERROR | SUCCESS
+    entity_id INT,
+    is_read BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+-- ===============================
+-- REQUEST ITEMS
+-- ===============================
+
+
+-- CREATE OR REPLACE FUNCTION notify_low_stock()
+-- RETURNS trigger AS $$
+-- BEGIN
+--    IF NEW.qty < NEW.min_level THEN
+--       INSERT INTO system_notifications
+--       (outlet_id,module,title,message,type)
+--       VALUES
+--       (NEW.outlet_id,'STOCK','Low Stock Alert',
+--        NEW.item_name || ' below minimum level','WARNING');
+--    END IF;
+
+--    RETURN NEW;
+-- END;
+-- $$ LANGUAGE plpgsql;
+
+-- CREATE TRIGGER trg_low_stock
+-- AFTER UPDATE ON stock_balance
+-- FOR EACH ROW
+-- EXECUTE FUNCTION notify_low_stock();
+
+CREATE TABLE IF NOT EXISTS request_items (
+  id SERIAL PRIMARY KEY,
+  request_id INT NOT NULL REFERENCES request_headers(id) ON DELETE CASCADE,
+  item_id INT NOT NULL REFERENCES item_master(id),
+  item_code VARCHAR(30),
+  qty NUMERIC(12,2) NOT NULL CHECK (qty > 0),
+  rate NUMERIC(12,2) NOT NULL
+);
+
+
+-- ALTER TABLE item_master
+-- ADD COLUMN group_id INTEGER REFERENCES item_groups(id),
+-- ADD COLUMN subcategory_id INTEGER REFERENCES item_subcategories(id),
+-- ADD COLUMN brand_id INTEGER REFERENCES brands(id);
+
+COMMIT;
+
+      `);
+
+        }
+    }
+];
+
+module.exports = migrations;

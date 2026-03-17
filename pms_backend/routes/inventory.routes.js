@@ -1,0 +1,133 @@
+const router = require('express').Router();
+const auth = require('../middlewares/auth.middleware');
+const license = require('../middlewares/license.middleware');
+const ctrlprop = require('../controllers/public/propertyInfo.controller');
+const itemCtrl = require('../controllers/inventory/itemMaster.controller');
+const locationCtrl = require('../controllers/inventory/stockLocation.controller');
+const numberingCtrl = require('../controllers/inventory/numberingSettings.controller');
+const issueCtrl = require('../controllers/inventory/issue.controller');
+const damageCtrl = require('../controllers/inventory/damage.controller');
+const returnCtrl = require('../controllers/inventory/return.controller');
+const requestCtrl = require('../controllers/inventory/request.controller');
+const supplierCtrl = require('../controllers/supplier/supplierMaster.controller');
+const billCtrl = require('../controllers/supplier/supplierPayment.controller');
+const settingsctrl = require('../controllers/settings/settings.controller');
+const groupCtrl = require('../controllers/inventory/group.controller');
+const subCtrl = require('../controllers/inventory/subcategory.controller');
+const brandCtrl = require('../controllers/inventory/brand.controller');
+
+
+router.use(auth, license('INVENTORY'));
+
+console.log({
+    response: "reached"
+})
+
+
+router.get('/property-info', ctrlprop.getPropertyInfo);
+router.post('/property-info', ctrlprop.savePropertyInfo);
+
+// ITEM MASTER
+router.get('/items/can-import', itemCtrl.canImportItems);
+router.get('/items/next-code', itemCtrl.getNextItemCode);
+router.post('/items', itemCtrl.createItem);
+router.get('/items', itemCtrl.getItems);
+router.get('/items/:id', itemCtrl.getItemById);
+router.put('/items/:id', itemCtrl.updateItem);
+router.delete('/items/:id', itemCtrl.deleteItem);
+router.post('/items/bulk-import', itemCtrl.bulkImportItems);
+
+
+
+console.log({
+    response: "reached"
+})
+
+// SETTINGS
+router.get('/settings', settingsctrl.getSettings);
+router.post('/settings', settingsctrl.saveSettings);
+
+// STOCK LOCATIONS
+router.get('/locations/next-code', locationCtrl.getNextLocationCode);
+router.post('/locations', locationCtrl.createLocation);
+router.get('/locations', locationCtrl.getLocations);
+router.get('/locations/:id', locationCtrl.getLocationById);
+router.put('/locations/:id', locationCtrl.updateLocation);
+router.delete('/locations/:id', locationCtrl.deleteLocation);
+
+// SUPPLIER
+router.get('/suppliers/can-import', supplierCtrl.canImportSuppliers);
+router.get('/suppliers/next-code', supplierCtrl.getNextSupplierCode);
+router.post('/suppliers/bulk-import', supplierCtrl.bulkImportSuppliers);
+router.post('/suppliers', supplierCtrl.createSupplier);
+router.get('/suppliers', supplierCtrl.getSuppliers);
+// router.get('/suppliers/:id', supplierCtrl.getSupplierById);
+router.put('/suppliers/:id', supplierCtrl.updateSupplier);
+router.delete('/suppliers/:id', supplierCtrl.deleteSupplier);
+
+router.get('/suppliers/bills/list', billCtrl.getSupplierBills);
+router.post('/suppliers/bills/pay', billCtrl.paySupplierBill);
+router.get('/suppliers/bills/:billId/payments', billCtrl.getBillPayments);
+
+// NUMBERING
+router.get('/numbering', numberingCtrl.getSettings);
+router.post('/numbering', numberingCtrl.saveSettings);
+router.get('/numbering/next', numberingCtrl.getNextNumber);
+
+
+// ISSUE
+router.get('/issue/next-issue-no', issueCtrl.getNextIssueNo);
+router.get('/issue/departments', issueCtrl.getDepartments);
+router.get('/issue/by-date', issueCtrl.getIssueByDate);
+router.get('/issue/:id', issueCtrl.getIssueDetails);
+router.put('/issue/:id', issueCtrl.modifyIssue);
+router.post('/issue', issueCtrl.createIssue);
+router.get('/issue/stock/:itemCode', issueCtrl.getAvailableStock);
+
+
+router.post('/groups', groupCtrl.create);
+router.get('/groups', groupCtrl.getAll);
+router.put('/groups/:id', groupCtrl.update);
+router.delete('/groups/:id', groupCtrl.delete);
+
+router.post('/subcategories', subCtrl.create);
+router.get('/subcategories', subCtrl.getAll);
+router.put('/subcategories/:id', subCtrl.update);
+router.delete('/subcategories/:id', subCtrl.delete);
+
+router.post('/brands', brandCtrl.create);
+router.get('/brands', brandCtrl.getAll);
+router.put('/brands/:id', brandCtrl.update);
+router.delete('/brands/:id', brandCtrl.delete);
+
+
+
+// DAMAGE
+router.get('/damage/next-no', damageCtrl.getNextDamageNo);
+router.post('/damage', damageCtrl.createDamage);
+router.get('/damage/:id', damageCtrl.getDamage);
+router.put('/damage/item/:id', damageCtrl.updateDamageItem);
+router.delete('/damage/item/:id', damageCtrl.deleteDamageItem);
+
+
+// RETURNS
+router.get('/returns/returned-sum/:issueItemId', returnCtrl.getReturnedQty);
+router.get('/returns/indents', returnCtrl.getIndentsByDate);
+router.get('/returns/issued-items/:issueId', returnCtrl.getIssuedItems);
+router.post('/returns', returnCtrl.saveReturn);
+router.put('/returns/item/:id', returnCtrl.updateReturnItem);
+router.delete('/returns/item/:id', returnCtrl.deleteReturnItem);
+router.put('/returns/:id/cancel', returnCtrl.cancelReturn);
+
+// REQUESTS
+router.get('/requests/by-date', requestCtrl.getRequestsByDate);
+router.get('/requests/next-no', requestCtrl.getNextRequestNo);
+router.post('/requests', requestCtrl.createRequest);
+router.get('/requests', requestCtrl.listRequests);
+router.get('/requests/:id', requestCtrl.getRequestDetails);
+router.put('/requests/:id/modify', requestCtrl.modifyRequest);
+router.put('/requests/:id/cancel', requestCtrl.cancelRequest);
+
+
+
+module.exports = router;
