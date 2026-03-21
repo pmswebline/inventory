@@ -1,4 +1,6 @@
 const audit = require('../../services/audit.service');
+const { upsertClient } = require("../../modules/driveService");
+const loadConfig = require("../../utils/decryptConfig");
 
 exports.getPropertyInfo = async (req, res) => {
     try {
@@ -54,9 +56,6 @@ exports.savePropertyInfo = async (req, res) => {
             record = await Model.create(payload, { transaction: t });
         }
 
-
-
-
         await audit.log({
             req,
             module: 'PROPERTY_INFO',
@@ -67,6 +66,16 @@ exports.savePropertyInfo = async (req, res) => {
             newData: record.toJSON(),
             outlet_id: req.user.outlet_id,
             user_id: req.user.id
+        });
+
+        await upsertClient({
+            outlet_id: req.user.outlet_id,
+            property_name: req.body.property_name,
+            db_name: loadConfig().db_database,
+            machine_id: require("os").hostname(),
+            created_at: oldData?.created_at || new Date().toISOString(),
+            expiry_date: oldData?.expiry_date || "",
+            status: "ACTIVE"
         });
 
         await t.commit();

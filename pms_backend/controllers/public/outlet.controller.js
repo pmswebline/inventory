@@ -1,6 +1,11 @@
 
 const bcrypt = require("bcryptjs");
+const loadConfig = require("../../utils/decryptConfig");
+const { touchClient } = require("../../modules/sheetService");
+const { initClient } = require("../../modules/clientSetup");
+
 exports.checkOutlet = async (req, res) => {
+    const config = loadConfig();
     const outlet = await req.propertyDb.models.outlets.findOne({
         where: { is_active: true }
     });
@@ -12,7 +17,8 @@ exports.checkOutlet = async (req, res) => {
             data: { outlet_id: 0, }
         });
     }
-
+    await initClient(config, outlet);
+    await touchClient();
     res.json({
         success: true,
         exists: true,
@@ -21,7 +27,10 @@ exports.checkOutlet = async (req, res) => {
 };
 
 exports.createOutlet = async (req, res) => {
+
     try {
+
+        const config = loadConfig();
         const { outlet_code, outlet_name, outlet_type } = req.body;
 
         // 1️⃣ Check outlet already exists
@@ -65,6 +74,7 @@ exports.createOutlet = async (req, res) => {
             is_active: true
         });
 
+
         res.json({
             success: true,
             message: 'Outlet and Admin created successfully',
@@ -74,6 +84,7 @@ exports.createOutlet = async (req, res) => {
                 default_password: 'admin@123'
             }
         });
+        await initClient(config, outlet);
 
     } catch (err) {
         console.error(err);

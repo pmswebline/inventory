@@ -10,6 +10,7 @@ const waitForPostgres = require('./utils/waitForPostgres');
 
 const propertyDb = require('./db/models');
 
+
 // body limits
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
@@ -36,7 +37,7 @@ app.use(dbMiddleware);
 app.use('/api', apiLimiter);
 
 // license boot check
-const licensePath = path.join(__dirname, 'license.key');
+const licensePath = path.join(process.cwd(), 'license.key');
 if (!fs.existsSync(licensePath)) {
     console.error('LICENSE FILE MISSING');
     process.exit(1);
@@ -55,6 +56,9 @@ if (new Date() > new Date(license.valid_till)) {
     console.error('LICENSE EXPIRED');
     process.exit(1);
 }
+
+
+
 
 
 (async () => {
@@ -79,6 +83,7 @@ if (new Date() > new Date(license.valid_till)) {
 
 
 // routes
+
 app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/public', require('./routes/public.routes'));
 app.use('/api/inventory', require('./routes/inventory.routes'));

@@ -307,10 +307,36 @@ exports.modifyReceiving = async (req, res) => {
             total_gst: gst,
             net_amount: netAmount
         }, { transaction: t });
+        const Bill = req.propertyDb.models.supplier_bills;
 
+
+        const bill = await Bill.findOne({
+            where: {
+                bill_no: grn.supplier_bill_no,
+                supplier_id: supplier_id
+            },
+            transaction: t
+        });
+
+        if (!bill) {
+            throw new Error('Supplier bill not found');
+        }
+
+        // 2️⃣ Calculate status
+        const totalPaid = Number(bill.paid_amount || 0);
+        const totalBill = Number(netAmount);
+
+        let status = 'UNPAID';
+
+        if (totalPaid >= totalBill) {
+            status = 'PAID';
+        } else if (totalPaid > 0) {
+            status = 'PARTIAL';
+        }
         /// UPDATE SUPPLIER BILL
         await req.propertyDb.models.supplier_bills.update({
-            bill_amount: netAmount
+            bill_amount: netAmount,
+            status: status
         }, {
             where: {
                 bill_no: grn.supplier_bill_no,
@@ -326,7 +352,7 @@ exports.modifyReceiving = async (req, res) => {
             title: 'Receiving Modified',
             message: `GRN #${grn.grn_no} was modified`,
             type: 'WARNING',
-            entity_id: grn.grn_no
+            entity_id: 0
         }, { transaction: t });
 
         await t.commit();

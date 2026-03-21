@@ -13,7 +13,7 @@ class PropertyInfoController extends ChangeNotifier {
     notifyListeners();
 
     final res = await ApiClient.get(ApiEndpoints.propertyInfo);
-    data = PropertyInfo.fromJson(res['data']);
+    data = PropertyInfo.fromJson(res['data'] ?? "");
 
     loading = false;
     notifyListeners();

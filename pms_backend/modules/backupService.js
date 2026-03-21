@@ -1,0 +1,56 @@
+const { exec } = require("child_process");
+const { zipAndEncrypt } = require("../utils/zip");
+
+const { spawn } = require("child_process");
+const path = require("path");
+const loadConfig = require("../utils/decryptConfig");
+
+const pgDumpPath = "C:\\Program Files\\PostgreSQL\\18\\bin\\pg_dump.exe";
+
+function createBackup(db_name) {
+    const config = loadConfig();
+    return new Promise((resolve, reject) => {
+        const file = path.join(process.cwd(), "../backup.sql");
+
+        const env = {
+            ...process.env,
+            PGPASSWORD: config.db_password
+        };
+
+        const args = [
+            "-U", config.db_user,
+            "-F", "p",
+            "-f", file,
+            db_name
+        ];
+
+        const dump = spawn(pgDumpPath, args, { env });
+
+        console.log("🚀 Backup started...");
+
+        dump.stderr.on("data", (data) => {
+            console.log(`📦 pg_dump: ${data.toString()}`);
+        });
+
+        dump.on("close", (code) => {
+            if (code === 0) {
+                console.log("✅ Backup completed");
+                resolve(file);
+            } else {
+                reject(new Error("Backup failed with code " + code));
+            }
+        });
+
+        dump.on("error", (err) => {
+            reject(err);
+        });
+    });
+}
+
+async function processBackup(db_name) {
+    const sql = await createBackup(db_name);
+    const enc = await zipAndEncrypt(sql);
+    return enc;
+}
+
+module.exports = { processBackup };

@@ -1,0 +1,109 @@
+const archiver = require("archiver");
+const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
+
+const ALGORITHM = "aes-256-cbc";
+
+// 🔐 Use ENV in production
+const SECRET = process.env.BACKUP_SECRET || "my_super_secret_key";
+
+// Generate 32-byte key
+function getKey() {
+    return crypto.createHash("sha256").update(SECRET).digest();
+}
+
+function zipAndEncrypt(inputFile) {
+    return new Promise((resolve, reject) => {
+        try {
+            const zipFile = path.join(process.cwd(), "../backup.zip");
+            const encFile = path.join(process.cwd(), "../backup.enc");
+
+            // ---------------- ZIP ----------------
+            const output = fs.createWriteStream(zipFile);
+            const archive = archiver("zip", { zlib: { level: 9 } });
+
+            archive.pipe(output);
+            archive.file(inputFile, { name: "backup.sql" });
+            archive.finalize();
+
+            archive.on("error", (err) => reject(err));
+
+            // ---------------- ENCRYPT ----------------
+            output.on("close", () => {
+                try {
+                    const key = getKey();
+                    const iv = crypto.randomBytes(16);
+
+                    const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
+
+                    const input = fs.createReadStream(zipFile);
+                    const out = fs.createWriteStream(encFile);
+
+                    // 🔥 IMPORTANT: prepend IV (for decryption)
+                    out.write(iv);
+
+                    input
+                        .pipe(cipher)
+                        .pipe(out)
+                        .on("finish", () => {
+                            console.log("🔐 Backup encrypted successfully");
+
+                            // 🧹 Cleanup zip
+                            fs.unlink(zipFile, () => { });
+
+                            resolve(encFile);
+                        })
+                        .on("error", reject);
+
+                } catch (err) {
+                    reject(err);
+                }
+            });
+
+        } catch (err) {
+            reject(err);
+        }
+    });
+}
+
+module.exports = { zipAndEncrypt };
+
+// const archiver = require("archiver");
+// const fs = require("fs");
+// const path = require("path");
+
+// function zipAndEncrypt(inputFile) {
+//     return new Promise((resolve, reject) => {
+//         try {
+//             const zipFile = path.join(__dirname, "../backup.zip");
+
+//             const output = fs.createWriteStream(zipFile);
+//             const archive = archiver("zip", { zlib: { level: 9 } });
+
+//             console.log("📦 Creating ZIP backup...");
+
+//             output.on("close", () => {
+//                 console.log(`✅ ZIP created (${archive.pointer()} bytes)`);
+
+//                 // 🧹 optional: delete .sql file after zip
+//                 fs.unlink(inputFile, () => { });
+
+//                 resolve(zipFile);
+//             });
+
+//             archive.on("error", (err) => reject(err));
+
+//             archive.pipe(output);
+
+//             archive.file(inputFile, { name: "backup.sql" });
+
+//             archive.finalize();
+
+//         } catch (err) {
+//             reject(err);
+//         }
+//     });
+// }
+
+// module.exports = { zipAndEncrypt };

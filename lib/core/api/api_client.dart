@@ -66,5 +66,5 @@ class ApiClient {
     }
 
     return data;
-  } 
+  }
 }

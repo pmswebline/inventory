@@ -14,9 +14,9 @@ class NumberingSettingsScreen extends StatefulWidget {
 
 class _NumberingSettingsScreenState extends State<NumberingSettingsScreen> {
   // ---------------- DATE ----------------
-  DateTime poDate = DateTime(2007, 4, 8);
-  DateTime recDate = DateTime(2007, 4, 8);
-  DateTime indentDate = DateTime(2007, 4, 8);
+  DateTime poDate = DateTime(2026, 1, 1);
+  DateTime recDate = DateTime(2026, 1, 1);
+  DateTime indentDate = DateTime(2026, 1, 1);
   final NumberingSettingsController ctrl = NumberingSettingsController();
 
   // ---------------- CONTROLLERS ----------------

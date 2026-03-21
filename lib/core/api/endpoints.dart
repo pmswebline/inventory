@@ -52,4 +52,7 @@ class ApiEndpoints {
   static const requests = '/api/inventory/requests';
 
   static const paySupplierBill = '/api/suppliers/bills/pay';
+
+  static const verifyRecovery = '/api/public/recovery/verify';
+  static const executeRecovery = '/api/public/recovery/execute';
 }
