@@ -15,7 +15,6 @@ void main() {
     await tester.pumpWidget(const MyApp(
       isLoggedIn: false,
       hasOutlet: false,
-      outletid: 1,
     ));
 
     // Verify that our counter starts at 0.

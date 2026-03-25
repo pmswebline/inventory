@@ -1,39 +1,63 @@
-
 const bcrypt = require("bcryptjs");
 const loadConfig = require("../../utils/decryptConfig");
-const { touchClient } = require("../../modules/sheetService");
 const { initClient } = require("../../modules/clientSetup");
+const { verifyLicenseOnline } = require('./licenseManager');
+const crypto = require('crypto');
 
 exports.checkOutlet = async (req, res) => {
-    const config = loadConfig();
-    const outlet = await req.propertyDb.models.outlets.findOne({
-        where: { is_active: true }
-    });
+    try {
+        const { outlet_code } = req.body;
 
-    if (!outlet) {
-        return res.json({
+
+        if (!outlet_code) {
+            return res.status(400).json({
+                success: false,
+                message: 'Outlet code is required'
+            });
+        }
+
+        const outlet = await req.propertyDb.models.outlets.findOne({
+            where: { outlet_code: outlet_code, is_active: true }
+        });
+
+        if (!outlet) {
+            return res.json({
+                success: true,
+                exists: false,
+                data: { outlet_id: 0 }
+            });
+        }
+
+        const config = loadConfig();
+        await initClient(config, outlet);
+
+
+        res.json({
             success: true,
-            exists: false,
-            data: { outlet_id: 0, }
+            exists: true,
+            data: outlet
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
         });
     }
-    await initClient(config, outlet);
-    await touchClient();
-    res.json({
-        success: true,
-        exists: true,
-        data: outlet
-    });
 };
 
 exports.createOutlet = async (req, res) => {
-
     try {
-
-        const config = loadConfig();
         const { outlet_code, outlet_name, outlet_type } = req.body;
 
-        // 1️⃣ Check outlet already exists
+
+
+        if (!outlet_code || !outlet_name) {
+            return res.status(400).json({
+                success: false,
+                message: 'Outlet code and name are required'
+            });
+        }
+
         const exists = await req.propertyDb.models.outlets.findOne({
             where: { outlet_code }
         });
@@ -41,11 +65,10 @@ exports.createOutlet = async (req, res) => {
         if (exists) {
             return res.status(400).json({
                 success: false,
-                message: 'Outlet already exists'
+                message: 'Outlet code already exists'
             });
         }
 
-        // 2️⃣ Create outlet
         const outlet = await req.propertyDb.models.outlets.create({
             outlet_code,
             outlet_name,
@@ -53,41 +76,48 @@ exports.createOutlet = async (req, res) => {
             is_active: true
         });
 
-        // 3️⃣ Check admin already exists
-        const userCount = await req.propertyDb.models.users.count();
-        if (userCount > 0) {
-            return res.status(400).json({
-                success: false,
-                message: 'Admin already exists'
-            });
-        }
-
-        // 4️⃣ Create ADMIN user (IMPORTANT FIX HERE)
-        const hash = await bcrypt.hash('admin@123', 10);
-
-        await req.propertyDb.models.users.create({
-            outlet_id: outlet.id,   // ✅ FIXED
-            username: 'admin',
-            full_name: 'ADMIN',
-            role: 'ADMIN',
-            password_hash: hash,
-            is_active: true
+        const userCount = await req.propertyDb.models.users.count({
+            where: { outlet_id: outlet.id }
         });
 
+        let adminCredentials = null;
+
+        if (userCount === 0) {
+            const uniqueUsername = `admin_${outlet_code}`;
+            const randomHex = crypto.randomBytes(4).toString('hex');
+            const defaultPassword = `${randomHex}@A1`;
+            const hash = await bcrypt.hash(defaultPassword, 10);
+
+
+            await req.propertyDb.models.users.create({
+                outlet_id: outlet.id,
+                username: uniqueUsername,
+                full_name: 'System Admin',
+                role: 'ADMIN',
+                password_hash: hash,
+                is_active: true
+            });
+
+            adminCredentials = {
+                username: uniqueUsername,
+                password: defaultPassword
+            };
+        }
+
+        const config = loadConfig();
+        await initClient(config, outlet);
 
         res.json({
             success: true,
-            message: 'Outlet and Admin created successfully',
+            message: 'Outlet created successfully. Please save the admin credentials for future use.',
             data: {
                 outlet_id: outlet.id,
-                username: 'admin',
-                default_password: 'admin@123'
+                outlet_code: outlet.outlet_code,
+                admin_credentials: adminCredentials
             }
         });
-        await initClient(config, outlet);
 
     } catch (err) {
-        console.error(err);
         res.status(500).json({
             success: false,
             message: err.message
@@ -95,43 +125,75 @@ exports.createOutlet = async (req, res) => {
     }
 };
 
-
 exports.createAdmin = async (req, res) => {
-    const userCount = await req.propertyDb.models.users.count();
-    if (userCount > 0) {
-        return res.status(400).json({
+    try {
+        const { outlet_code, username, password, full_name } = req.body;
+
+        if (!outlet_code || !username || !password) {
+            return res.status(400).json({
+                success: false,
+                message: 'Outlet code, username, and password are required'
+            });
+        }
+
+        const outlet = await req.propertyDb.models.outlets.findOne({
+            where: { outlet_code: outlet_code, is_active: true }
+        });
+
+        if (!outlet) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid or inactive outlet code'
+            });
+        }
+
+        const userCount = await req.propertyDb.models.users.count({
+            where: { outlet_id: outlet.id }
+        });
+
+        if (userCount > 0) {
+            return res.status(400).json({
+                success: false,
+                message: 'Admin already exists for this outlet'
+            });
+        }
+
+        const hash = await bcrypt.hash(password, 10);
+
+        await req.propertyDb.models.users.create({
+            outlet_id: outlet.id,
+            username: username,
+            full_name: full_name || 'System Admin',
+            role: 'ADMIN',
+            password_hash: hash,
+            is_active: true
+        });
+
+        res.json({
+            success: true,
+            message: 'Admin user created successfully'
+        });
+    } catch (error) {
+        res.status(500).json({
             success: false,
-            message: 'Admin already exists'
+            message: error.message
         });
     }
-
-    const outlet = await req.propertyDb.models.outlets.findOne({
-        where: { is_active: true }
-    });
-
-    if (!outlet) {
-        return res.status(400).json({
-            success: false,
-            message: 'Create outlet first'
-        });
-    }
-
-    const hash = await bcrypt.hash(req.body.password, 10);
-
-    const user = await req.propertyDb.models.users.create({
-        outlet_id: outlet.id,   // 🔥 AUTO ATTACHED
-        username: req.body.username,
-        full_name: req.body.full_name,
-        role: 'ADMIN',
-        password_hash: hash,
-        is_active: true
-    });
-
-    res.json({
-        success: true,
-        message: 'Admin user created'
-    });
 };
 
+exports.startupSystem = async (outletCode) => {
+    try {
+        const licenseData = await verifyLicenseOnline(outletCode);
 
+        if (licenseData.license_status === 'EXPIRED') {
+            return false;
+        }
 
+        return true;
+    } catch (err) {
+        if (err.message === "OFFLINE") {
+            return true;
+        }
+        return false;
+    }
+};

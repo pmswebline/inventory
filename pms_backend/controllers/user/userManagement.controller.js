@@ -1,7 +1,9 @@
 const audit = require('../../services/audit.service');
 
 exports.listUsers = async (req, res) => {
+    const outlet_id = req.user.outlet_id;
     const users = await req.propertyDb.models.users.findAll({
+        where: { outlet_id },
         attributes: { exclude: ['password_hash'] }
     });
     res.json({ success: true, data: users });

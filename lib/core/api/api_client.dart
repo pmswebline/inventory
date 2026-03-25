@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../../main.dart';
 import '../auth/token_storage.dart';
 import '../config/app_config.dart';
 
@@ -56,15 +58,29 @@ class ApiClient {
   // ---------------- RESPONSE HANDLER ----------------
   static dynamic _handleResponse(http.Response response) {
     if (response.body.isEmpty) {
+      showErrorSnackbar('Empty server response');
       throw Exception('Empty server response');
     }
-
     final data = jsonDecode(response.body);
-
     if (response.statusCode >= 400 || data['success'] == false) {
-      throw Exception(data['error'] ?? data['message'] ?? "Api Error");
+      String errorMessage = data['error'] ?? data['message'] ?? "API Error";
+
+      showErrorSnackbar(errorMessage);
+
+      throw Exception(errorMessage);
     }
 
     return data;
   }
+}
+
+void showErrorSnackbar(String message) {
+  globalSnackbarKey.currentState?.showSnackBar(
+    SnackBar(
+      content: Text(message),
+      backgroundColor: Colors.red.shade600,
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 4),
+    ),
+  );
 }

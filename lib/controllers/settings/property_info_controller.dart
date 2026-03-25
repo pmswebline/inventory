@@ -9,14 +9,16 @@ class PropertyInfoController extends ChangeNotifier {
   PropertyInfo? data;
 
   Future<void> load() async {
-    loading = true;
-    notifyListeners();
+    try {
+      loading = true;
+      notifyListeners();
 
-    final res = await ApiClient.get(ApiEndpoints.propertyInfo);
-    data = PropertyInfo.fromJson(res['data'] ?? "");
+      final res = await ApiClient.get(ApiEndpoints.propertyInfo);
+      data = PropertyInfo.fromJson(res['data']);
 
-    loading = false;
-    notifyListeners();
+      loading = false;
+      notifyListeners();
+    } catch (e) {}
   }
 
   Future<void> save(PropertyInfo payload) async {

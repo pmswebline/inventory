@@ -2,16 +2,20 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:inventory/models/security/app_user_model.dart';
+import 'package:inventory/screens/dashboard/system_update_screen.dart';
 import 'package:inventory/screens/reports/return_report_screen.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 
 import '../../controllers/dashboard/dashboard_controller.dart'
     as UserProfiledata;
 import '../../controllers/reports/inventory_dashboard_controller.dart';
 import '../../controllers/settings/notification_services.dart';
+import '../../controllers/settings/property_info_controller.dart';
 import '../../core/api/api_client.dart';
 import '../../core/auth/token_storage.dart';
 import '../../models/auth/permission_service.dart';
+import '../../models/common/property_info_model.dart';
 import '../auth/inventorylogin.dart' show InventoryLoginScreen;
 import '../auth/usermanagementinv.dart';
 import '../inventory/damageiteminv.dart';
@@ -71,17 +75,30 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
   List<_SupplierPayment> supplierPayments = [];
   List<_UnpaidSupplier> unpaidSuppliers = [];
   Timer? _notificationTimer;
+  String currentVersion = "";
   final InventoryDashboardController dashboardCtrl =
       InventoryDashboardController();
+  final propertyCtrl = PropertyInfoController();
+  PropertyInfo? property;
 
   @override
   void initState() {
     super.initState();
+    _loadPropertyInfo();
     _loadDashboard();
+
     loadUser();
   }
 
+  Future<void> _loadPropertyInfo() async {
+    await propertyCtrl.load();
+    property = propertyCtrl.data;
+    setState(() {});
+  }
+
   Future<void> loadUser() async {
+    PackageInfo packageInfo = await PackageInfo.fromPlatform();
+    currentVersion = packageInfo.version;
     final u = await UserProfiledata.load();
     try {
       setState(() {
@@ -110,16 +127,20 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
                   builder: (context) => const InventoryLoginScreen()));
           return;
         }
-
-        final res = await ApiClient.get('/api/notifications');
-
-        for (final n in res['data']) {
-          if (n['is_read'] == false) {
-            NotificationService.show(n['id'], n['title'], n['message']);
+        try {
+          final res = await ApiClient.get('/api/notifications');
+          for (final n in res['data']) {
+            if (n['is_read'] == false) {
+              NotificationService.show(n['id'], n['title'], n['message']);
+            }
           }
+        } catch (e) {
+          _notificationTimer?.cancel();
         }
       });
-    } catch (e) {}
+    } catch (e) {
+      _notificationTimer?.cancel();
+    }
   }
 
   Future<void> _loadDashboard() async {
@@ -239,58 +260,139 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
               icon: const Icon(Icons.logout)),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            _kpiRow(),
-            const SizedBox(height: 12),
-
-            // ALERT
-            _lowStockAlert(),
-
-            const SizedBox(height: 12),
-
-            Expanded(
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: SingleChildScrollView(
-                      child: Column(
-                        children: [
-                          _card(_issueReceiveChart()),
-                          const SizedBox(height: 12),
-                          _card(_damageChart()),
-                        ],
+      body: property == null
+          ? Center(
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 450),
+                padding: const EdgeInsets.all(40.0),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.grey.shade200),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.04),
+                      blurRadius: 16,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.shade50,
+                        shape: BoxShape.circle,
                       ),
+                      child: Icon(Icons.storefront_outlined,
+                          size: 56, color: Colors.blue.shade700),
+                    ),
+                    const SizedBox(height: 24),
+                    const Text(
+                      "Business Profile Incomplete",
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      "Your property details have not been configured yet. Please update your business information to ensure invoices and reports are generated correctly.",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: Colors.black54,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => const PropertyInfoScreen(
+                                        outletid: 0,
+                                      )));
+                        },
+                        icon: const Icon(Icons.edit_document),
+                        label: const Text(
+                          "Update Property Info",
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        style: FilledButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  _kpiRow(),
+                  const SizedBox(height: 12),
+
+                  // ALERT
+                  _lowStockAlert(),
+
+                  const SizedBox(height: 12),
+
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: SingleChildScrollView(
+                            child: Column(
+                              children: [
+                                _card(_issueReceiveChart()),
+                                const SizedBox(height: 12),
+                                _card(_damageChart()),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: isWide ? 420 : 320,
+                          child: SingleChildScrollView(
+                            child: Column(
+                              children: [
+                                _card(_deptIssueChart()),
+                                const SizedBox(height: 12),
+                                _card(_categoryStockChart()),
+                                const SizedBox(height: 12),
+                                _card(_supplierPaidUnpaidChart()),
+                                const SizedBox(height: 12),
+                                _card(_supplierValueChart()),
+                                const SizedBox(height: 12),
+                                _card(_unpaidSupplierList()),
+                              ],
+                            ),
+                          ),
+                        )
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  SizedBox(
-                    width: isWide ? 420 : 320,
-                    child: SingleChildScrollView(
-                      child: Column(
-                        children: [
-                          _card(_deptIssueChart()),
-                          const SizedBox(height: 12),
-                          _card(_categoryStockChart()),
-                          const SizedBox(height: 12),
-                          _card(_supplierPaidUnpaidChart()),
-                          const SizedBox(height: 12),
-                          _card(_supplierValueChart()),
-                          const SizedBox(height: 12),
-                          _card(_unpaidSupplierList()),
-                        ],
-                      ),
-                    ),
-                  )
                 ],
               ),
             ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -686,6 +788,19 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
             }),
           ],
           // ================= FOOTER =================
+
+          const Divider(),
+          _drawerItem(
+            Icons.system_update_alt,
+            'Check for Updates',
+            permission: 'SYSTEM_UPDATE',
+            onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const SystemUpdateScreen()));
+            },
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
@@ -696,12 +811,14 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
-                const Column(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text('v 2.2.574', style: TextStyle(fontSize: 12)),
-                    SizedBox(height: 4),
-                    Text('Build: 2025-12-04', style: TextStyle(fontSize: 11)),
+                    Text('v $currentVersion',
+                        style: const TextStyle(fontSize: 12)),
+                    const SizedBox(height: 4),
+                    const Text('Build: 2025-12-04',
+                        style: TextStyle(fontSize: 11)),
                   ],
                 ),
               ],

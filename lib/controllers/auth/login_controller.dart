@@ -6,22 +6,26 @@ class LoginController extends ChangeNotifier {
   bool loading = false;
   String? error;
 
-  Future<bool> login(String user, String pass, String role) async {
+  Future<LoginResult?> login(
+      String user, String pass, String role, String outlet) async {
     try {
       loading = true;
       error = null;
       notifyListeners();
 
-      await AuthService.login(user, pass, role);
+      final result = await AuthService.login(user, pass, role, outlet);
 
       loading = false;
       notifyListeners();
-      return true;
+
+      return result;
     } catch (e) {
       loading = false;
-      error = e.toString();
+
+      error = e.toString().replaceAll('Exception:', '').trim();
       notifyListeners();
-      return false;
+
+      return null;
     }
   }
 }

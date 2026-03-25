@@ -63,11 +63,15 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
   }
 
   Future<void> _loadNextGrn() async {
-    final res = await ApiClient.get(
-        "/api/receiving/next-grn?date=${_date.toIso8601String()}");
+    try {
+      final res = await ApiClient.get(
+          "/api/receiving/next-grn?date=${_date.toIso8601String()}");
 
-    if (res['success']) {
-      _sno.text = res['data']['number'];
+      if (res['success']) {
+        _sno.text = res['data']['number'];
+      }
+    } catch (e) {
+      showErrorSnackbar(e.toString());
     }
   }
 

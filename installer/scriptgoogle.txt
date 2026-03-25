@@ -6,7 +6,7 @@ function doPost(e) {
     // ==========================================
     // 1. CREATE CLIENT FOLDER
     // ==========================================
-    if (action === 'create_folder') {
+   if (action === 'create_folder') {
       // 1. Safety check!
       if (!req.rootFolderId) {
         throw new Error("Missing rootFolderId in request payload.");
@@ -15,17 +15,35 @@ function doPost(e) {
         throw new Error("Missing folderName in request payload.");
       }
 
-      // 2. Try to get the folder
+      // 2. Try to get the parent root folder
+      var parentFolder;
       try {
-        var parentFolder = DriveApp.getFolderById(req.rootFolderId);
+        parentFolder = DriveApp.getFolderById(req.rootFolderId);
       } catch (e) {
-        throw new Error("Could not find folder. Make sure the ID is correct and the script owner has access to it. Provided ID: " + req.rootFolderId);
+        throw new Error("Could not find root folder. Provided ID: " + req.rootFolderId);
       }
 
-      // 3. Create the new folder
+      // 3. 🔥 THE FIX: Check if the folder already exists!
+      var existingFolders = parentFolder.getFoldersByName(req.folderName);
+      
+      if (existingFolders.hasNext()) {
+        // The folder already exists. Grab it and return its ID.
+        var existingFolder = existingFolders.next();
+        return createResponse({ 
+            status: 'success', 
+            folderId: existingFolder.getId(),
+            message: 'Existing folder found and returned.'
+        });
+      }
+
+      // 4. If it does NOT exist, create a brand new one
       var newFolder = parentFolder.createFolder(req.folderName);
       
-      return createResponse({ status: 'success', folderId: newFolder.getId() });
+      return createResponse({ 
+          status: 'success', 
+          folderId: newFolder.getId(),
+          message: 'New folder created.'
+      });
     }
 
     // ==========================================
@@ -131,70 +149,135 @@ else if (action === 'clean_old_backups') {
     // ==========================================
     // 5. CHECK LICENSE STATUS
     // ==========================================
-    else if (action === 'check_license') {
+   else if (action === 'check_license') {
+      var outletCode = String(req.outletCode);
       var ss = SpreadsheetApp.openById(req.sheetId);
       var sheet = ss.getSheetByName('Clients');
+      
       if (!sheet) throw new Error("Clients sheet not found");
-
+      
       var data = sheet.getDataRange().getValues();
-      var clientId = req.clientId;
-      var currentStatus = "NOT_FOUND";
-
+      
+      // Loop through to find the outlet
       for (var r = 1; r < data.length; r++) {
-        if (data[r][0] == clientId) {
-          var expiryString = data[r][7];
-          currentStatus = data[r][8];
-          
-          if (expiryString) {
-            var expiryDate = new Date(expiryString);
-            var now = new Date();
-            
-            // If the current date is past the expiry date AND it is still marked ACTIVE
-            if (now > expiryDate && currentStatus === "ACTIVE") {
-              currentStatus = "INACTIVE"; // Expire it!
-              sheet.getRange(r + 1, 9).setValue("INACTIVE"); // Update Status column (I)
-              sheet.getRange(r + 1, 10).setValue(now.toISOString()); // Update Last Updated column (J)
-            }
-          }
-          break; // Stop searching once we found the client
+        if (String(data[r][1]) === outletCode) {
+          return createResponse({
+            status: 'success',
+            license_status: String(data[r][8]).toUpperCase(), // Assuming Column I is Status (ACTIVE/INACTIVE)
+            expiry_date: data[r][7] // Assuming Column J is Expiry Date
+          });
         }
       }
-      return createResponse({ status: 'success', licenseStatus: currentStatus });
+      
+      throw new Error("License not found for outlet: " + outletCode);
     }
 
-
+else if (action === 'check_update') {
+      var ss = SpreadsheetApp.openById(req.sheetId);
+      var sheet = ss.getSheetByName('Update');
+      
+      // Auto-create the sheet and 4 columns if it doesn't exist!
+      if (!sheet) {
+        sheet = ss.insertSheet('Update');
+        sheet.appendRow(['Version', 'Download URL', 'Changelog', 'Release Date']);
+        
+        // Get today's date formatted as YYYY-MM-DD
+        var today = new Date().toISOString().split('T')[0];
+        sheet.appendRow(['1.0.0', 'https://example.com/installer.exe', '- Initial Release', today]);
+        sheet.getRange("A1:D1").setFontWeight("bold");
+      }
+      
+      // Find the very last row in the sheet (assumes you add new versions to the bottom)
+      var lastRow = sheet.getLastRow();
+      
+      // Safety check: if the sheet is empty except for headers
+      if (lastRow < 2) {
+        return createResponse({
+          status: 'success',
+          latest_version: '1.0.0',
+          download_url: '',
+          changelog: '',
+          release_date: ''
+        });
+      }
+      
+      // Get the data from the LAST row, spanning 4 columns
+      var data = sheet.getRange(lastRow, 1, 1, 4).getValues()[0];
+      
+      // Format the date securely 
+      var rawDate = data[3];
+      var formattedDate = '';
+      if (rawDate instanceof Date) {
+        formattedDate = rawDate.toISOString().split('T')[0];
+      } else {
+        formattedDate = String(rawDate || '');
+      }
+      
+      return createResponse({
+        status: 'success',
+        latest_version: String(data[0] || '1.0.0'),
+        download_url: String(data[1] || ''),
+        changelog: String(data[2] || 'Bug fixes and performance improvements.'),
+        release_date: formattedDate 
+      });
+    }
 // ==========================================
     // 6. DOWNLOAD LATEST BACKUP (Auto-find)
     // ==========================================
-    else if (action === 'download_latest_backup') {
-      var folder = DriveApp.getFolderById(req.folderId);
-      var files = folder.getFiles();
-      var latestFile = null;
-      var latestTime = 0;
-
-      // Loop through all files to find the newest one
-      while (files.hasNext()) {
-        var f = files.next();
-        var fileTime = f.getDateCreated().getTime();
-        if (fileTime > latestTime) {
-          latestTime = fileTime;
-          latestFile = f;
+else if (action === 'download_latest_backup') {
+      try {
+        if (!req.folderId) {
+          return createResponse({ 
+            status: 'error', 
+            message: 'Missing folderId parameter in the request payload.' 
+          });
         }
-      }
 
-      if (!latestFile) {
-        throw new Error("No backups found in this folder.");
-      }
+        var folder = DriveApp.getFolderById(req.folderId);
+        var files = folder.getFiles();
+        
+        var latestFile = null;
+        var latestTime = 0;
 
-      var blob = latestFile.getBlob();
-      var base64 = Utilities.base64Encode(blob.getBytes());
-      
-      return createResponse({ 
-        status: 'success', 
-        base64: base64, 
-        filename: latestFile.getName(),
-        message: 'Found latest backup: ' + latestFile.getName()
-      });
+        // Iterate through all files to locate the most recently created payload
+        while (files.hasNext()) {
+          var currentFile = files.next();
+          
+          // Optional: If you keep config files in the same folder, you can filter by name
+          // if (currentFile.getName().indexOf('backup') === -1) continue;
+
+          var fileTime = currentFile.getDateCreated().getTime();
+          if (fileTime > latestTime) {
+            latestTime = fileTime;
+            latestFile = currentFile;
+          }
+        }
+
+        if (!latestFile) {
+          return createResponse({ 
+            status: 'error', 
+            message: 'No backup files found in the specified cloud directory.' 
+          });
+        }
+
+        var blob = latestFile.getBlob();
+        var base64 = Utilities.base64Encode(blob.getBytes());
+        
+        return createResponse({ 
+          status: 'success', 
+          base64: base64, 
+          filename: latestFile.getName(),
+          message: 'Successfully located and encoded backup: ' + latestFile.getName()
+        });
+
+      } catch (error) {
+        // This catches Drive permission errors, invalid folder IDs, or memory limit crashes 
+        // (e.g., if a file is larger than Google's 50MB base64 conversion limit)
+        return createResponse({ 
+          status: 'error', 
+          message: 'Cloud extraction failed: ' + error.message 
+        });
+      }
     }
 
     // ==========================================

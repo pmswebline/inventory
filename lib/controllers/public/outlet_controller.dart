@@ -18,8 +18,9 @@ class OutletController {
     }
   }
 
-  Future<void> createOutlet(Map<String, dynamic> data) async {
-    await ApiClient.post(ApiEndpoints.createOutlet, data);
+  Future<Map<String, dynamic>> createOutlet(Map<String, dynamic> data) async {
+    final response = await ApiClient.post(ApiEndpoints.createOutlet, data);
+    return response;
   }
 }
 

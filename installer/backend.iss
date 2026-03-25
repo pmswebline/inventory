@@ -2,7 +2,7 @@
 AppName=INVINS
 AppVersion=1.1.33
 AppPublisher=Webline Infosoft Pvt. Ltd.
-DefaultDirName={pf}\Inventory
+DefaultDirName={sd}\Inventory
 DefaultGroupName=Inventory
 OutputBaseFilename=backend_Installer
 Compression=lzma
@@ -13,10 +13,8 @@ PrivilegesRequired=admin
 [Files]
 
 Source: "D:\inventory\installer\Output\Inventory_Installer.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "D:\inventory\installer\server.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "D:\inventory\installer\encrypt.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "D:\inventory\installer\play_store_512.ico"; DestDir: "{app}\resources"; Flags: ignoreversion
-
 Source: "D:\inventory\installer\vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 Source: "D:\inventory\installer\postgresql-18.1-2-windows-x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
@@ -199,26 +197,6 @@ begin
       '',
       SW_HIDE,
       ewWaitUntilTerminated,
-      ResultCode
-    );
-
-    { start backend }
-    Exec(
-      ExpandConstant('{app}\server.exe'),
-      '',
-      '',
-      SW_HIDE,
-      ewNoWait,
-      ResultCode
-    );
-
-    { start UI }
-    Exec(
-      ExpandConstant('{app}\inventory.exe'),
-      '',
-      '',
-      SW_SHOW,
-      ewNoWait,
       ResultCode
     );
   end;

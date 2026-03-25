@@ -43,9 +43,14 @@ class NumberingSettingsController extends ChangeNotifier {
   }
 
   Future<String> getNextPoNo(DateTime date) async {
-    final res = await ApiClient.get(
-      '${ApiEndpoints.numberingSettings}/next?module=PO&date=${date.toIso8601String()}',
-    );
-    return res['data']['number'];
+    try {
+      final res = await ApiClient.get(
+        '${ApiEndpoints.numberingSettings}/next?module=PO&date=${date.toIso8601String()}',
+      );
+      return res['data']['number'];
+    } catch (e) {
+      showErrorSnackbar(e.toString());
+      return "0";
+    }
   }
 }

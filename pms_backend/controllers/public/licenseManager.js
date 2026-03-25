@@ -1,34 +1,57 @@
-async function checkLicense(outlet_id) {
-    const sheets = google.sheets({ version: "v4", auth });
+const { sendToGoogleScript } = require("../../modules/driveService");
 
-    const res = await sheets.spreadsheets.values.get({
-        spreadsheetId: SHEET_ID,
-        range: "Clients!A:H"
-    });
+const SHEET_ID = "1hin_3BWT0VUBd0ffFGikStu57FV0iJv095rXUXcdThE"; 
 
-    const row = res.data.values.find(r => r[0] == outlet_id);
 
-    if (!row) {
-        console.log("❌ License not found");
-        process.exit(1);
+
+async function verifyLicenseOnline(outletCode) {
+
+    if (!outletCode) {
+        return { license_status: 'EXPIRED', days_remaining: 0 };
     }
 
-    const expiry = new Date(row[5]);
-    const today = new Date();
-
-    if (expiry && today > expiry) {
-        console.log("❌ License expired");
-
-
-        await sheets.spreadsheets.values.update({
-            spreadsheetId: SHEET_ID,
-            range: `Clients!G${rowIndex + 1}`,
-            valueInputOption: "RAW",
-            requestBody: { values: [["EXPIRED"]] }
+    try {
+        const res = await sendToGoogleScript({
+            action: 'check_license',
+            sheetId: SHEET_ID,
+            outletCode: outletCode
         });
 
-        process.exit(1);
-    }
+        const rawStatus = res.license_status ? String(res.license_status).trim().toUpperCase() : 'UNKNOWN';
 
-    console.log("✅ License valid");
+        if (rawStatus !== 'ACTIVE' || !res.expiry_date) {
+            return { license_status: 'EXPIRED', days_remaining: 0 };
+        }
+        const currentDate = new Date();
+        const expiryDate = new Date(res.expiry_date);
+
+        if (isNaN(expiryDate.getTime())) {
+            return { license_status: 'EXPIRED', days_remaining: 0 };
+        }
+
+
+        const daysRemaining = Math.ceil((expiryDate - currentDate) / (1000 * 60 * 60 * 24));
+
+        let licenseState = 'VALID';
+
+        if (daysRemaining <= 0) {
+
+            licenseState = 'EXPIRED';
+        } else if (daysRemaining <= 10) {
+
+            licenseState = 'WARNING';
+        } else {
+            console.log("DEBUG: License is fully VALID.");
+        }
+
+        return {
+            license_status: licenseState,
+            days_remaining: daysRemaining
+        };
+
+    } catch (error) {
+        throw new Error("OFFLINE");
+    }
 }
+
+module.exports = { verifyLicenseOnline };

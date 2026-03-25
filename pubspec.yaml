@@ -48,6 +48,7 @@ dependencies:
   printing: ^5.14.2
   open_file: ^3.5.11
   flutter_local_notifications: ^21.0.0
+  package_info_plus: ^9.0.0
 
 
 dev_dependencies:

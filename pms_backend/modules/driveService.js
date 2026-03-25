@@ -1,7 +1,5 @@
 
-const { isOnline } = require("../utils/network");
 const fs = require("fs");
-const path = require("path");
 const crypto = require("crypto");
 const { exec } = require("child_process");
 
@@ -12,7 +10,6 @@ const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbylsTMegl1Y06LzyUBO
 
 
 const SHEET_ID = "1hin_3BWT0VUBd0ffFGikStu57FV0iJv095rXUXcdThE";
-const CLIENT_FILE = path.join(process.cwd(), "client.json");
 
 const HEADERS = [
     "client_id", "outlet_code", "outlet_id", "property_name",
@@ -20,34 +17,65 @@ const HEADERS = [
     "status", "last_updated"
 ];
 
-/**
- * function to communicate with Google Apps Script
- */
-async function sendToGoogleScript(payload) {
-    const response = await fetch(WEB_APP_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-    });
-    const data = await response.json();
-    if (data.status !== 'success') throw new Error(data.message);
-    return data;
+function log(message) {
+    console.log(`[DRIVE_SERVICE] ${message}`);
 }
 
+async function isOnline() {
+    try {
+        const response = await fetch("https://8.8.8.8", { method: "HEAD", timeout: 3000 });
+        return response.ok;
+    } catch (e) {
+        return false;
+    }
+}
+
+
+async function sendToGoogleScript(payload) {
+    try {
+        const response = await fetch(WEB_APP_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+        const rawText = await response.text();
+        let data;
+
+        try {
+            data = JSON.parse(rawText);
+        } catch (parseError) {
+            console.error("[DRIVE_SERVICE] Non-JSON response received:", rawText.substring(0, 250));
+            throw new Error("Invalid response format from cloud server. Expected JSON.");
+        }
+
+        if (data.status !== 'success') {
+            throw new Error(data.message || "Unknown error occurred in cloud script.");
+        }
+
+        return data;
+
+    } catch (error) {
+        console.error(`[DRIVE_SERVICE] Cloud communication failed: ${error.message}`);
+        throw error;
+    }
+}
 // ---------------------------------------------------------
 // GOOGLE SHEETS FUNCTIONS
 // ---------------------------------------------------------
 
 async function upsertClient(client) {
-    let existing = null;
-    if (fs.existsSync(CLIENT_FILE)) {
-        existing = JSON.parse(fs.readFileSync(CLIENT_FILE));
+    if (!client || !client.outlet_code) {
+        console.error("[DRIVE_SERVICE] upsertClient called with invalid client object.");
+        return;
     }
 
-    const clientId = existing?.client_id || client.client_id;
     const newRow = [
-        clientId,
-        String(existing?.outlet_code || client.outlet_code || ""),
+        client.client_id || "",
+        String(client.outlet_code || ""),
         String(client.outlet_id || ""),
         client.property_name || "",
         client.db_name || "",
@@ -65,9 +93,9 @@ async function upsertClient(client) {
             headers: HEADERS,
             newRow: newRow
         });
-        console.log("✅ Client upserted in Google Sheets successfully");
+        log(`Client ${client.outlet_code} upserted in Google Sheets successfully`);
     } catch (err) {
-        console.error("❌ Sheet upsert failed:", err.message);
+        console.error(`[DRIVE_SERVICE] Sheet upsert failed for ${client.outlet_code}:`, err.message);
     }
 }
 
@@ -75,26 +103,26 @@ async function upsertClient(client) {
 // GOOGLE DRIVE FUNCTIONS
 // ---------------------------------------------------------
 
-async function createClientFolder(clientId) {
+async function createClientFolder(outletCode) {
     try {
         const res = await sendToGoogleScript({
             action: 'create_folder',
             rootFolderId: ROOT_FOLDER_ID,
-            folderName: String(clientId)
+            folderName: String(outletCode)
         });
-        console.log("📁 Folder created:", res.folderId);
+        log(`Folder created for ${outletCode}: ${res.folderId}`);
         return res.folderId;
     } catch (err) {
-        console.error("❌ Folder creation failed:", err.message);
+        console.error(`[DRIVE_SERVICE] Folder creation failed for ${outletCode}:`, err.message);
         throw err;
     }
 }
 
 async function uploadBackupViaScript(filePath, fileName, targetFolderId) {
-    if (!(await isOnline())) return log("⚠️ No internet, skipping upload");
+    if (!(await isOnline())) return log("No internet, skipping upload");
 
     try {
-        log(`📤 Uploading ${fileName}...`);
+        log(`Uploading ${fileName}...`);
         const base64Data = fs.readFileSync(filePath).toString('base64');
 
         const res = await sendToGoogleScript({
@@ -105,9 +133,9 @@ async function uploadBackupViaScript(filePath, fileName, targetFolderId) {
             base64: base64Data
         });
 
-        log(`✅ Upload success! File ID: ${res.fileId}`);
+        log(`Upload success! File ID: ${res.fileId}`);
     } catch (error) {
-        console.error("❌ Upload failed:", error.message);
+        console.error("[DRIVE_SERVICE] Upload failed:", error.message);
     }
 }
 
@@ -117,9 +145,9 @@ async function cleanOldBackups(folderId) {
             action: 'clean_old_backups',
             folderId: folderId
         });
-        console.log("🧹 Old backups cleaned successfully");
+        log("Old backups cleaned successfully");
     } catch (error) {
-        console.error("❌ Clean old backups failed:", error.message);
+        console.error("[DRIVE_SERVICE] Clean old backups failed:", error.message);
     }
 }
 
@@ -129,38 +157,42 @@ async function cleanOldBackups(folderId) {
 
 async function restoreLatestBackup(folderId, db_name) {
     try {
-        console.log("📥 Asking cloud for the latest backup...");
+        log("Asking cloud for the latest backup...");
 
         const res = await sendToGoogleScript({
             action: 'download_latest_backup',
-            folderId: folderId // send the folder ID!
+            folderId: folderId
         });
 
-        console.log(`✅ Downloading: ${res.filename}`);
+        log(`Downloading: ${res.filename}`);
 
         // Convert Base64 back to binary file
         const fileBuffer = Buffer.from(res.base64, 'base64');
         fs.writeFileSync("restore.enc", fileBuffer);
 
-        console.log("✅ File saved. Decrypting and restoring...");
+        log("File saved. Decrypting and restoring...");
 
+        // Note: crypto.createDecipher is deprecated in modern Node versions.
+        // It's highly recommended to use crypto.createDecipheriv instead for security.
         const decipher = crypto.createDecipher("aes-256-cbc", "SECRET_KEY");
+
+        const extractProcess = exec(`tar -xf restore.zip`, (err) => {
+            if (err) return console.error("[DRIVE_SERVICE] Extract error:", err);
+            exec(`psql -U postgres ${db_name} < backup.sql`, (dbErr) => {
+                if (dbErr) return console.error("[DRIVE_SERVICE] Database restore failed:", dbErr);
+                log("Database successfully restored from the latest backup!");
+            });
+        });
 
         fs.createReadStream("restore.enc")
             .pipe(decipher)
             .pipe(fs.createWriteStream("restore.zip"))
             .on("finish", () => {
-                exec(`tar -xf restore.zip`, (err) => {
-                    if (err) return console.error("Extract error:", err);
-                    exec(`psql -U postgres ${db_name} < backup.sql`, (dbErr) => {
-                        if (dbErr) return console.error("Database restore failed:", dbErr);
-                        console.log("🎉 Database successfully restored from the latest backup!");
-                    });
-                });
+                extractProcess;
             });
 
     } catch (error) {
-        console.error("❌ Restore failed:", error.message);
+        console.error("[DRIVE_SERVICE] Restore failed:", error.message);
     }
 }
 

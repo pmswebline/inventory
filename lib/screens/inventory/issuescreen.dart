@@ -206,11 +206,15 @@ class _IssueScreenState extends State<IssueScreen> {
   }
 
   Future<void> _loadNextGrn() async {
-    final res = await ApiClient.get(
-        "/api/inventory/issue/next-issue-no/?date=${_date.toIso8601String()}");
+    try {
+      final res = await ApiClient.get(
+          "/api/inventory/issue/next-issue-no/?date=${_date.toIso8601String()}");
 
-    if (res['success']) {
-      _indentNo.text = res['data']['number'];
+      if (res['success']) {
+        _indentNo.text = res['data']['number'];
+      }
+    } catch (e) {
+      showErrorSnackbar(e.toString());
     }
   }
 

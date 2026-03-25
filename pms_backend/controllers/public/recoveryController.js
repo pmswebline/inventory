@@ -4,19 +4,15 @@ const { sendToGoogleScript } = require("../../modules/driveService");
 const { downloadSystemConfigs } = require("../../modules/updownconfig");
 const { autoRestoreLatest } = require("../../modules/restore");
 
-// Constants
 const ROOT_FOLDER_ID = "1IpOJRRkhmAu0WTVww2p5a0xsmMsgp0Ke";
 const SHEET_ID = "1hin_3BWT0VUBd0ffFGikStu57FV0iJv095rXUXcdThE";
 const CLIENT_FILE = path.join(process.cwd(), "client.json");
 
-/**
- * STEP 1: Called when the user types their Outlet Code in Flutter and clicks "Verify"
- */
 async function verifyOutletForRecovery(req, res) {
     const { outletCode } = req.body;
 
     try {
-        console.log(`🔍 Verifying outlet code: ${outletCode}...`);
+        console.log(`[RECOVERY] Verifying outlet code: ${outletCode}...`);
 
         const response = await sendToGoogleScript({
             action: 'verify_and_get_client',
@@ -25,7 +21,6 @@ async function verifyOutletForRecovery(req, res) {
             outletCode: outletCode
         });
 
-        // Send success back to Flutter so it can show the "Found! Click Restore" button
         return res.json({
             success: true,
             message: `Found backup for ${response.client.property_name}! Ready to restore.`,
@@ -34,23 +29,33 @@ async function verifyOutletForRecovery(req, res) {
         });
 
     } catch (error) {
-        console.error("❌ Verification failed:", error.message);
+        console.error(`[RECOVERY] Verification failed: ${error.message}`);
         return res.status(400).json({ success: false, message: error.message });
     }
 }
 
-/**
- * STEP 2: Called when the user clicks the "Confirm Restore" button in Flutter
- */
 async function executeFullSystemRecovery(req, res) {
     const { folderId, clientData } = req.body;
 
     try {
-        console.log("==========================================");
-        console.log(`      STARTING RECOVERY FOR ${clientData.outlet_code}      `);
-        console.log("==========================================");
+        console.log(`[RECOVERY] Starting recovery sequence for outlet: ${clientData.outlet_code}`);
 
-        // 1. Rebuild the missing client.json locally using the data we got from the Sheet!
+        // 1. Read existing configuration safely as an array
+        let clients = [];
+        if (fs.existsSync(CLIENT_FILE)) {
+            try {
+                const fileData = fs.readFileSync(CLIENT_FILE, "utf8");
+                clients = JSON.parse(fileData);
+                if (!Array.isArray(clients)) {
+                    clients = [clients];
+                }
+            } catch (err) {
+                console.error("[RECOVERY] Existing client.json is corrupted. Rebuilding array.");
+                clients = [];
+            }
+        }
+
+        // 2. Rebuild the restored client object
         const restoredClientObj = {
             client_id: clientData.client_id,
             folderId: folderId,
@@ -60,32 +65,32 @@ async function executeFullSystemRecovery(req, res) {
             db_name: clientData.db_name,
             status: clientData.status
         };
-        fs.writeFileSync(CLIENT_FILE, JSON.stringify(restoredClientObj, null, 2));
-        console.log("✅ client.json successfully rebuilt.");
 
-        // 2. Download config.enc and config.json
+        // 3. Upsert the restored client into the array
+        const clientIndex = clients.findIndex(c => c.outlet_code === restoredClientObj.outlet_code);
+        if (clientIndex >= 0) {
+            clients[clientIndex] = restoredClientObj;
+        } else {
+            clients.push(restoredClientObj);
+        }
+
+        fs.writeFileSync(CLIENT_FILE, JSON.stringify(clients, null, 2));
+        console.log(`[RECOVERY] Local configuration updated for ${clientData.outlet_code}.`);
+
+        // 4. Download external dependencies
         await downloadSystemConfigs(folderId);
-
-        // 3. Download, Decrypt, and Restore the database
         await autoRestoreLatest(folderId);
 
-        console.log("🎉 RECOVERY COMPLETE. RESTARTING SYSTEM...");
+        console.log("[RECOVERY] Sequence complete. Awaiting system restart.");
 
-        // 🔥 THE FIX: Send success ONLY AFTER everything is 100% finished!
         res.json({
             success: true,
             message: "System recovered successfully!"
         });
 
-        // 4. Force restart the Node.js application 3 seconds after telling Flutter we succeeded
-        // setTimeout(() => {
-        //     process.exit(0);
-        // }, 3000);
-
     } catch (error) {
-        console.error("❌ Critical Recovery Failure:", error.message);
+        console.error(`[RECOVERY] Critical Failure: ${error.message}`);
 
-        // 🔥 THE FIX: If it crashes, tell Flutter it failed so the dialog DOES NOT show!
         res.status(500).json({
             success: false,
             message: "Restore failed: " + error.message

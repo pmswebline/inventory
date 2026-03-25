@@ -64,11 +64,12 @@ if (new Date() > new Date(license.valid_till)) {
 (async () => {
     try {
         const config = loadConfig();
+        console.log('✅ Database connected', config.db_password);
         await waitForPostgres(config);
 
         await ensureDatabase(config);
         await propertyDb.authenticate();
-        console.log('✅ Database connected');
+        console.log('✅ Database connected', config.db_password);
         await runMigrations(propertyDb);
 
         console.log('✅ Database migrations complete');

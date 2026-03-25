@@ -3,7 +3,6 @@ const fs = require("fs");
 const path = require("path");
 const { v4: uuidv4 } = require("uuid");
 
-// Import your custom modules
 const { startBackupJob } = require("../jobs/backupJob");
 const { upsertClient, createClientFolder } = require("./driveService");
 const { uploadSystemConfigs } = require("./updownconfig");
@@ -12,134 +11,130 @@ const { getSyncState, updateSyncState } = require("../utils/syncTracker");
 const CLIENT_FILE = path.join(process.cwd(), "client.json");
 const DATA_DIR = path.dirname(CLIENT_FILE);
 
-// ⚡ Global flag to prevent starting the backup job multiple times per app lifecycle
-let isBackupJobRunning = false;
+// Use a Set to track running backup jobs per outlet to prevent duplicate executions
+const activeBackupJobs = new Set();
 
 async function initClient(config, outlet) {
-    // 1. Ensure directory exists safely
     if (!fs.existsSync(DATA_DIR)) {
         fs.mkdirSync(DATA_DIR, { recursive: true });
     }
 
-    let existing = null;
-    let needsSave = false; // Tracks if we actually need to write to the hard drive
+    let clients = [];
+    let needsSave = false;
 
-    // 2. Load existing client.json safely
+    // 1. Load and parse the client file as an array
     try {
         if (fs.existsSync(CLIENT_FILE)) {
-            existing = JSON.parse(fs.readFileSync(CLIENT_FILE));
+            const fileData = fs.readFileSync(CLIENT_FILE, "utf8");
+            clients = JSON.parse(fileData);
+
+            // Migrate legacy single-object configurations to an array format
+            if (!Array.isArray(clients)) {
+                clients = [clients];
+                needsSave = true;
+            }
         } else {
-            needsSave = true; // File doesn't exist, must save it later
+            needsSave = true;
         }
     } catch (err) {
-        console.error("⚠️ Invalid client.json, starting fresh.");
-        existing = null;
-        needsSave = true; // File is corrupted, must overwrite it
-    }
-
-    // 3. Initialize Client Object
-    const client = {
-        client_id: existing?.client_id || uuidv4(),
-        folderId: existing?.folderId || null,
-        outlet_code: outlet.outlet_code,
-        outlet_id: outlet.id,
-        property_name: outlet.outlet_name,
-        machine_id: os.hostname(),
-        db_name: config.db_database,
-        created_at: existing?.created_at || new Date().toISOString(),
-        status: existing?.status || "ACTIVE",
-        expiry_date: existing?.expiry_date || ""
-    };
-
-    // If it's a brand new client ID, we definitely need to save
-    if (!existing?.client_id) {
+        console.error("[INIT] Invalid client.json format. Reinitializing file.");
+        clients = [];
         needsSave = true;
     }
 
-    // Read the "notepad" to see what tasks we still need to do
-    const syncState = getSyncState();
+    // 2. Identify or create the specific client configuration
+    let clientIndex = clients.findIndex(c => c.outlet_code === outlet.outlet_code);
+    let client = clientIndex >= 0 ? clients[clientIndex] : null;
 
-    // ==========================================
-    // TASK 1: CREATE GOOGLE DRIVE FOLDER
-    // ==========================================
+    if (!client) {
+        client = {
+            client_id: uuidv4(),
+            folderId: null,
+            outlet_code: outlet.outlet_code,
+            outlet_id: outlet.id,
+            property_name: outlet.outlet_name,
+            machine_id: os.hostname(),
+            db_name: config.db_database,
+            created_at: new Date().toISOString(),
+            status: "ACTIVE",
+            expiry_date: ""
+        };
+        clients.push(client);
+        clientIndex = clients.length - 1;
+        needsSave = true;
+    }
+
+    // Fetch synchronization state specific to this outlet
+    // Note: Ensure your syncTracker.js is updated to accept the outlet_code as a parameter
+    const syncState = getSyncState(client.outlet_code);
+
+    // 3. Task: Create Cloud Directory
     if (!syncState.folder_created || !client.folderId) {
         try {
-            console.log("📁 Creating new cloud folder...");
+            console.log(`[INIT] Creating cloud directory for outlet: ${client.outlet_code}`);
             const newFolderId = await createClientFolder(client.outlet_code);
 
             if (newFolderId) {
                 client.folderId = newFolderId;
-                updateSyncState('folder_created', true);
+                clients[clientIndex] = client;
+                updateSyncState(client.outlet_code, 'folder_created', true);
 
-                // Save immediately so we don't lose the ID if the power cuts out!
-                fs.writeFileSync(CLIENT_FILE, JSON.stringify(client, null, 2));
-                needsSave = false; // Already saved to disk, so reset the flag for the end
+                fs.writeFileSync(CLIENT_FILE, JSON.stringify(clients, null, 2));
+                needsSave = false;
 
-                console.log("✅ Folder created and ID saved:", client.folderId);
+                console.log(`[INIT] Directory allocated. ID: ${client.folderId}`);
             }
         } catch (err) {
-            console.error("❌ Drive folder error:", err.message);
-            client.folderId = null; // Keep null so it retries on the next login
+            console.error(`[INIT] Directory creation failed: ${err.message}`);
+            client.folderId = null;
         }
     }
 
-    // ==========================================
-    // TASK 1.5: START THE BACKUP JOB (ONCE)
-    // ==========================================
+    // 4. Task: Initialize Backup Scheduler
     if (client.folderId && !syncState.backup_synced) {
-        try {
-            updateSyncState('backup_synced', true);
-            isBackupJobRunning = true; // Lock it so it doesn't run again on the next login
-            startBackupJob(existing, confignew)
-            console.log("⏱️ Backup job scheduled successfully.");
-        } catch (err) {
-            console.error("❌ Failed to start backup job:", err.message);
+        if (!activeBackupJobs.has(client.outlet_code)) {
+            try {
+                activeBackupJobs.add(client.outlet_code);
+                updateSyncState(client.outlet_code, 'backup_synced', true);
+
+                startBackupJob(client, config);
+                console.log(`[INIT] Backup scheduler activated for outlet: ${client.outlet_code}`);
+            } catch (err) {
+                console.error(`[INIT] Backup scheduler failed: ${err.message}`);
+                activeBackupJobs.delete(client.outlet_code);
+            }
         }
-    } else if (isBackupJobRunning) {
-        // Silently skip if it's already running to avoid console spam
     }
 
-    // ==========================================
-    // TASK 2: SYNC WITH GOOGLE SHEETS
-    // ==========================================
+    // 5. Task: Synchronize Cloud Ledger (Sheets)
     if (!syncState.sheet_synced) {
         try {
-            console.log("👉 Syncing with Google Sheet...");
+            console.log(`[INIT] Synchronizing ledger for outlet: ${client.outlet_code}`);
             await upsertClient(client);
-
-            // Only mark true if it succeeds without crashing
-            updateSyncState('sheet_synced', true);
-            console.log("✅ Sheet synced");
+            updateSyncState(client.outlet_code, 'sheet_synced', true);
         } catch (err) {
-            console.error("❌ Sheet error:", err.message);
+            console.error(`[INIT] Ledger synchronization failed: ${err.message}`);
         }
     }
 
-    // ==========================================
-    // TASK 3: UPLOAD CONFIG FILES
-    // ==========================================
+    // 6. Task: Offsite Configuration Backup
     if (!syncState.config_synced && client.folderId) {
         try {
-            console.log("📤 Uploading system configs to cloud...");
+            console.log(`[INIT] Uploading system configurations for outlet: ${client.outlet_code}`);
             await uploadSystemConfigs(client.folderId);
-
-            // Only mark true if the upload finishes successfully
-            updateSyncState('config_synced', true);
-            console.log("✅ Config files uploaded securely.");
+            updateSyncState(client.outlet_code, 'config_synced', true);
         } catch (err) {
-            console.error("❌ Config upload failed:", err.message);
+            console.error(`[INIT] Configuration upload failed: ${err.message}`);
         }
     }
 
-    // ==========================================
-    // FINAL SAVE: Only run this if something changed!
-    // ==========================================
+    // 7. Persist File Changes
     if (needsSave) {
         try {
-            fs.writeFileSync(CLIENT_FILE, JSON.stringify(client, null, 2));
-            console.log("💾 client.json updated on disk.");
+            fs.writeFileSync(CLIENT_FILE, JSON.stringify(clients, null, 2));
+            console.log(`[INIT] Local configuration updated successfully.`);
         } catch (err) {
-            console.error("❌ Final save to client.json failed:", err.message);
+            console.error(`[INIT] Failed to persist local configuration: ${err.message}`);
         }
     }
 

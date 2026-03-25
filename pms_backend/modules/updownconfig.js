@@ -1,21 +1,18 @@
 const fs = require("fs");
 const path = require("path");
-// Make sure to require your fetch wrapper!
 const { sendToGoogleScript } = require("./driveService");
-
-// Define exact file paths
 const CONFIG_ENC_PATH = path.join(process.cwd(), "config.enc");
-const CONFIG_JSON_PATH = path.join(process.cwd(), "client.json");
+const CLIENT_JSON_PATH = path.join(process.cwd(), "client.json");
 
 /**
- * Uploads both config.enc and runtime/config.json to Google Drive.
+ * Uploads both config.enc and client.json to Google Drive.
  * Safely overwrites the previous versions in the cloud.
  */
 async function uploadSystemConfigs(folderId) {
     try {
-        console.log("📤 Synchronizing system configurations to cloud...");
+        console.log("[CONFIG_SYNC] Synchronizing system configurations to cloud...");
 
-        // 1. Upload config.enc (from root)
+        // 1. Upload config.enc
         if (fs.existsSync(CONFIG_ENC_PATH)) {
             const encBase64 = fs.readFileSync(CONFIG_ENC_PATH).toString('base64');
             await sendToGoogleScript({
@@ -25,14 +22,14 @@ async function uploadSystemConfigs(folderId) {
                 mimeType: "application/octet-stream",
                 base64: encBase64
             });
-            console.log("✅ config.enc synced successfully.");
+            console.log("[CONFIG_SYNC] config.enc synced successfully.");
         } else {
-            console.log("⚠️ config.enc not found. Skipping.");
+            console.log("[CONFIG_SYNC] config.enc not found locally. Skipping upload.");
         }
 
-        // 2. Upload config.json (from runtime folder)
-        if (fs.existsSync(CONFIG_JSON_PATH)) {
-            const jsonBase64 = fs.readFileSync(CONFIG_JSON_PATH).toString('base64');
+        // 2. Upload client.json
+        if (fs.existsSync(CLIENT_JSON_PATH)) {
+            const jsonBase64 = fs.readFileSync(CLIENT_JSON_PATH).toString('base64');
             await sendToGoogleScript({
                 action: 'upload_config',
                 folderId: folderId,
@@ -40,57 +37,89 @@ async function uploadSystemConfigs(folderId) {
                 mimeType: "application/json",
                 base64: jsonBase64
             });
-            console.log("✅ client.json synced successfully.");
+            console.log("[CONFIG_SYNC] client.json synced successfully.");
         } else {
-            console.log("⚠️ client.json not found. Skipping.");
+            console.log("[CONFIG_SYNC] client.json not found locally. Skipping upload.");
         }
 
     } catch (error) {
-        console.error("❌ Failed to upload client:", error.message);
+        console.error(`[CONFIG_SYNC] Failed to upload configurations: ${error.message}`);
     }
 }
 
 /**
- * Downloads both config files from Google Drive and places them in their correct local folders.
+ * Downloads client.json (and optionally config.enc) from Google Drive.
+ * It intelligently merges the downloaded client.json array with the local array
+ * to ensure multi-outlet configurations are preserved.
  */
 async function downloadSystemConfigs(folderId) {
     try {
-        console.log("📥 Restoring system configurations from cloud...");
+        console.log("[CONFIG_SYNC] Restoring system configurations from cloud...");
 
-        // // Ensure the runtime directory actually exists on the new PC before saving to it!
-        // const runtimeDir = path.join(process.cwd());
-        // if (!fs.existsSync(runtimeDir)) {
-        //     fs.mkdirSync(runtimeDir, { recursive: true });
-        // }
-
-        // 1. Download config.enc -> save to root
-        // try {
-        //     const resEnc = await sendToGoogleScript({
-        //         action: 'download_config',
-        //         folderId: folderId,
-        //         filename: "config.enc"
-        //     });
-        //     fs.writeFileSync(CONFIG_ENC_PATH, Buffer.from(resEnc.base64, 'base64'));
-        //     console.log("✅ config.enc restored to root folder.");
-        // } catch (e) {
-        //     console.log("⚠️ Could not download config.enc (It might not exist in the cloud yet).");
-        // }
-
-        // 2. Download config.json -> save to runtime/
+        // Download client.json
         try {
             const resJson = await sendToGoogleScript({
                 action: 'download_config',
                 folderId: folderId,
                 filename: "client.json"
             });
-            fs.writeFileSync(CONFIG_JSON_PATH, Buffer.from(resJson.base64, 'base64'));
-            console.log("✅ client.json restored to runtime folder.");
+
+            const downloadedContent = Buffer.from(resJson.base64, 'base64').toString('utf8');
+            let downloadedClients = JSON.parse(downloadedContent);
+
+            if (!Array.isArray(downloadedClients)) {
+                downloadedClients = [downloadedClients];
+            }
+
+            // Merge logic: If local client.json exists, merge the downloaded clients into it.
+            let localClients = [];
+            if (fs.existsSync(CLIENT_JSON_PATH)) {
+                try {
+                    const localContent = fs.readFileSync(CLIENT_JSON_PATH, 'utf8');
+                    localClients = JSON.parse(localContent);
+                    if (!Array.isArray(localClients)) {
+                        localClients = [localClients];
+                    }
+                } catch (parseErr) {
+                    console.error("[CONFIG_SYNC] Local client.json corrupted. Will overwrite entirely.");
+                    localClients = [];
+                }
+            }
+
+            // Upsert each downloaded client into the local array
+            for (const downloadedClient of downloadedClients) {
+                const existingIndex = localClients.findIndex(c => c.outlet_code === downloadedClient.outlet_code);
+                if (existingIndex >= 0) {
+                    localClients[existingIndex] = downloadedClient;
+                } else {
+                    localClients.push(downloadedClient);
+                }
+            }
+
+            fs.writeFileSync(CLIENT_JSON_PATH, JSON.stringify(localClients, null, 2));
+            console.log("[CONFIG_SYNC] client.json restored and merged successfully.");
+
         } catch (e) {
-            console.log("⚠️ Could not download client.json (It might not exist in the cloud yet).");
+            console.log("[CONFIG_SYNC] Could not download client.json (It might not exist in the cloud yet).");
         }
 
+        // (Optional) Uncomment to enable downloading config.enc
+        /*
+        try {
+            const resEnc = await sendToGoogleScript({
+                action: 'download_config',
+                folderId: folderId,
+                filename: "config.enc"
+            });
+            fs.writeFileSync(CONFIG_ENC_PATH, Buffer.from(resEnc.base64, 'base64'));
+            console.log("[CONFIG_SYNC] config.enc restored.");
+        } catch (e) {
+            console.log("[CONFIG_SYNC] Could not download config.enc.");
+        }
+        */
+
     } catch (error) {
-        console.error("❌ Failed during client restore process:", error.message);
+        console.error(`[CONFIG_SYNC] Failed during restore process: ${error.message}`);
         throw error;
     }
 }

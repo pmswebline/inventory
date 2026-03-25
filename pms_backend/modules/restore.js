@@ -33,44 +33,69 @@ function executeDatabaseRestore(sqlFilePath, db_name, db_user, db_pass) {
     });
 }
 
-/**
- * 💥 MASTER FUNCTION: 1-Click Cloud Restore 💥
- */
 async function autoRestoreLatest(folderId) {
     const config = loadConfig();
 
-    // File paths
     const encFile = path.join(process.cwd(), "restore.enc");
     const zipFile = path.join(process.cwd(), "restore.zip");
     const sqlFile = path.join(process.cwd(), "backup.sql");
 
     try {
-        // 1. Download Latest Backup
-        console.log("📥 Finding and downloading latest backup from Google Drive...");
+        console.log("[RESTORE] Locating latest backup in Google Drive...");
+
+        // 1. Request Download
         const res = await sendToGoogleScript({
             action: 'download_latest_backup',
             folderId: folderId
         });
 
-        fs.writeFileSync(encFile, Buffer.from(res.base64, 'base64'));
-        console.log(`✅ Downloaded: ${res.filename}`);
+        // Validation: Verify cloud response contains actual file data
+        if (!res || !res.base64) {
+            throw new Error("No backup files found in the cloud directory.");
+        }
 
-        // 2. Decrypt & Unzip (Using your exact IV logic)
+        fs.writeFileSync(encFile, Buffer.from(res.base64, 'base64'));
+        console.log(`[RESTORE] Successfully downloaded payload: ${res.filename}`);
+
+        // Validation: Ensure the file was actually written to the local disk
+        if (!fs.existsSync(encFile)) {
+            throw new Error("Local I/O Error: Failed to write downloaded backup to disk.");
+        }
+
+        // 2. Decrypt & Unzip
+        console.log("[RESTORE] Decrypting and extracting backup archive...");
         await decryptAndUnzip(encFile, zipFile);
 
+        // Validation: Ensure the SQL file was successfully extracted from the ZIP
+        if (!fs.existsSync(sqlFile)) {
+            throw new Error("Extraction corrupted: 'backup.sql' was not found in the archive.");
+        }
+
         // 3. Restore Database
+        console.log("[RESTORE] Applying database payload...");
         await executeDatabaseRestore(sqlFile, config.db_database, config.db_user, config.db_password);
 
-        // 4. Cleanup temporary files to save hard drive space
-        console.log("🧹 Cleaning up temporary files...");
+        // 4. Cleanup temporary files
+        console.log("[RESTORE] Scrubbing temporary files...");
         [encFile, zipFile, sqlFile].forEach(file => {
-            if (fs.existsSync(file)) fs.unlinkSync(file);
+            if (fs.existsSync(file)) {
+                fs.unlinkSync(file);
+            }
         });
 
-        console.log("🎉 DISASTER RECOVERY COMPLETE! System is ready.");
+        console.log("[RESTORE] Database recovery sequence completed successfully.");
 
     } catch (error) {
-        console.error("❌ Restore Workflow Failed:", error.message);
+        console.error(`[RESTORE] Workflow Interrupted: ${error.message}`);
+
+        // Safety mechanism
+        [encFile, zipFile, sqlFile].forEach(file => {
+            if (fs.existsSync(file)) {
+                try { fs.unlinkSync(file); } catch (e) { }
+            }
+        });
+
+        throw error;
     }
 }
 

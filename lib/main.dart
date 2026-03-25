@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:inventory/controllers/public/outlet_controller.dart';
 import 'package:inventory/controllers/security/user_controller.dart';
 import 'package:inventory/core/auth/token_storage.dart';
 import 'package:inventory/screens/auth/inventorylogin.dart';
@@ -11,19 +10,40 @@ import 'package:provider/provider.dart';
 
 import 'controllers/settings/notification_services.dart';
 import 'controllers/settings/system_settings_controller.dart';
+import 'core/config/app_config.dart';
 import 'core/config/server_check.dart';
 import 'models/auth/permission_service.dart';
+import 'screens/dashboard/server_config_screen.dart';
 import 'screens/system/server_error_screen.dart';
+
+final GlobalKey<ScaffoldMessengerState> globalSnackbarKey =
+    GlobalKey<ScaffoldMessengerState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await NotificationService.init();
 
+  await AppConfig.init();
+
+  bool hasConfig = await AppConfig.configExists();
+
   final serverRunning = await checkServer();
+
+  if (!hasConfig) {
+    runApp(MaterialApp(
+      scaffoldMessengerKey: globalSnackbarKey,
+      debugShowCheckedModeBanner: false,
+      title: 'PMS',
+      theme: ThemeData(useMaterial3: true),
+      home: const ServerConfigScreen(),
+    ));
+    return;
+  }
 
   if (!serverRunning) {
     runApp(MaterialApp(
+      scaffoldMessengerKey: globalSnackbarKey,
       debugShowCheckedModeBanner: false,
       title: 'PMS',
       theme: ThemeData(useMaterial3: true),
@@ -32,8 +52,7 @@ void main() async {
     return;
   }
 
-  final outletCtrl = OutletController();
-  final hasOutlet = await outletCtrl.outletExists();
+  final bool hasOutlet = AppConfig.outlets.isNotEmpty;
 
   var token = await TokenStorage.read();
 
@@ -51,8 +70,7 @@ void main() async {
       ChangeNotifierProvider(create: (_) => SystemSettingsController()),
     ],
     child: MyApp(
-      hasOutlet: hasOutlet.exists,
-      outletid: hasOutlet.outletId,
+      hasOutlet: hasOutlet,
       isLoggedIn: token != null,
     ),
   ));
@@ -73,13 +91,12 @@ Future<void> restorePermissions() async {
 class MyApp extends StatelessWidget {
   final bool hasOutlet;
   final bool isLoggedIn;
-  final int outletid;
 
-  const MyApp(
-      {super.key,
-      required this.isLoggedIn,
-      required this.hasOutlet,
-      required this.outletid});
+  const MyApp({
+    super.key,
+    required this.isLoggedIn,
+    required this.hasOutlet,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -88,6 +105,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => UserController()),
       ],
       child: MaterialApp(
+        scaffoldMessengerKey: globalSnackbarKey,
         debugShowCheckedModeBanner: false,
         title: 'PMS',
         theme: ThemeData(useMaterial3: true),

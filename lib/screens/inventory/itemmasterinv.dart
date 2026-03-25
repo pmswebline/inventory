@@ -166,31 +166,34 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
 
   Future<void> _saveItem() async {
     if (!_formKey.currentState!.validate()) return;
+    try {
+      final model = Item(
+        id: _editIndex == null ? 0 : _items[_editIndex!].id,
+        itemCode: _code.text,
+        itemName: _name.text,
+        itemGroup: _selectedGroup!.groupName,
+        subCategory: _selectedSubCategory!.subCategoryName ?? "",
+        brand: _selectedBrand!.brandName,
+        unit: _unit!,
+        rate: double.parse(_rate.text),
+        openingBalance: double.parse(_opening.text),
+        minLevel: int.parse(_min.text),
+        maxLevel: int.parse(_max.text),
+        stockable: _stockable,
+      );
 
-    final model = Item(
-      id: _editIndex == null ? 0 : _items[_editIndex!].id,
-      itemCode: _code.text,
-      itemName: _name.text,
-      itemGroup: _selectedGroup!.groupName,
-      subCategory: _selectedSubCategory!.subCategoryName,
-      brand: _selectedBrand!.brandName,
-      unit: _unit!,
-      rate: double.parse(_rate.text),
-      openingBalance: double.parse(_opening.text),
-      minLevel: int.parse(_min.text),
-      maxLevel: int.parse(_max.text),
-      stockable: _stockable,
-    );
+      if (_editIndex == null) {
+        await itemCtrl.create(model);
+      } else {
+        await itemCtrl.update(model.id, model);
+        _editIndex = null;
+      }
 
-    if (_editIndex == null) {
-      await itemCtrl.create(model);
-    } else {
-      await itemCtrl.update(model.id, model);
-      _editIndex = null;
+      _clearForm();
+      await _loadItems();
+    } catch (e) {
+      showErrorSnackbar(e.toString());
     }
-
-    _clearForm();
-    await _loadItems();
   }
 
   void _editItem(int i) {

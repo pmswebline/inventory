@@ -1,12 +1,10 @@
 const crypto = require("crypto");
 const fs = require("fs");
-const path = require("path");
 const { spawn } = require("child_process");
 
 const ALGORITHM = "aes-256-cbc";
 const SECRET = process.env.BACKUP_SECRET || "my_super_secret_key";
 
-// Same key generation as your backup
 function getKey() {
     return crypto.createHash("sha256").update(SECRET).digest();
 }
@@ -16,45 +14,70 @@ function getKey() {
  */
 function decryptAndUnzip(encFilePath, zipFilePath) {
     return new Promise((resolve, reject) => {
-        console.log("🔓 Decrypting backup file...");
+        console.log("[DECRYPT] Initiating backup decryption sequence...");
 
         const key = getKey();
-        const readStream = fs.createReadStream(encFilePath);
 
-        // Wait for the stream to open so we can grab exactly 16 bytes
-        readStream.once('readable', () => {
-            // 1. Extract the 16-byte IV from the very beginning of the file
-            const iv = readStream.read(16);
-            if (!iv) {
-                return reject(new Error("File is too small or corrupted; no IV found."));
+        // 1. Safely extract exactly 16 bytes for the IV before streaming
+        let fd;
+        let iv = Buffer.alloc(16);
+        try {
+            fd = fs.openSync(encFilePath, 'r');
+            const bytesRead = fs.readSync(fd, iv, 0, 16, 0);
+            fs.closeSync(fd);
+
+            if (bytesRead !== 16) {
+                return reject(new Error("File is too small or corrupted; missing 16-byte IV."));
             }
+        } catch (err) {
+            if (fd !== undefined) {
+                try { fs.closeSync(fd); } catch (e) { }
+            }
+            return reject(new Error(`Failed to read IV from backup: ${err.message}`));
+        }
 
-            // 2. Initialize the Decipher with the key and extracted IV
-            const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
-            const writeStream = fs.createWriteStream(zipFilePath);
+        // 2. Initialize the Decipher with the key and extracted IV
+        const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
 
-            // 3. Pipe the REST of the file through the decipher
-            readStream
-                .pipe(decipher)
-                .pipe(writeStream)
-                .on("finish", () => {
-                    console.log("✅ File decrypted to ZIP successfully!");
+        // 3. Create streams, strictly starting at byte 16 (skipping the IV)
+        const readStream = fs.createReadStream(encFilePath, { start: 16 });
+        const writeStream = fs.createWriteStream(zipFilePath);
 
-                    // 4. Extract the ZIP using tar (Windows 10/11 native)
-                    console.log("📂 Extracting ZIP...");
-                    const extract = spawn("tar", ["-xf", zipFilePath]);
+        // Catch individual stream errors to prevent unhandled process crashes
+        readStream.on("error", (err) => reject(new Error(`Read stream error: ${err.message}`)));
+        writeStream.on("error", (err) => reject(new Error(`Write stream error: ${err.message}`)));
+        decipher.on("error", (err) => reject(new Error(`Decryption failed (Corrupt file): ${err.message}`)));
 
-                    extract.on("close", (code) => {
-                        if (code === 0) {
-                            console.log("✅ SQL file extracted successfully.");
-                            resolve("backup.sql"); // The name of the file inside your zip
-                        } else {
-                            reject(new Error("Failed to extract zip file. Code: " + code));
-                        }
-                    });
-                })
-                .on("error", reject);
-        });
+        // 4. Pipe the payload through the decipher
+        readStream
+            .pipe(decipher)
+            .pipe(writeStream)
+            .on("finish", () => {
+                console.log("[DECRYPT] Payload decrypted to ZIP successfully.");
+                console.log("[DECRYPT] Extracting archive contents...");
+
+                // 5. Extract the ZIP using native tar
+                const extract = spawn("tar", ["-xf", zipFilePath]);
+                let errorOutput = "";
+
+                // Capture standard error so we know exactly WHY tar failed
+                extract.stderr.on("data", (data) => {
+                    errorOutput += data.toString();
+                });
+
+                extract.on("error", (err) => {
+                    reject(new Error(`Failed to spawn tar extraction process: ${err.message}`));
+                });
+
+                extract.on("close", (code) => {
+                    if (code === 0) {
+                        console.log("[DECRYPT] SQL payload extracted successfully.");
+                        resolve("backup.sql");
+                    } else {
+                        reject(new Error(`Archive extraction failed (Exit Code ${code}). Details: ${errorOutput.trim()}`));
+                    }
+                });
+            });
     });
 }
 

@@ -1,8 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:inventory/screens/auth/inventorylogin.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../../controllers/public/outlet_controller.dart';
 import '../../controllers/public/recovery_controller.dart';
+import '../../core/config/app_config.dart';
 
 enum SetupMode { newClient, existingClient }
 
@@ -22,13 +28,11 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
   String _outletType = 'HOTEL';
   SetupMode _mode = SetupMode.newClient;
 
-  // States
   bool _saving = false;
   bool _isVerifying = false;
   bool _isVerified = false;
   bool _isRecovering = false;
 
-  // Recovery Data Storage
   String? _verifiedFolderId;
   Map<String, dynamic>? _verifiedClientData;
 
@@ -57,34 +61,46 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
       if (_mode == SetupMode.newClient) {
         _generateAndSetNewCode();
       } else {
-        _outletCode.clear(); // Clear so user can type their existing code
+        _outletCode.clear();
       }
     });
   }
 
-  // ================= 1. NEW CLIENT SETUP =================
+  Future<void> _addOutletToConfig(String newOutletCode) async {
+    if (!AppConfig.outlets.contains(newOutletCode)) {
+      List<String> updatedOutlets = List.from(AppConfig.outlets)
+        ..add(newOutletCode);
+      await AppConfig.saveConfig(AppConfig.baseUrl, updatedOutlets);
+    }
+  }
+
   Future<void> _saveNew() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _saving = true);
 
     try {
-      await outletCtrl.createOutlet({
-        'outlet_code': _outletCode.text.trim(),
+      final code = _outletCode.text.trim();
+      final response = await outletCtrl.createOutlet({
+        'outlet_code': code,
         'outlet_name': _outletName.text.trim(),
         'outlet_type': _outletType,
       });
 
+      await _addOutletToConfig(code);
+
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Outlet created successfully')),
-      );
+      if (response['data'] != null &&
+          response['data']['admin_credentials'] != null) {
+        final creds = response['data']['admin_credentials'];
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const InventoryLoginScreen()),
-      );
+        await _showCredentialsDialog(
+            code, creds['username'], creds['password']);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Outlet created successfully')),
+        );
+      }
     } catch (e) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(e.toString())));
@@ -93,7 +109,199 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
     }
   }
 
-  // ================= 2. RECOVERY: VERIFY =================
+  Future<void> _showCredentialsDialog(
+      String outletCode, String username, String password) async {
+    final String exportText = "=== SYSTEM SETUP CREDENTIALS ===\n"
+        "Date: ${DateTime.now().toString().split('.')[0]}\n"
+        "Outlet Code: $outletCode\n"
+        "Admin Username: $username\n"
+        "Admin Password: $password\n"
+        "================================\n"
+        "Please keep this file secure.";
+
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        bool hasSaved = false;
+
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: const Row(
+                children: [
+                  Icon(Icons.admin_panel_settings,
+                      color: Colors.blue, size: 32),
+                  SizedBox(width: 12),
+                  Text('System Setup Complete'),
+                ],
+              ),
+              content: SizedBox(
+                width: 450,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.orange.shade200),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.warning_amber_rounded,
+                              color: Colors.orange),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              "Save these credentials immediately. For security purposes, this password is encrypted and cannot be shown again.",
+                              style:
+                                  TextStyle(color: Colors.brown, fontSize: 13),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: Column(
+                        children: [
+                          _credentialRow('Outlet Code', outletCode),
+                          const Divider(height: 24),
+                          _credentialRow('Username', username),
+                          const Divider(height: 24),
+                          _credentialRow('Password', password),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actionsAlignment: MainAxisAlignment.spaceBetween,
+              actionsPadding:
+                  const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              actions: [
+                Row(
+                  children: [
+                    Tooltip(
+                      message: "Copy to Clipboard",
+                      child: OutlinedButton(
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: exportText));
+                          setState(() {
+                            hasSaved = true;
+                          });
+
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                                content:
+                                    Text('Credentials copied to clipboard!'),
+                                backgroundColor: Colors.green),
+                          );
+                        },
+                        style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.all(16)),
+                        child: const Icon(Icons.copy, size: 20),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Tooltip(
+                      message: "Save as .txt File",
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          try {
+                            final Directory? downloadsDir =
+                                await getDownloadsDirectory();
+
+                            if (downloadsDir == null) {
+                              throw Exception(
+                                  "Could not locate the Downloads directory on this system.");
+                            }
+
+                            final String filePath = p.join(downloadsDir.path,
+                                'Admin_Credentials_$outletCode.txt');
+                            final file = File(filePath);
+
+                            await file.writeAsString(exportText);
+
+                            setState(() {
+                              hasSaved = true;
+                            });
+
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                    'Saved to Downloads: Admin_Credentials_$outletCode.txt'),
+                                backgroundColor: Colors.green,
+                              ),
+                            );
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                    'Failed to save file: ${e.toString().replaceAll('Exception:', '').trim()}'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        },
+                        style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.all(16)),
+                        child: const Icon(Icons.download, size: 20),
+                      ),
+                    ),
+                  ],
+                ),
+                FilledButton.icon(
+                  onPressed: hasSaved
+                      ? () => Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                                builder: (context) =>
+                                    const InventoryLoginScreen()),
+                          )
+                      : null,
+                  icon: const Icon(Icons.check_circle_outline),
+                  label: const Text("I've saved them. Continue"),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _credentialRow(String label, String value) {
+    return Row(
+      children: [
+        SizedBox(
+            width: 100,
+            child: Text(label,
+                style: const TextStyle(
+                    color: Colors.grey,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13))),
+        Expanded(
+            child: SelectableText(value,
+                style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: Colors.black87))),
+      ],
+    );
+  }
+
   Future<void> _verifyRecovery() async {
     if (_outletCode.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -131,7 +339,6 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
     setState(() => _isVerifying = false);
   }
 
-  // ================= 3. RECOVERY: EXECUTE =================
   Future<void> _executeRecovery() async {
     setState(() => _isRecovering = true);
 
@@ -139,7 +346,9 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
       await recoveryCtrl.executeRecovery(
           _verifiedFolderId!, _verifiedClientData!);
 
-      // If no exception is thrown, it was a success!
+      final code = _outletCode.text.trim();
+      await _addOutletToConfig(code);
+
       if (!mounted) return;
       _showRestartDialog();
     } catch (e) {
@@ -163,10 +372,12 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
         actions: [
           FilledButton(
             onPressed: () {
-              Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (context) => const InventoryLoginScreen()));
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(
+                    builder: (context) => const InventoryLoginScreen()),
+                (route) => false,
+              );
             },
             child: const Text("Restart Now"),
           )
@@ -175,7 +386,6 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
     );
   }
 
-  // ================= UI =================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -197,9 +407,22 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  /// Header
-                  const Center(
-                    child: Icon(Icons.storefront, size: 60, color: Colors.blue),
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      const Center(
+                        child: Icon(Icons.storefront,
+                            size: 60, color: Colors.blue),
+                      ),
+                      if (AppConfig.outlets.isNotEmpty)
+                        Positioned(
+                          left: 0,
+                          child: IconButton(
+                            icon: const Icon(Icons.arrow_back),
+                            onPressed: () => Navigator.pop(context),
+                          ),
+                        )
+                    ],
                   ),
                   const SizedBox(height: 20),
                   const Center(
@@ -210,8 +433,6 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
                     ),
                   ),
                   const SizedBox(height: 32),
-
-                  /// Mode Switcher
                   Row(
                     children: [
                       Expanded(
@@ -235,8 +456,6 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
                     ],
                   ),
                   const Divider(height: 40),
-
-                  /// Input: Outlet Code
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -246,7 +465,6 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
                           label: "Outlet Code",
                           hint: "Example: LG01",
                           icon: Icons.tag,
-                          // Readonly if making a new client, or if already verified during recovery
                           readOnly: _mode == SetupMode.newClient || _isVerified,
                         ),
                       ),
@@ -254,7 +472,7 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
                           !_isVerified) ...[
                         const SizedBox(width: 12),
                         SizedBox(
-                          height: 56, // Match height of TextFormField
+                          height: 56,
                           child: FilledButton.tonal(
                             onPressed: _isVerifying ? null : _verifyRecovery,
                             child: _isVerifying
@@ -269,10 +487,7 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
                       ]
                     ],
                   ),
-
                   const SizedBox(height: 18),
-
-                  /// Input: Outlet Name
                   _inputField(
                     controller: _outletName,
                     label: "Outlet Name",
@@ -280,23 +495,15 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
                         ? "Hotel / Restaurant Name"
                         : "Auto-filled after verify...",
                     icon: Icons.business,
-                    readOnly: _mode ==
-                        SetupMode
-                            .existingClient, // Always readonly in recovery mode
+                    readOnly: _mode == SetupMode.existingClient,
                   ),
-
                   const SizedBox(height: 18),
-
-                  /// Input: Dropdown (Only show for new setups)
                   if (_mode == SetupMode.newClient) ...[
                     _dropdown(),
                     const SizedBox(height: 28),
                   ],
-
                   if (_mode == SetupMode.existingClient)
                     const SizedBox(height: 28),
-
-                  /// Action Button
                   SizedBox(
                     width: double.infinity,
                     height: 48,
@@ -313,7 +520,6 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
                                     style: TextStyle(fontSize: 16)),
                           )
                         : FilledButton(
-                            // Disable Recover button until verified!
                             onPressed: (_isVerified && !_isRecovering)
                                 ? _executeRecovery
                                 : null,
@@ -340,7 +546,6 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
     );
   }
 
-  // ================= INPUT FIELD =================
   Widget _inputField({
     required TextEditingController controller,
     required String label,
@@ -357,15 +562,12 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
         hintText: hint,
         prefixIcon: Icon(icon),
         filled: true,
-        fillColor: readOnly
-            ? const Color(0xffE9ECEF)
-            : const Color(0xffF7F9FC), // Darker gray if readonly
+        fillColor: readOnly ? const Color(0xffE9ECEF) : const Color(0xffF7F9FC),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }
 
-  // ================= DROPDOWN =================
   Widget _dropdown() {
     return DropdownButtonFormField<String>(
       initialValue: _outletType,

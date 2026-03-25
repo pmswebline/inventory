@@ -1,0 +1,26 @@
+[
+  {
+    "client_id": "c4e7045f-ccd5-402c-9447-24da80e3a088",
+    "folderId": "15J8a91arOa_rZKsQlan0faZz01uRSmh2",
+    "outlet_code": "OUTLET202603251604",
+    "outlet_id": 11,
+    "property_name": "Hotel XYZ",
+    "machine_id": "WIN-PIFG5OTF0BR",
+    "db_name": "POSINV",
+    "created_at": "2026-03-25T10:35:01.217Z",
+    "status": "ACTIVE",
+    "expiry_date": ""
+  },
+  {
+    "client_id": "1841791b-70b8-4a21-a69f-e99ddc53788b",
+    "folderId": "1waJI_RewoF3uaj2gXTcNSOlT1rfbtjZ2",
+    "outlet_code": "OUTLET202603251607",
+    "outlet_id": 12,
+    "property_name": "xyz hhhhdd",
+    "machine_id": "WIN-PIFG5OTF0BR",
+    "db_name": "POSINV",
+    "created_at": "2026-03-25T10:37:53.675Z",
+    "status": "ACTIVE",
+    "expiry_date": ""
+  }
+]

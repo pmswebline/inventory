@@ -55,6 +55,8 @@ module.exports = function license(requiredModule) {
             next();
 
         } catch (err) {
+            console.log(err.message);
+            console.log(err);
             return res.status(403).json({
                 success: false,
                 code: err.message,
