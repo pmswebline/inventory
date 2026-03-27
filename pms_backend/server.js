@@ -23,8 +23,17 @@ require('dotenv').config({
     path: require('path').join(process.cwd(), '.env')
 });
 // cors (local + optional online)
+// app.use(cors({
+//     origin: ['http://localhost', 'http://127.0.0.1'],
+//     credentials: true
+// }));
+
 app.use(cors({
-    origin: ['http://localhost', 'http://127.0.0.1'],
+    origin: function (origin, callback) {
+        // Allow requests with no origin (like mobile apps or curl requests)
+        if (!origin) return callback(null, true);
+        callback(null, true);
+    },
     credentials: true
 }));
 
@@ -104,7 +113,7 @@ app.use((err, req, res, next) => {
 
 // server
 const PORT = process.env.PORT || 3000;
-const HOST = license.allowed_mode === 'ONLINE' ? '0.0.0.0' : '127.0.0.1';
+const HOST = license.allowed_mode === 'ONLINE' ? '0.0.0.0' : '0.0.0.0';
 
 app.listen(PORT, HOST, () => {
     console.log(`PMS API running on http://${HOST}:${PORT}`);

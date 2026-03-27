@@ -47,3 +47,17 @@ function NeedsVC: Boolean;
 begin
   Result := True;
 end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+begin
+  if CurStep = ssInstall then
+  begin
+    // 1. Forcefully and silently kill the Flutter UI
+    Exec('taskkill.exe', '/F /IM inventory.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    
+    // 2. Forcefully and silently kill the Node.js backend
+    Exec('taskkill.exe', '/F /IM server.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+end;
