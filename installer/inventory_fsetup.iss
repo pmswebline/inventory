@@ -14,6 +14,8 @@ PrivilegesRequired=admin
 ; Main application binaries
 Source: "D:\inventory\pms_backend\server.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "D:\inventory\pms_backend\license.key"; DestDir: "{app}"; Flags: ignoreversion
+Source: "D:\inventory\pms_backend\sysConfig.enc"; DestDir: "{app}"; Flags: ignoreversion
+Source: "D:\inventory\pms_backend\run_hidden.vbs"; DestDir: "{app}"; Flags: ignoreversion
 Source: "D:\inventory\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "D:\inventory\windows\runner\resources\play_store_512.ico"; DestDir: "{app}\resources"; Flags: ignoreversion
 
@@ -27,12 +29,16 @@ Name: "{commondesktop}\inventory"; Filename: "{app}\inventory.exe"; IconFilename
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional icons:"
 
+[Registry]
+; Uses wscript.exe to run the VBScript, passing server.exe as the argument (0 = hidden)
+Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "InventoryBackendServer"; ValueData: "wscript.exe ""{app}\run_hidden.vbs"" ""{app}\server.exe"""; Flags: uninsdeletevalue
+
 [Run]
 ; 1. Install VC++ First
 Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing Microsoft Visual C++ Redistributable..."; Check: NeedsVC
 
 ; 2. Start the Node.js Backend (Silently in the background)
-Filename: "{app}\server.exe"; Flags: nowait runhidden
+Filename: "wscript.exe"; Parameters: """{app}\run_hidden.vbs"" ""{app}\server.exe"""; Flags: nowait
 
 ; 3. Start the Flutter UI (Visible to the user)
 Filename: "{app}\inventory.exe"; Description: "Launch Inventory POS"; Flags: nowait postinstall skipifsilent
