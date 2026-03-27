@@ -30,15 +30,14 @@ Name: "{commondesktop}\inventory"; Filename: "{app}\inventory.exe"; IconFilename
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional icons:"
 
 [Registry]
-; Uses wscript.exe to run the VBScript, passing server.exe as the argument (0 = hidden)
-Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "InventoryBackendServer"; ValueData: "wscript.exe ""{app}\run_hidden.vbs"" ""{app}\server.exe"""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "InventoryBackendServer"; ValueData: "wscript.exe ""{app}\run_hidden.vbs"""; Flags: uninsdeletevalue
 
 [Run]
 ; 1. Install VC++ First
 Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing Microsoft Visual C++ Redistributable..."; Check: NeedsVC
 
-; 2. Start the Node.js Backend (Silently in the background)
-Filename: "wscript.exe"; Parameters: """{app}\run_hidden.vbs"" ""{app}\server.exe"""; Flags: nowait
+; 2. Start the Node.js Backend (Silently via VBScript - No arguments needed now)
+Filename: "wscript.exe"; Parameters: """{app}\run_hidden.vbs"""; Flags: nowait
 
 ; 3. Start the Flutter UI (Visible to the user)
 Filename: "{app}\inventory.exe"; Description: "Launch Inventory POS"; Flags: nowait postinstall skipifsilent

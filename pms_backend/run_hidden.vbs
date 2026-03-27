@@ -1,3 +1,14 @@
-Set WshShell = CreateObject("WScript.Shell")
-WshShell.Run chr(34) & WScript.Arguments(0) & chr(34), 0
-Set WshShell = Nothing
+Set objShell = CreateObject("Wscript.Shell")
+Set objFSO = CreateObject("Scripting.FileSystemObject")
+
+' Get the exact folder where this VBScript is located
+strPath = objFSO.GetParentFolderName(WScript.ScriptFullName)
+
+' Set the working directory to that folder
+objShell.CurrentDirectory = strPath
+
+' Run server.exe silently (0) from that exact folder
+objShell.Run chr(34) & strPath & "\server.exe" & chr(34), 0, False
+
+Set objShell = Nothing
+Set objFSO = Nothing
