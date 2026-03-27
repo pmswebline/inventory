@@ -57,12 +57,17 @@ async function initClient(config, outlet) {
             db_name: config.db_database,
             created_at: new Date().toISOString(),
             status: "ACTIVE",
-            expiry_date: ""
+            expiry_date: "",
+            contact_email: outlet.contact_email || "",
+            contact_phone: outlet.contact_phone || "",
+            tax_id: outlet.tax_id || "",
+            pin: outlet.recovery_pin_hash || "",
         };
         clients.push(client);
         clientIndex = clients.length - 1;
         needsSave = true;
     }
+
 
     // Fetch synchronization state specific to this outlet
     // Note: Ensure your syncTracker.js is updated to accept the outlet_code as a parameter

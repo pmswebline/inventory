@@ -1,6 +1,11 @@
 
 const { sendToGoogleScript } = require("../../modules/driveService");
-const SHEET_ID = "1hin_3BWT0VUBd0ffFGikStu57FV0iJv095rXUXcdThE";
+const sysConfig = require('../../utils/configManager');
+
+
+
+const SHEET_ID = sysConfig.sheetId;
+
 async function checkSystemUpdate(req, res) {
     try {
         const response = await sendToGoogleScript({

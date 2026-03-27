@@ -98,7 +98,7 @@ else if (action === 'clean_old_backups') {
   // ==========================================
     // 4. UPSERT CLIENT (Google Sheets)
     // ==========================================
-    else if (action === 'upsert_client') {
+   else if (action === 'upsert_client') {
       var ss = SpreadsheetApp.openById(req.sheetId);
       var sheet = ss.getSheetByName('Clients') || ss.insertSheet('Clients');
       var data = sheet.getDataRange().getValues();
@@ -107,9 +107,10 @@ else if (action === 'clean_old_backups') {
       var clientId = newRow[0];
       
       // Auto-calculate expiry date (+30 days) if it is missing
+      // Index 6 = created_at, Index 7 = expiry_date
       if (!newRow[7] || newRow[7] === "") {
         var createdDate = newRow[6] ? new Date(newRow[6]) : new Date();
-        var expiryDate = new Date(createdDate.getTime() + (30 * 24 * 60 * 60 * 1000)); // Add 30 days
+        var expiryDate = new Date(createdDate.getTime() + (30 * 24 * 60 * 60 * 1000));
         newRow[7] = expiryDate.toISOString();
       }
 
@@ -117,7 +118,8 @@ else if (action === 'clean_old_backups') {
         sheet.appendRow(headers);
         sheet.appendRow(newRow);
       } else {
-        var isHeaderValid = headers.every(function(h, i) { return data[0][i] === h; });
+        // Update headers if the array length changed (e.g., you added the 3 new columns)
+        var isHeaderValid = headers.length === data[0].length && headers.every(function(h, i) { return data[0][i] === h; });
         if (!isHeaderValid) {
           sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
         }
@@ -130,22 +132,30 @@ else if (action === 'clean_old_backups') {
         if (rowIndex === -1) {
           sheet.appendRow(newRow); // Insert new client
         } else {
-       // UPDATE EXISTING CLIENT
-          var updateRange = sheet.getRange(rowIndex, 1, 1, newRow.length);
+          // UPDATE EXISTING CLIENT
           var existingRow = data[rowIndex - 1]; 
-          newRow[0] = existingRow[0]; // Keep existing client_id
-          newRow[1] = existingRow[1]; // Keep existing outlet_code
-          newRow[2] = existingRow[2]; // Keep existing outlet_id
-          newRow[4] = existingRow[4];
-          newRow[6] = existingRow[6]; // Keep original created_at date
-          newRow[7] = existingRow[7]; // Keep existing expiry_date
-          newRow[8] = existingRow[8]; // Keep existing status
+          
+          // Protect core cloud fields from being accidentally overwritten by local terminal syncs
+          newRow[0] = existingRow[0] || newRow[0]; // Keep existing client_id
+          newRow[1] = existingRow[1] || newRow[1]; // Keep existing outlet_code
+          newRow[2] = existingRow[2] || newRow[2]; // Keep existing outlet_id
+          newRow[4] = existingRow[4] || newRow[4]; // Keep existing db_name
+          newRow[6] = existingRow[6] || newRow[6]; // Keep original created_at date
+          newRow[7] = existingRow[7] || newRow[7]; // Keep existing expiry_date
+          newRow[8] = existingRow[8] || newRow[8]; // Keep existing status
+
+          // Protect new identity fields: 
+          // If the incoming sync is missing contact info, preserve what is already in the sheet
+          if ((!newRow[10] || newRow[10] === "") && existingRow.length > 10) newRow[10] = existingRow[10]; // contact_email
+          if ((!newRow[11] || newRow[11] === "") && existingRow.length > 11) newRow[11] = existingRow[11]; // contact_phone
+          if ((!newRow[12] || newRow[12] === "") && existingRow.length > 12) newRow[12] = existingRow[12]; // tax_id
+          if ((!newRow[13] || newRow[13] === "") && existingRow.length > 13) newRow[13] = existingRow[13]; // pin
+          var updateRange = sheet.getRange(rowIndex, 1, 1, newRow.length);
           updateRange.setValues([newRow]); 
         }
       }
       return createResponse({ status: 'success' });
     }
-
     // ==========================================
     // 5. CHECK LICENSE STATUS
     // ==========================================
@@ -330,7 +340,7 @@ else if (action === 'download_latest_backup') {
     }// ==========================================
     // 9. VERIFY OUTLET AND GET RECOVERY DATA
     // ==========================================
-    else if (action === 'verify_and_get_client') {
+else if (action === 'verify_and_get_client') {
       var outletCode = String(req.outletCode);
       
       // 1. Find the client's folder in Google Drive by name
@@ -361,7 +371,12 @@ else if (action === 'download_latest_backup') {
             outlet_id: data[r][2],
             property_name: data[r][3],
             db_name: data[r][4],
-            status: data[r][8]
+            status: data[r][8],
+            // NEW FIELDS FOR NODE.JS VERIFICATION:
+            contact_email: data[r][10] || "",
+            contact_phone: data[r][11] || "",
+            tax_id: data[r][12] || "",
+            recovery_pin_hash: data[r][13] || "" 
           };
           break;
         }
@@ -379,6 +394,53 @@ else if (action === 'download_latest_backup') {
         status: 'success', 
         folderId: folderId, 
         client: clientData 
+      });
+    }
+
+    // ==========================================
+    // 10. RECOVER OUTLET ID BY EMAIL OR PHONE
+    // ==========================================
+else if (action === 'lookup_outlet_by_contact') {
+      var contactQuery = String(req.contact).toLowerCase().trim();
+      
+      if (!contactQuery) {
+        throw new Error("Email or Phone number is required for lookup.");
+      }
+
+      var ss = SpreadsheetApp.openById(req.sheetId);
+      var sheet = ss.getSheetByName('Clients');
+      if (!sheet) throw new Error("Clients sheet not found");
+      
+      var data = sheet.getDataRange().getValues();
+      var matches = [];
+
+      // Loop through ALL rows to find EVERY matching Email (Index 10) or Phone (Index 11)
+      for (var r = 1; r < data.length; r++) {
+        var sheetEmail = String(data[r][10] || "").toLowerCase().trim();
+        var sheetPhone = String(data[r][11] || "").toLowerCase().trim();
+
+        if (sheetEmail === contactQuery || sheetPhone === contactQuery) {
+          
+          if (data[r][8] !== "ACTIVE") continue; // Skip inactive accounts
+          
+          // Push every matched outlet into our array
+          matches.push({
+            outlet_code: data[r][1],
+            property_name: data[r][3],
+            contact_email: data[r][10],
+            contact_phone: data[r][11]
+          });
+        }
+      }
+
+      if (matches.length === 0) {
+        throw new Error("No active outlet found matching this email or phone number.");
+      }
+
+      // Return the ARRAY of all matched outlets to Node.js
+      return createResponse({ 
+        status: 'success', 
+        outlets: matches 
       });
     }
     

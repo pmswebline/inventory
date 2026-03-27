@@ -1,4 +1,5 @@
 const audit = require('../../services/audit.service');
+const bcrypt = require("bcryptjs");
 
 exports.listUsers = async (req, res) => {
     const outlet_id = req.user.outlet_id;
@@ -10,8 +11,8 @@ exports.listUsers = async (req, res) => {
 };
 
 exports.createUser = async (req, res) => {
-    const { username, full_name, mobile, role, permissions, password } = req.body;
-    const bcrypt = require("bcryptjs");
+    const { username, full_name, mobile, role, permissions, password, contact_email } = req.body;
+
     const outlet_id = req.user.outlet_id;
 
     if (!password || password.length < 4) {
@@ -28,6 +29,7 @@ exports.createUser = async (req, res) => {
         username,
         full_name,
         mobile,
+        contact_email,
         role,
         password_hash: hash,
         is_active: true
@@ -50,33 +52,39 @@ exports.createUser = async (req, res) => {
 
 
 exports.changePassword = async (req, res) => {
-    const bcrypt = require("bcryptjs");
+    const { username } = req.params;
+    const { oldPassword, newPassword } = req.body;
 
-    const { old_password, new_password } = req.body;
-
-    const user = await req.propertyDb.models.users.findByPk(req.user.id);
-
-    const ok = await bcrypt.compare(old_password, user.password_hash);
-
-    if (!ok) {
-        return res.status(400).json({
-            success: false,
-            message: "Old password incorrect"
+    try {
+        if (!oldPassword || !newPassword) {
+            return res.status(400).json({ success: false, message: "Old and new passwords are required." });
+        }
+        const user = await req.propertyDb.models.users.findOne({
+            where: { username: username, is_active: true }
         });
+
+        if (!user) {
+            return res.status(404).json({ success: false, message: "User not found." });
+        }
+
+        const isMatch = await bcrypt.compare(oldPassword, user.password_hash);
+        if (!isMatch) {
+            return res.status(401).json({ success: false, message: "Incorrect current password." });
+        }
+
+        const newHash = await bcrypt.hash(newPassword, 10);
+        await user.update({ password_hash: newHash });
+
+        res.json({ success: true, message: "Password updated successfully." });
+
+    } catch (error) {
+        console.error(`[AUTH] Change Password Error: ${error.message}`);
+        res.status(500).json({ success: false, message: "An error occurred while changing the password." });
     }
-
-    const hash = await bcrypt.hash(new_password, 10);
-
-    await user.update({ password_hash: hash });
-
-    res.json({
-        success: true,
-        message: "Password changed"
-    });
 };
 
 exports.updateUser = async (req, res) => {
-    const { full_name, mobile, role } = req.body;
+    const { full_name, mobile, role, contact_email } = req.body;
 
     const user = await req.propertyDb.models.users.findByPk(req.params.id);
     if (!user) {
@@ -85,7 +93,7 @@ exports.updateUser = async (req, res) => {
 
     const oldData = user.toJSON();
 
-    await user.update({ full_name, mobile, role });
+    await user.update({ full_name, mobile, role, contact_email });
 
     await audit.log({
         req,
@@ -130,7 +138,6 @@ exports.toggleStatus = async (req, res) => {
 
 exports.resetPassword = async (req, res) => {
 
-    const bcrypt = require("bcryptjs");
     const { password } = req.body;
 
     const user = await req.propertyDb.models.users.findByPk(req.params.id);

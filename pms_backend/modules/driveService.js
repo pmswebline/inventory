@@ -2,19 +2,17 @@
 const fs = require("fs");
 const crypto = require("crypto");
 const { exec } = require("child_process");
+const sysConfig = require('../utils/configManager');
 
 
-const ROOT_FOLDER_ID = "1IpOJRRkhmAu0WTVww2p5a0xsmMsgp0Ke";
-
-const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbylsTMegl1Y06LzyUBOkWxZlG5O8CvnRF0mvTHlz0_6ABMvaRdBOv6UynQBgW7aM3-I/exec";
-
-
-const SHEET_ID = "1hin_3BWT0VUBd0ffFGikStu57FV0iJv095rXUXcdThE";
+const ROOT_FOLDER_ID = sysConfig.rootFolderId;
+const SHEET_ID = sysConfig.sheetId;
+const WEB_APP_URL = sysConfig.scriptUrl;
 
 const HEADERS = [
     "client_id", "outlet_code", "outlet_id", "property_name",
     "db_name", "machine_id", "created_at", "expiry_date",
-    "status", "last_updated"
+    "status", "last_updated", "contact_email", "contact_phone", "tax_id", "recovery_pin_hash"
 ];
 
 function log(message) {
@@ -83,7 +81,11 @@ async function upsertClient(client) {
         client.created_at || "",
         client.expiry_date || "",
         client.status || "ACTIVE",
-        new Date().toISOString()
+        new Date().toISOString(),
+        client.contact_email || "",
+        client.contact_phone || "",
+        client.tax_id || "",
+        client.pin || ""
     ];
 
     try {

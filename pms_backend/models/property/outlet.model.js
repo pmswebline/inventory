@@ -10,6 +10,7 @@ module.exports = (sequelize, DataTypes) => {
             unique: true,
             allowNull: false
         },
+
         outlet_name: {
             type: DataTypes.STRING(100),
             allowNull: false
@@ -18,6 +19,23 @@ module.exports = (sequelize, DataTypes) => {
             type: DataTypes.STRING(50),
             allowNull: false
         },
+        recovery_pin_hash: {
+            type: DataTypes.STRING(50),
+            allowNull: false
+        },
+        contact_email: {
+            type: DataTypes.STRING(50),
+            allowNull: false
+        },
+        contact_phone: {
+            type: DataTypes.STRING(50),
+            allowNull: false
+        },
+        tax_id: {
+            type: DataTypes.STRING(50),
+            allowNull: false
+        },
+
         is_active: {
             type: DataTypes.BOOLEAN,
             defaultValue: true

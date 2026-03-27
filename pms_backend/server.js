@@ -57,19 +57,14 @@ if (new Date() > new Date(license.valid_till)) {
     process.exit(1);
 }
 
-
-
-
-
 (async () => {
     try {
         const config = loadConfig();
-        console.log('✅ Database connected', config.db_password);
         await waitForPostgres(config);
 
         await ensureDatabase(config);
         await propertyDb.authenticate();
-        console.log('✅ Database connected', config.db_password);
+        console.log('✅ Database connected');
         await runMigrations(propertyDb);
 
         console.log('✅ Database migrations complete');

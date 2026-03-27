@@ -5,7 +5,6 @@ const audit = require('../../services/audit.service');
 const { verifyLicenseOnline } = require('../public/licenseManager');
 const { touchClient } = require("../../modules/sheetService");
 
-const CLIENT_FILE = './client.json';
 
 exports.login = async (req, res, next) => {
     try {

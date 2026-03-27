@@ -1,10 +1,10 @@
 const migrations = [
-    {
-        version: 1,
-        description: "Initial schema",
-        up: async (db) => {
+  {
+    version: 1,
+    description: "Initial schema",
+    up: async (db) => {
 
-            await db.query(`
+      await db.query(`
 BEGIN;
 
 -- -- =========================
@@ -15,6 +15,10 @@ CREATE TABLE IF NOT EXISTS outlets (
   outlet_code VARCHAR(20) UNIQUE,
   outlet_name VARCHAR(100),
   outlet_type VARCHAR(50),
+  contact_email VARCHAR(150),          -- Used to send password reset links or OTPs
+  contact_phone VARCHAR(20),           -- Used for SMS verification
+  recovery_pin_hash VARCHAR(255),      -- A hashed 4 or 6-digit PIN set during initial setup specifically for recovery
+  tax_id VARCHAR(50),
   is_active BOOLEAN DEFAULT TRUE,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -34,6 +38,9 @@ CREATE TABLE IF NOT EXISTS users (
   role VARCHAR(30) NOT NULL,  -- ADMIN, STORE, ACCOUNTS
   is_active BOOLEAN DEFAULT TRUE,
   last_login TIMESTAMP,
+  reset_token VARCHAR(255),
+  reset_token_expires TIMESTAMP,
+  contact_email VARCHAR(150),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -599,8 +606,8 @@ COMMIT;
 
       `);
 
-        }
     }
+  }
 ];
 
 module.exports = migrations;

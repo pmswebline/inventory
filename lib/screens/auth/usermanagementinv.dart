@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:inventory/controllers/security/user_controller.dart';
 
+import '../../controllers/public/outlet_controller.dart' show OutletController;
 import '../../models/security/app_user_model.dart';
 
 /// ================= SCREEN =================
@@ -22,6 +23,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   final UserController userCtrl = UserController();
   final password = TextEditingController();
   List<AppUser> users = [];
+  final outletCtrl = OutletController();
 
   /// -------- ALL PERMISSIONS --------
   final allPermissions = <Permission1>[
@@ -159,6 +161,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               DataColumn(label: Text('Name')),
               DataColumn(label: Text('Role')),
               DataColumn(label: Text('Mobile')),
+              DataColumn(label: Text('Email')),
               DataColumn(label: Text('Status')),
               DataColumn(label: Text('Actions')),
             ],
@@ -172,6 +175,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                   DataCell(Text(u.fullName)),
                   DataCell(Text(u.role)),
                   DataCell(Text(u.mobile)),
+                  DataCell(Text(u.email)),
                   DataCell(Chip(
                     label: Text(u.isActive ? 'ACTIVE' : 'INACTIVE'),
                     backgroundColor: u.isActive
@@ -230,116 +234,259 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   /// ================= CREATE USER =================
 
   void _openCreateUser() {
+    final formKey = GlobalKey<FormState>();
     final username = TextEditingController();
     final name = TextEditingController();
     final mobile = TextEditingController();
+    final email = TextEditingController();
+    final password = TextEditingController();
+    final otpCtrl = TextEditingController();
     String role = 'STORE';
 
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Create User'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-                controller: username,
-                decoration: const InputDecoration(labelText: 'Username')),
-            TextField(
-                controller: name,
-                decoration: const InputDecoration(labelText: 'Full Name')),
-            TextField(
-                controller: mobile,
-                decoration: const InputDecoration(labelText: 'Mobile')),
-            DropdownButtonFormField<String>(
-              initialValue: role,
-              decoration: const InputDecoration(labelText: 'Role'),
-              items: ['Admin', 'STORE', 'ACCOUNTS']
-                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                  .toList(),
-              onChanged: (v) => role = v!,
-            ),
-            TextField(
-              controller: password,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'Password'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () async {
-              await userCtrl.create(
-                username: username.text,
-                fullName: name.text,
-                mobile: mobile.text,
-                role: role,
-                password: password.text,
-              );
-              await _loadUsers();
-
-              Navigator.pop(context);
-            },
-            child: const Text('Create'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// ================= EDIT USER =================
-
-  void _openEditUser(AppUser u) {
-    final name = TextEditingController(text: u.fullName);
-    final mobile = TextEditingController(text: u.mobile);
-    String role = u.role;
+    bool isEmailVerified = false;
+    bool isOtpSent = false;
+    bool isLoading = false;
+    bool obscurePass = true;
 
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Edit User'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-                controller: name,
-                decoration: const InputDecoration(labelText: 'Full Name')),
-            TextField(
-                controller: mobile,
-                decoration: const InputDecoration(labelText: 'Mobile')),
-            DropdownButtonFormField<String>(
-              initialValue: role,
-              decoration: const InputDecoration(labelText: 'Role'),
-              items: ['ADMIN', 'STORE', 'ACCOUNTS']
-                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                  .toList(),
-              onChanged: (v) => role = v!,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () async {
-              await userCtrl.update(
-                u.id,
-                fullName: name.text,
-                mobile: mobile.text,
-                role: role,
-              );
-              await _loadUsers();
+      barrierDismissible: false,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            Future<void> sendOtp() async {
+              if (email.text.trim().isEmpty || !email.text.contains('@')) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Enter a valid email first'),
+                    backgroundColor: Colors.red));
+                return;
+              }
+              setDialogState(() => isLoading = true);
+              try {
+                await outletCtrl.sendSetupOtp(email.text.trim());
+                setDialogState(() => isOtpSent = true);
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('OTP Sent!'), backgroundColor: Colors.blue));
+              } catch (e) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(e.toString().replaceAll("Exception: ", "")),
+                    backgroundColor: Colors.red));
+              } finally {
+                setDialogState(() => isLoading = false);
+              }
+            }
 
-              Navigator.pop(context);
-            },
-            child: const Text('Update'),
-          ),
-        ],
-      ),
+            Future<void> verifyOtp() async {
+              if (otpCtrl.text.trim().isEmpty) return;
+              setDialogState(() => isLoading = true);
+              try {
+                await outletCtrl.verifySetupOtp(
+                    email.text.trim(), otpCtrl.text.trim());
+                setDialogState(() {
+                  isEmailVerified = true;
+                  isOtpSent = false;
+                });
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Email Verified!'),
+                    backgroundColor: Colors.green));
+              } catch (e) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(e.toString().replaceAll("Exception: ", "")),
+                    backgroundColor: Colors.red));
+              } finally {
+                setDialogState(() => isLoading = false);
+              }
+            }
+
+            return AlertDialog(
+              title: const Text('Create User'),
+              content: SizedBox(
+                width: 400,
+                child: Form(
+                  key: formKey,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextFormField(
+                            controller: username,
+                            decoration: const InputDecoration(
+                                labelText: 'Username *',
+                                border: OutlineInputBorder()),
+                            validator: (v) => v!.isEmpty ? 'Required' : null),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                            controller: name,
+                            decoration: const InputDecoration(
+                                labelText: 'Full Name *',
+                                border: OutlineInputBorder()),
+                            validator: (v) => v!.isEmpty ? 'Required' : null),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                            controller: mobile,
+                            decoration: const InputDecoration(
+                                labelText: 'Mobile',
+                                border: OutlineInputBorder())),
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          initialValue: role,
+                          decoration: const InputDecoration(
+                              labelText: 'Role', border: OutlineInputBorder()),
+                          items: ['ADMIN', 'STORE', 'ACCOUNTS']
+                              .map((e) =>
+                                  DropdownMenuItem(value: e, child: Text(e)))
+                              .toList(),
+                          onChanged: (v) => role = v!,
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: password,
+                          obscureText: obscurePass,
+                          decoration: InputDecoration(
+                            labelText: 'Password *',
+                            border: const OutlineInputBorder(),
+                            suffixIcon: IconButton(
+                                icon: Icon(obscurePass
+                                    ? Icons.visibility
+                                    : Icons.visibility_off),
+                                onPressed: () => setDialogState(
+                                    () => obscurePass = !obscurePass)),
+                          ),
+                          validator: (v) =>
+                              v!.length < 4 ? 'Min 4 chars' : null,
+                        ),
+                        const SizedBox(height: 16),
+                        const Divider(),
+                        const SizedBox(height: 8),
+
+                        // --- EMAIL VERIFICATION UI ---
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 2,
+                              child: TextFormField(
+                                controller: email,
+                                readOnly: isEmailVerified, // Lock if verified
+                                decoration: InputDecoration(
+                                    labelText: 'Email *',
+                                    border: const OutlineInputBorder(),
+                                    filled: isEmailVerified,
+                                    fillColor: isEmailVerified
+                                        ? Colors.grey.shade200
+                                        : null),
+                                validator: (v) => v!.isEmpty || !v.contains('@')
+                                    ? 'Valid email required'
+                                    : null,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            if (!isEmailVerified)
+                              Expanded(
+                                flex: 1,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 4.0),
+                                  child: FilledButton.tonal(
+                                      onPressed: isLoading || isOtpSent
+                                          ? null
+                                          : sendOtp,
+                                      child: Text(
+                                          isOtpSent ? 'Sent' : 'Send OTP')),
+                                ),
+                              )
+                            else
+                              const Padding(
+                                  padding:
+                                      EdgeInsets.only(top: 10.0, right: 8.0),
+                                  child: Icon(Icons.check_circle,
+                                      color: Colors.green, size: 32)),
+                          ],
+                        ),
+                        if (isOtpSent && !isEmailVerified) ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                  flex: 2,
+                                  child: TextFormField(
+                                      controller: otpCtrl,
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(
+                                          labelText: '6-Digit OTP',
+                                          border: OutlineInputBorder()))),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                  flex: 1,
+                                  child: Padding(
+                                      padding: const EdgeInsets.only(top: 4.0),
+                                      child: FilledButton(
+                                          onPressed:
+                                              isLoading ? null : verifyOtp,
+                                          style: FilledButton.styleFrom(
+                                              backgroundColor: Colors.green),
+                                          child: const Text('Verify')))),
+                            ],
+                          ),
+                        ]
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                    onPressed: isLoading ? null : () => Navigator.pop(context),
+                    child: const Text('Cancel')),
+                FilledButton(
+                  // DISABLE button if email is not verified
+                  onPressed: isLoading || !isEmailVerified
+                      ? null
+                      : () async {
+                          if (!formKey.currentState!.validate()) return;
+                          setDialogState(() => isLoading = true);
+                          try {
+                            await userCtrl.create(
+                              username: username.text,
+                              fullName: name.text,
+                              mobile: mobile.text,
+                              contact_email: email.text,
+                              role: role,
+                              password: password.text,
+                            );
+                            await _loadUsers();
+                            if (!context.mounted) return;
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text('User created'),
+                                    backgroundColor: Colors.green));
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                content: Text(e.toString()),
+                                backgroundColor: Colors.red));
+                          } finally {
+                            setDialogState(() => isLoading = false);
+                          }
+                        },
+                  child: isLoading
+                      ? const SizedBox(
+                          height: 16,
+                          width: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
+                      : const Text('Create User'),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
@@ -394,6 +541,244 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                     Navigator.pop(ctx);
                   },
                   child: const Text('Save'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _openEditUser(AppUser u) {
+    final formKey = GlobalKey<FormState>();
+    final name = TextEditingController(text: u.fullName);
+    final mobile = TextEditingController(text: u.mobile);
+    final email = TextEditingController(text: u.email);
+    final otpCtrl = TextEditingController();
+    String role = u.role;
+
+    String originalEmail = u.email ?? '';
+
+    bool isEmailVerified = originalEmail.isNotEmpty;
+    bool isOtpSent = false;
+    bool isLoading = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            Future<void> sendOtp() async {
+              if (email.text.trim().isEmpty || !email.text.contains('@')) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Enter a valid email first'),
+                    backgroundColor: Colors.red));
+                return;
+              }
+              setDialogState(() => isLoading = true);
+              try {
+                await outletCtrl.sendSetupOtp(email.text.trim());
+                setDialogState(() => isOtpSent = true);
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('OTP Sent!'), backgroundColor: Colors.blue));
+              } catch (e) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(e.toString().replaceAll("Exception: ", "")),
+                    backgroundColor: Colors.red));
+              } finally {
+                setDialogState(() => isLoading = false);
+              }
+            }
+
+            Future<void> verifyOtp() async {
+              if (otpCtrl.text.trim().isEmpty) return;
+              setDialogState(() => isLoading = true);
+              try {
+                await outletCtrl.verifySetupOtp(
+                    email.text.trim(), otpCtrl.text.trim());
+                setDialogState(() {
+                  isEmailVerified = true;
+                  isOtpSent = false;
+                  originalEmail = email.text.trim();
+                });
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Email Verified!'),
+                    backgroundColor: Colors.green));
+              } catch (e) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(e.toString().replaceAll("Exception: ", "")),
+                    backgroundColor: Colors.red));
+              } finally {
+                setDialogState(() => isLoading = false);
+              }
+            }
+
+            return AlertDialog(
+              title: Text('Edit User: ${u.username}'),
+              content: SizedBox(
+                width: 400,
+                child: Form(
+                  key: formKey,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextFormField(
+                            controller: name,
+                            decoration: const InputDecoration(
+                                labelText: 'Full Name *',
+                                border: OutlineInputBorder()),
+                            validator: (v) => v!.isEmpty ? 'Required' : null),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                            controller: mobile,
+                            decoration: const InputDecoration(
+                                labelText: 'Mobile',
+                                border: OutlineInputBorder())),
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          initialValue: role,
+                          decoration: const InputDecoration(
+                              labelText: 'Role', border: OutlineInputBorder()),
+                          items: ['ADMIN', 'STORE', 'ACCOUNTS']
+                              .map((e) =>
+                                  DropdownMenuItem(value: e, child: Text(e)))
+                              .toList(),
+                          onChanged: (v) => role = v!,
+                        ),
+                        const SizedBox(height: 16),
+                        const Divider(),
+                        const SizedBox(height: 8),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 2,
+                              child: TextFormField(
+                                controller: email,
+                                decoration: const InputDecoration(
+                                    labelText: 'Email *',
+                                    border: OutlineInputBorder()),
+                                validator: (v) => v!.isEmpty || !v.contains('@')
+                                    ? 'Valid email required'
+                                    : null,
+                                onChanged: (val) {
+                                  // If they type the original email, it stays verified. If they change it, require OTP.
+                                  if (val.trim() == originalEmail) {
+                                    setDialogState(() {
+                                      isEmailVerified = true;
+                                      isOtpSent = false;
+                                    });
+                                  } else {
+                                    setDialogState(() {
+                                      isEmailVerified = false;
+                                      isOtpSent = false;
+                                    });
+                                  }
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            if (!isEmailVerified)
+                              Expanded(
+                                flex: 1,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 4.0),
+                                  child: FilledButton.tonal(
+                                      onPressed: isLoading || isOtpSent
+                                          ? null
+                                          : sendOtp,
+                                      child:
+                                          Text(isOtpSent ? 'Sent' : 'Verify')),
+                                ),
+                              )
+                            else
+                              const Padding(
+                                  padding:
+                                      EdgeInsets.only(top: 10.0, right: 8.0),
+                                  child: Icon(Icons.check_circle,
+                                      color: Colors.green, size: 32)),
+                          ],
+                        ),
+                        if (isOtpSent && !isEmailVerified) ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                  flex: 2,
+                                  child: TextFormField(
+                                      controller: otpCtrl,
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(
+                                          labelText: '6-Digit OTP',
+                                          border: OutlineInputBorder()))),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                  flex: 1,
+                                  child: Padding(
+                                      padding: const EdgeInsets.only(top: 4.0),
+                                      child: FilledButton(
+                                          onPressed:
+                                              isLoading ? null : verifyOtp,
+                                          style: FilledButton.styleFrom(
+                                              backgroundColor: Colors.green),
+                                          child: const Text('Verify')))),
+                            ],
+                          ),
+                        ]
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                    onPressed: isLoading ? null : () => Navigator.pop(context),
+                    child: const Text('Cancel')),
+                FilledButton(
+                  onPressed: isLoading || !isEmailVerified
+                      ? null
+                      : () async {
+                          if (!formKey.currentState!.validate()) return;
+                          setDialogState(() => isLoading = true);
+                          try {
+                            await userCtrl.update(
+                              u.id,
+                              fullName: name.text,
+                              mobile: mobile.text,
+                              contact_email: email.text,
+                              role: role,
+                            );
+                            await _loadUsers();
+                            if (!context.mounted) return;
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text('User updated'),
+                                    backgroundColor: Colors.green));
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                content: Text(e.toString()),
+                                backgroundColor: Colors.red));
+                          } finally {
+                            setDialogState(() => isLoading = false);
+                          }
+                        },
+                  child: isLoading
+                      ? const SizedBox(
+                          height: 16,
+                          width: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
+                      : const Text('Update User'),
                 ),
               ],
             );
@@ -498,9 +883,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
 
                           try {
                             await userCtrl.changePassword(
-                              oldPass.text,
-                              newPass.text,
-                            );
+                                u.username, oldPass.text, newPass.text);
 
                             if (!context.mounted) return;
 
@@ -629,6 +1012,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
             _info('Name', u.fullName),
             _info('Role', u.role),
             _info('Mobile', u.mobile),
+            _info('Mobile', u.email),
             _info('Status', u.isActive ? 'ACTIVE' : 'INACTIVE'),
             _info(
                 'Permissions',

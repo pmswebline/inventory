@@ -22,6 +22,39 @@ class OutletController {
     final response = await ApiClient.post(ApiEndpoints.createOutlet, data);
     return response;
   }
+
+  Future<String> sendSetupOtp(String email) async {
+    try {
+      final res =
+          await ApiClient.post(ApiEndpoints.sendSetpOtp, {
+        'email': email,
+      });
+
+      if (res['success'] == true) {
+        return res['message'];
+      } else {
+        throw Exception(res['message'] ?? 'Failed to send OTP.');
+      }
+    } catch (e) {
+      throw Exception(e.toString().replaceAll("Exception: ", ""));
+    }
+  }
+
+  Future<void> verifySetupOtp(String email, String otp) async {
+    try {
+      final res = await ApiClient.post(
+          ApiEndpoints.verifySetpOtp, {
+        'email': email,
+        'otp': otp,
+      });
+
+      if (res['success'] != true) {
+        throw Exception(res['message'] ?? 'Invalid OTP code.');
+      }
+    } catch (e) {
+      throw Exception(e.toString().replaceAll("Exception: ", ""));
+    }
+  }
 }
 
 class OutletCheckResult {

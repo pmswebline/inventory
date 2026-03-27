@@ -9,6 +9,9 @@ module.exports = (sequelize, DataTypes) => {
         password_hash: DataTypes.TEXT,
         full_name: DataTypes.STRING,
         mobile: DataTypes.STRING,
+        contact_email: {
+            type: DataTypes.STRING(50)
+        },
         role: DataTypes.STRING,
         is_active: { type: DataTypes.BOOLEAN, defaultValue: true },
         last_login: DataTypes.DATE

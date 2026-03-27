@@ -1,18 +1,17 @@
 const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
 const loadConfig = require("../../utils/decryptConfig");
 const { initClient } = require("../../modules/clientSetup");
-const { verifyLicenseOnline } = require('./licenseManager');
-const crypto = require('crypto');
+const { verifyLicenseOnline } = require('./licenseManager'); // Uncomment if used
 
 exports.checkOutlet = async (req, res) => {
     try {
         const { outlet_code } = req.body;
 
-
         if (!outlet_code) {
             return res.status(400).json({
                 success: false,
-                message: 'Outlet code is required'
+                message: "Outlet code is required"
             });
         }
 
@@ -31,11 +30,13 @@ exports.checkOutlet = async (req, res) => {
         const config = loadConfig();
         await initClient(config, outlet);
 
+        const safeOutlet = outlet.toJSON();
+        delete safeOutlet.recovery_pin_hash;
 
         res.json({
             success: true,
             exists: true,
-            data: outlet
+            data: safeOutlet
         });
     } catch (error) {
         res.status(500).json({
@@ -47,14 +48,29 @@ exports.checkOutlet = async (req, res) => {
 
 exports.createOutlet = async (req, res) => {
     try {
-        const { outlet_code, outlet_name, outlet_type } = req.body;
+        const {
+            outlet_code,
+            outlet_name,
+            outlet_type,
+            contact_email,
+            contact_phone,
+            recovery_pin,
+            tax_id
+        } = req.body;
 
-
-
+        console.log(outlet_code, outlet_name, outlet_type, contact_email, contact_phone, recovery_pin, tax_id)
         if (!outlet_code || !outlet_name) {
             return res.status(400).json({
                 success: false,
-                message: 'Outlet code and name are required'
+                message: "Outlet code and name are required"
+            });
+        }
+
+
+        if (!recovery_pin || recovery_pin.toString().length < 4) {
+            return res.status(400).json({
+                success: false,
+                message: "A recovery PIN (minimum 4 characters) is required for secure account recovery."
             });
         }
 
@@ -65,14 +81,21 @@ exports.createOutlet = async (req, res) => {
         if (exists) {
             return res.status(400).json({
                 success: false,
-                message: 'Outlet code already exists'
+                message: "Outlet code already exists in the system."
             });
         }
+
+
+        const pinHash = await bcrypt.hash(recovery_pin.toString(), 10);
 
         const outlet = await req.propertyDb.models.outlets.create({
             outlet_code,
             outlet_name,
             outlet_type,
+            contact_email,
+            contact_phone,
+            recovery_pin_hash: pinHash,
+            tax_id,
             is_active: true
         });
 
@@ -88,13 +111,14 @@ exports.createOutlet = async (req, res) => {
             const defaultPassword = `${randomHex}@A1`;
             const hash = await bcrypt.hash(defaultPassword, 10);
 
-
             await req.propertyDb.models.users.create({
                 outlet_id: outlet.id,
                 username: uniqueUsername,
                 full_name: 'System Admin',
                 role: 'ADMIN',
                 password_hash: hash,
+                contact_email: contact_email,
+                mobile: contact_phone,
                 is_active: true
             });
 
@@ -109,7 +133,7 @@ exports.createOutlet = async (req, res) => {
 
         res.json({
             success: true,
-            message: 'Outlet created successfully. Please save the admin credentials for future use.',
+            message: "Outlet configured successfully. Ensure admin credentials are saved securely.",
             data: {
                 outlet_id: outlet.id,
                 outlet_code: outlet.outlet_code,

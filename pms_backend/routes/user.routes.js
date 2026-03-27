@@ -12,7 +12,7 @@ router.post('/', ctrl.createUser);
 router.put('/:id', ctrl.updateUser);
 router.put('/:id/status', ctrl.toggleStatus);
 router.put('/:id/reset-password', ctrl.resetPassword);
-router.post('/:id/change-password', ctrl.changePassword);
+router.post('/:username/change-password', ctrl.changePassword);
 
 
 module.exports = router;

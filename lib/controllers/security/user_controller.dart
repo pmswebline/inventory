@@ -27,6 +27,7 @@ class UserController extends ChangeNotifier {
     required String fullName,
     required String mobile,
     required String role,
+    required String contact_email,
     List<String>? permissions,
     required String password,
   }) async {
@@ -38,6 +39,7 @@ class UserController extends ChangeNotifier {
       'full_name': fullName,
       'mobile': mobile,
       'role': role,
+      'contact_email': contact_email,
       'permissions': permissions ?? [],
       'password': password
     });
@@ -51,6 +53,7 @@ class UserController extends ChangeNotifier {
     required String fullName,
     required String mobile,
     required String role,
+    required String contact_email,
   }) async {
     loading = true;
     notifyListeners();
@@ -61,15 +64,20 @@ class UserController extends ChangeNotifier {
         'full_name': fullName,
         'mobile': mobile,
         'role': role,
+        'contact_email': contact_email
       },
     );
 
     await load();
   }
 
-  Future<void> changePassword(String oldPass, String newPass) async {
-    await ApiClient.post('/users/change-password',
-        {'old_password': oldPass, 'new_password': newPass});
+  Future<void> changePassword(
+    String username,
+    String oldPass,
+    String newPass,
+  ) async {
+    await ApiClient.post('${ApiEndpoints.users}/$username/change-password',
+        {'oldPassword': oldPass, 'newPassword': newPass});
   }
 
   // ---------- STATUS ----------

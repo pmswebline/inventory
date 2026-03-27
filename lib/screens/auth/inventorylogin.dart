@@ -4,6 +4,7 @@ import 'package:inventory/core/config/app_config.dart';
 import 'package:inventory/screens/settings/outlet_setup_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../controllers/security/password_recovery_controller.dart';
 import '../dashboard/invdash.dart';
 
 class InventoryLoginScreen extends StatefulWidget {
@@ -363,6 +364,9 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
             validator: (v) =>
                 v == null || v.length < 4 ? 'Invalid password' : null,
           ),
+
+          // ==========================================
+
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
             initialValue: _role,
@@ -374,6 +378,49 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                 .map((r) => DropdownMenuItem(value: r, child: Text(r)))
                 .toList(),
             onChanged: (v) => setState(() => _role = v ?? _role),
+          ),
+
+          const SizedBox(height: 14),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () {
+                  if (_selectedOutlet == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                          content: Text('Please select an Outlet Code first.')),
+                    );
+                    return;
+                  }
+                  _showForgotUsernameDialog(context); // NEW DIALOG
+                },
+                style: TextButton.styleFrom(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+                child: const Text('Forgot Username?',
+                    style: TextStyle(fontSize: 12)),
+              ),
+              const Text('|', style: TextStyle(color: Colors.grey)),
+              TextButton(
+                onPressed: () {
+                  if (_selectedOutlet == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                          content: Text('Please select an Outlet Code first.')),
+                    );
+                    return;
+                  }
+                  _showForgotPasswordDialog(context); // EXISTING DIALOG
+                },
+                style: TextButton.styleFrom(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+                child: const Text('Forgot Password?',
+                    style: TextStyle(fontSize: 12)),
+              ),
+            ],
           ),
           const SizedBox(height: 18),
           SizedBox(
@@ -388,6 +435,7 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
             ),
           ),
           const SizedBox(height: 14),
+          const Spacer(),
           Align(
             alignment: Alignment.centerLeft,
             child: Text(
@@ -397,6 +445,367 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
           ),
         ],
       ),
+    );
+  }
+
+  // =====================================================================
+  // FORGOT USERNAME
+  // =====================================================================
+  Future<void> _showForgotUsernameDialog(BuildContext context) async {
+    final passRecoveryCtrl = PasswordRecoveryController();
+    bool isProcessing = false;
+    final emailCtrl = TextEditingController();
+    final dialogFormKey = GlobalKey<FormState>();
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            Future<void> submitRecovery() async {
+              if (!dialogFormKey.currentState!.validate()) return;
+              setDialogState(() => isProcessing = true);
+
+              try {
+                final msg = await passRecoveryCtrl.recoverUsername(
+                  outletCode: _selectedOutlet!,
+                  email: emailCtrl.text.trim(),
+                );
+
+                if (!context.mounted) return;
+                Navigator.pop(dialogContext);
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(msg), backgroundColor: Colors.green));
+              } catch (e) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(e.toString()), backgroundColor: Colors.red));
+              } finally {
+                setDialogState(() => isProcessing = false);
+              }
+            }
+
+            return AlertDialog(
+              title: Row(
+                children: [
+                  Icon(Icons.person_search,
+                      color: Theme.of(context).primaryColor),
+                  const SizedBox(width: 12),
+                  const Text('Recover Username'),
+                ],
+              ),
+              content: SizedBox(
+                width: 400,
+                child: Form(
+                  key: dialogFormKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                            color: Colors.orange.shade50,
+                            borderRadius: BorderRadius.circular(8)),
+                        child: const Text(
+                            "Enter the registered email for this outlet. We will email you a list of all active usernames.",
+                            style: TextStyle(
+                                color: Colors.deepOrange, fontSize: 13)),
+                      ),
+                      const SizedBox(height: 20),
+                      TextFormField(
+                        controller: emailCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                            labelText: 'Registered Email *',
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.email_outlined)),
+                        validator: (v) =>
+                            v == null || v.isEmpty || !v.contains('@')
+                                ? 'Enter a valid email'
+                                : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actionsPadding:
+                  const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              actions: [
+                TextButton(
+                  onPressed:
+                      isProcessing ? null : () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: isProcessing ? null : submitRecovery,
+                  child: isProcessing
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2))
+                      : const Text('Send Recovery Email'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // =====================================================================
+  // FORGOT PASSWORD DIALOG
+  // =====================================================================
+  Future<void> _showForgotPasswordDialog(BuildContext context) async {
+    final passRecoveryCtrl = PasswordRecoveryController();
+    int currentStep = 1;
+    bool isProcessing = false;
+    String backendMessage = "";
+    bool obscureNew = true;
+    bool obscureConfirm = true;
+
+    final resetUserCtrl =
+        TextEditingController(text: _usernameCtrl.text.trim());
+    final otpCtrl = TextEditingController();
+    final newPassCtrl = TextEditingController();
+    final confirmPassCtrl = TextEditingController();
+    final dialogFormKey = GlobalKey<FormState>();
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            Future<void> requestOtp({bool isResend = false}) async {
+              if (resetUserCtrl.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text("Username required"),
+                    backgroundColor: Colors.red));
+                return;
+              }
+              setDialogState(() => isProcessing = true);
+
+              try {
+                final msg = await passRecoveryCtrl.requestOtp(
+                  outletCode: _selectedOutlet!,
+                  username: resetUserCtrl.text.trim(),
+                );
+
+                backendMessage = msg;
+                setDialogState(() => currentStep = 2);
+
+                if (isResend && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text('OTP Resent!'),
+                      backgroundColor: Colors.blue));
+                }
+              } catch (e) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(e.toString()), backgroundColor: Colors.red));
+              } finally {
+                setDialogState(() => isProcessing = false);
+              }
+            }
+
+            Future<void> submitReset() async {
+              if (!dialogFormKey.currentState!.validate()) return;
+
+              if (newPassCtrl.text != confirmPassCtrl.text) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Passwords do not match!'),
+                    backgroundColor: Colors.red));
+                return;
+              }
+
+              setDialogState(() => isProcessing = true);
+
+              try {
+                final msg = await passRecoveryCtrl.resetPassword(
+                  outletCode: _selectedOutlet!,
+                  username: resetUserCtrl.text.trim(),
+                  otp: otpCtrl.text.trim(),
+                  newPassword: newPassCtrl.text,
+                );
+
+                if (!context.mounted) return;
+                Navigator.pop(dialogContext);
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(msg), backgroundColor: Colors.green));
+              } catch (e) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(e.toString()), backgroundColor: Colors.red));
+              } finally {
+                setDialogState(() => isProcessing = false);
+              }
+            }
+
+            return AlertDialog(
+              title: Row(
+                children: [
+                  Icon(Icons.lock_reset, color: Theme.of(context).primaryColor),
+                  const SizedBox(width: 12),
+                  const Text('Password Recovery'),
+                ],
+              ),
+              content: SizedBox(
+                width: 400,
+                child: Form(
+                  key: dialogFormKey,
+                  child: currentStep == 1
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                  color: Colors.blue.shade50,
+                                  borderRadius: BorderRadius.circular(8)),
+                              child: const Text(
+                                  "Enter your username. We will send a secure OTP to the system administrator's registered email.",
+                                  style: TextStyle(
+                                      color: Colors.blue, fontSize: 13)),
+                            ),
+                            const SizedBox(height: 20),
+                            TextFormField(
+                              initialValue: _selectedOutlet,
+                              readOnly: true,
+                              decoration: const InputDecoration(
+                                  labelText: 'Outlet Code',
+                                  filled: true,
+                                  fillColor: Color(0xFFF1F5F9),
+                                  border: OutlineInputBorder()),
+                            ),
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              controller: resetUserCtrl,
+                              decoration: const InputDecoration(
+                                  labelText: 'Username *',
+                                  border: OutlineInputBorder(),
+                                  prefixIcon: Icon(Icons.person_outline)),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                  color: Colors.green.shade50,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border:
+                                      Border.all(color: Colors.green.shade200)),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.mark_email_read,
+                                      color: Colors.green),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                      child: Text(backendMessage,
+                                          style: const TextStyle(
+                                              color: Colors.green,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w500))),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            TextFormField(
+                              controller: otpCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                  labelText: '6-Digit OTP *',
+                                  border: OutlineInputBorder(),
+                                  prefixIcon: Icon(Icons.password)),
+                              validator: (v) => v == null || v.length < 4
+                                  ? 'Enter valid OTP'
+                                  : null,
+                            ),
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              controller: newPassCtrl,
+                              obscureText: obscureNew,
+                              decoration: InputDecoration(
+                                labelText: 'New Password *',
+                                border: const OutlineInputBorder(),
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                suffixIcon: IconButton(
+                                  icon: Icon(obscureNew
+                                      ? Icons.visibility
+                                      : Icons.visibility_off),
+                                  onPressed: () => setDialogState(
+                                      () => obscureNew = !obscureNew),
+                                ),
+                              ),
+                              validator: (v) => v == null || v.length < 8
+                                  ? 'Min 8 characters'
+                                  : null,
+                            ),
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              controller: confirmPassCtrl,
+                              obscureText: obscureConfirm,
+                              decoration: InputDecoration(
+                                labelText: 'Confirm Password *',
+                                border: const OutlineInputBorder(),
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                suffixIcon: IconButton(
+                                  icon: Icon(obscureConfirm
+                                      ? Icons.visibility
+                                      : Icons.visibility_off),
+                                  onPressed: () => setDialogState(
+                                      () => obscureConfirm = !obscureConfirm),
+                                ),
+                              ),
+                              validator: (v) =>
+                                  v == null || v.isEmpty ? 'Required' : null,
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+              actionsAlignment: MainAxisAlignment.spaceBetween,
+              actionsPadding:
+                  const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              actions: [
+                currentStep == 1
+                    ? TextButton(
+                        onPressed: isProcessing
+                            ? null
+                            : () => Navigator.pop(dialogContext),
+                        child: const Text('Cancel'),
+                      )
+                    : TextButton.icon(
+                        onPressed: isProcessing
+                            ? null
+                            : () => requestOtp(isResend: true),
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: const Text('Resend OTP'),
+                      ),
+                FilledButton(
+                  onPressed: isProcessing
+                      ? null
+                      : () => currentStep == 1 ? requestOtp() : submitReset(),
+                  child: isProcessing
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2))
+                      : Text(currentStep == 1
+                          ? 'Send Recovery Email'
+                          : 'Verify & Reset'),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 }

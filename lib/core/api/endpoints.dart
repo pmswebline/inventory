@@ -7,6 +7,13 @@ class ApiEndpoints {
 
   static const checkOutlet = '/api/public/outlet/check';
 
+  static const String verifyPin = '/api/public/recovery/verify-pin';
+  static const String requestOtp = '/api/public/recovery/request-otp';
+  static const String verifyOtp = '/api/public/recovery/verify-otp';
+  static const String executeRecovery = '/api/public/recovery/execute';
+  static const String sendSetpOtp = '/api/public/setup/request-otp';
+  static const String verifySetpOtp = '/api/public/setup/verify-otp';
+
   static const createOutlet = '/api/public/outlet';
 
   static const stockLocations = '/api/inventory/locations';
@@ -52,7 +59,10 @@ class ApiEndpoints {
   static const requests = '/api/inventory/requests';
 
   static const paySupplierBill = '/api/suppliers/bills/pay';
-
-  static const verifyRecovery = '/api/public/recovery/verify';
-  static const executeRecovery = '/api/public/recovery/execute';
+  static const String requestPasswordResetOtp =
+      '/api/public/emergency-reset/request-otp';
+  static const String verifyAndResetPassword =
+      '/api/public/emergency-reset/verify-and-reset';
+  static const String recoverUsername =
+      '/api/public/emergency-reset/recover-username';
 }

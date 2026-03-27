@@ -4,6 +4,7 @@ class AppUser {
   String fullName;
   String role;
   String mobile;
+  String email;
   bool isActive;
   Set<String> permissions;
 
@@ -14,6 +15,7 @@ class AppUser {
     required this.role,
     required this.mobile,
     required this.isActive,
+    required this.email,
     Set<String>? permissions,
   }) : permissions = permissions ?? {};
 
@@ -25,6 +27,7 @@ class AppUser {
       role: json['role'],
       mobile: json['mobile'] ?? "",
       isActive: json['is_active'],
+      email: json['contact_email'] ?? "",
     );
   }
 }

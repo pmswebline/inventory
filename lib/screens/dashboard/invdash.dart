@@ -10,6 +10,7 @@ import 'package:syncfusion_flutter_charts/charts.dart';
 import '../../controllers/dashboard/dashboard_controller.dart'
     as UserProfiledata;
 import '../../controllers/reports/inventory_dashboard_controller.dart';
+import '../../controllers/security/user_controller.dart';
 import '../../controllers/settings/notification_services.dart';
 import '../../controllers/settings/property_info_controller.dart';
 import '../../core/api/api_client.dart';
@@ -65,7 +66,7 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
   int todayOut = 31;
   int lowStock = 12;
   double stockValue = 642300;
-
+  final UserController userCtrl = UserController();
   // DATA
   List<String> lowStockItems = [];
   List<_TxnDay> issueReceive7 = [];
@@ -144,6 +145,7 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
   }
 
   Future<void> _loadDashboard() async {
+    Future.delayed(const Duration(seconds: 1));
     final data = await dashboardCtrl.load();
 
     setState(() {
@@ -777,6 +779,11 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
             //   Navigator.push(context,
             //       MaterialPageRoute(builder: (_) => const SettingsScreen()));
             // }),
+            _drawerItem(Icons.lock_reset, 'Change Password', onTap: () async {
+              Navigator.pop(context);
+              _changePassword(userName);
+            }),
+
             _drawerItem(Icons.logout, 'Logout', onTap: () async {
               await TokenStorage.clear();
               _notificationTimer?.cancel();
@@ -847,6 +854,187 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
     );
   }
 
+  void _changePassword(String username) {
+    final formKey = GlobalKey<FormState>();
+    final oldPass = TextEditingController();
+    final newPass = TextEditingController();
+    final confirm = TextEditingController();
+
+    bool obscureOld = true;
+    bool obscureNew = true;
+    bool obscureConfirm = true;
+    bool loading = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              title: const Row(
+                children: [
+                  Icon(Icons.security, color: Colors.blue),
+                  SizedBox(width: 12),
+                  Text('Change Password', style: TextStyle(fontSize: 18)),
+                ],
+              ),
+              content: SizedBox(
+                width: 400,
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        margin: const EdgeInsets.only(bottom: 20),
+                        decoration: BoxDecoration(
+                            color: Colors.blue.shade50,
+                            borderRadius: BorderRadius.circular(8)),
+                        child: Text(
+                          "Updating password for: $username",
+                          style:
+                              const TextStyle(color: Colors.blue, fontSize: 13),
+                        ),
+                      ),
+
+                      // CURRENT PASSWORD
+                      TextFormField(
+                        controller: oldPass,
+                        obscureText: obscureOld,
+                        decoration: InputDecoration(
+                          labelText: 'Current Password *',
+                          border: const OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          suffixIcon: IconButton(
+                            icon: Icon(obscureOld
+                                ? Icons.visibility
+                                : Icons.visibility_off),
+                            onPressed: () =>
+                                setDialogState(() => obscureOld = !obscureOld),
+                          ),
+                        ),
+                        validator: (v) =>
+                            v == null || v.isEmpty ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // NEW PASSWORD
+                      TextFormField(
+                        controller: newPass,
+                        obscureText: obscureNew,
+                        decoration: InputDecoration(
+                          labelText: 'New Password *',
+                          border: const OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.lock_reset),
+                          suffixIcon: IconButton(
+                            icon: Icon(obscureNew
+                                ? Icons.visibility
+                                : Icons.visibility_off),
+                            onPressed: () =>
+                                setDialogState(() => obscureNew = !obscureNew),
+                          ),
+                        ),
+                        validator: (v) => v == null || v.length < 8
+                            ? 'Must be at least 8 characters'
+                            : null,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // CONFIRM PASSWORD
+                      TextFormField(
+                        controller: confirm,
+                        obscureText: obscureConfirm,
+                        decoration: InputDecoration(
+                          labelText: 'Confirm New Password *',
+                          border: const OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.check_circle_outline),
+                          suffixIcon: IconButton(
+                            icon: Icon(obscureConfirm
+                                ? Icons.visibility
+                                : Icons.visibility_off),
+                            onPressed: () => setDialogState(
+                                () => obscureConfirm = !obscureConfirm),
+                          ),
+                        ),
+                        validator: (v) {
+                          if (v == null || v.isEmpty) return 'Required';
+                          if (v != newPass.text)
+                            return 'Passwords do not match';
+                          return null;
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actionsPadding:
+                  const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              actionsAlignment: MainAxisAlignment.spaceBetween,
+              actions: [
+                TextButton(
+                  onPressed: loading ? null : () => Navigator.pop(ctx),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: loading
+                      ? null
+                      : () async {
+                          if (!formKey.currentState!.validate()) return;
+
+                          setDialogState(() => loading = true);
+
+                          try {
+                            await userCtrl.changePassword(
+                                username, oldPass.text, newPass.text);
+
+                            if (!context.mounted) return;
+                            Navigator.pop(ctx); // Close dialog
+
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content:
+                                      Text('Password updated successfully.'),
+                                  backgroundColor: Colors.green),
+                            );
+                            await TokenStorage.clear();
+                            _notificationTimer?.cancel();
+                            Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (context) =>
+                                        const InventoryLoginScreen()));
+                          } catch (e) {
+                            setDialogState(() => loading = false);
+
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                  content: Text(e
+                                      .toString()
+                                      .replaceAll("Exception: ", "")),
+                                  backgroundColor: Colors.red),
+                            );
+                          }
+                        },
+                  child: loading
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('Update Password'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
   // Widget _drawerItem(IconData ic, String label, {VoidCallback? onTap}) {
   //   return ListTile(
   //     leading: Icon(ic),
