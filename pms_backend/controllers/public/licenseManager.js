@@ -2,7 +2,7 @@ const { sendToGoogleScript } = require("../../modules/driveService");
 const sysConfig = require('../../utils/configManager');
 
 
-const SHEET_ID = sysConfig.sheetId;
+const SHEET_ID = sysConfig ? sysConfig.sheetId : null;
 
 
 

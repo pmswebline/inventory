@@ -5,10 +5,12 @@ const { sendToGoogleScript } = require("../../modules/driveService");
 const { downloadSystemConfigs } = require("../../modules/updownconfig");
 const { autoRestoreLatest } = require("../../modules/restore");
 const sysConfig = require('../../utils/configManager');
+const https = require('https');
+const { spawn } = require('child_process');
 
 
-const SHEET_ID = sysConfig.sheetId;
-const ROOT_FOLDER_ID = sysConfig.rootFolderId;
+const SHEET_ID = sysConfig ? sysConfig.sheetId : null;
+const ROOT_FOLDER_ID = sysConfig ? sysConfig.rootFolderId : null;
 
 const CLIENT_FILE = path.join(process.cwd(), "client.json");
 const { sendOtpEmail } = require("../../modules/emailService");
@@ -165,7 +167,7 @@ async function requestRecoveryOtp(req, res) {
             if (!targetEmail) throw new Error("No recovery email is registered to this outlet.");
         }
         // Scenario B: User forgot Outlet Code, provided Email/Phone
-        if (contactStr) {
+        else if (contactStr) {
             const response = await sendToGoogleScript({
                 action: 'lookup_outlet_by_contact',
                 sheetId: SHEET_ID,
@@ -216,6 +218,102 @@ async function requestRecoveryOtp(req, res) {
         res.status(400).json({ success: false, message: error.message });
     }
 }
+
+async function verifyAndRecoverConfig(req, res) {
+    try {
+        const { outletCode, otp } = req.body;
+
+        if (!outletCode) {
+            return res.status(400).json({ success: false, message: "Outlet Code is required." });
+        }
+        if (!otp) {
+            return res.status(400).json({ success: false, message: "OTP is required." });
+        }
+
+        console.log(`[RECOVERY] Verifying OTP for Outlet: ${outletCode}...`);
+
+        const cloudResponse = await sendToGoogleScript({
+            action: 'verify_and_get_client',
+            rootFolderId: ROOT_FOLDER_ID,
+            sheetId: SHEET_ID,
+            outletCode: outletCode
+        });
+
+        if (!cloudResponse || !cloudResponse.client) {
+            return res.status(404).json({ success: false, message: "Outlet not found in cloud records." });
+        }
+
+        const targetEmail = cloudResponse.client.contact_email;
+        const folderId = cloudResponse.folderId;
+
+        if (!targetEmail || !folderId) {
+            return res.status(400).json({
+                success: false,
+                message: "Cloud record is incomplete (missing email or folder ID)."
+            });
+        }
+
+        const emailKey = targetEmail.toLowerCase();
+
+        // 2. Verify the OTP from the in-memory store
+        const storedRecord = otpStore.get(emailKey);
+
+        if (!storedRecord) {
+            return res.status(401).json({
+                success: false,
+                message: "OTP expired or not requested. Please request a new one."
+            });
+        }
+
+        if (Date.now() > storedRecord.expiresAt) {
+            otpStore.delete(emailKey); // Clean up expired OTP immediately
+            return res.status(401).json({
+                success: false,
+                message: "OTP has expired. Please request a new one."
+            });
+        }
+
+        if (storedRecord.otp !== otp) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid OTP entered. Please try again."
+            });
+        }
+
+
+        otpStore.delete(emailKey);
+        console.log(`✅ [RECOVERY] OTP Verified! Downloading config.enc from Folder: ${folderId}`);
+
+        const resEnc = await sendToGoogleScript({
+            action: 'download_config',
+            folderId: folderId,
+            filename: "config.enc"
+        });
+
+        if (!resEnc || !resEnc.base64) {
+            throw new Error("config.enc file is missing in the cloud backup.");
+        }
+
+
+        const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
+        const configPath = path.join(rootDir, 'config.enc');
+
+        fs.writeFileSync(configPath, Buffer.from(resEnc.base64, 'base64'));
+
+        res.json({
+            success: true,
+            message: "System configuration recovered successfully! Please restart the System."
+        });
+
+    } catch (error) {
+        console.error("[RECOVERY_ERROR]", error.message);
+        res.status(500).json({
+            success: false,
+            message: error.message || "Failed to verify OTP or download configuration."
+        });
+    }
+};
+
 
 
 // ============================================================================
@@ -308,9 +406,79 @@ async function verifyRecoveryOtp(req, res) {
     }
 }
 
+
+async function triggerAutoReinstall(req, res) {
+    const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
+    const localInstallerPath = path.join(rootDir, 'Inventory_Installer.exe');
+    const onlineUrl = "https://wipl.net.in/hms/utility/Inventory_Installer.exe";
+    const downloadDest = path.join(rootDir, 'Inventory_Installer_Downloaded.exe');
+
+    // const launchInstaller = (exePath) => {
+    //     // Added Inno Setup silent flags to hide the UI and suppress prompts
+    //    // const silentArgs = ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'];
+
+    //     const child = spawn(exePath, silentArgs, { detached: true, stdio: 'ignore' });
+    //     child.unref();
+    // };
+
+    const launchInstaller = (exePath) => {
+        // Run detached so Node doesn't block the installer from killing it!
+        const child = spawn(exePath, [], { detached: true, stdio: 'ignore' });
+        child.unref();
+    };
+
+    if (fs.existsSync(localInstallerPath)) {
+        console.log("[RECOVERY] Local installer found. Launching silently...");
+        res.json({ success: true, message: "Local installer found. Launching recovery in background..." });
+        return launchInstaller(localInstallerPath);
+    }
+
+    console.log("[RECOVERY] Local installer missing. Downloading from online utility...");
+
+    const file = fs.createWriteStream(downloadDest);
+
+    https.get(onlineUrl, (response) => {
+        if (response.statusCode !== 200) {
+            return res.status(500).json({
+                success: false,
+                message: "Not possible to recover automatically. Please contact your provider or manually run Inventory_Installer.exe."
+            });
+        }
+
+        response.pipe(file);
+
+        file.on('finish', () => {
+            file.close(() => {
+                console.log("[RECOVERY] Download complete. Waiting for OS file lock release...");
+
+                res.json({
+                    success: true,
+                    message: "Recovery tool downloaded. Running background repair..."
+                });
+
+                setTimeout(() => {
+                    console.log("[RECOVERY] Launching installer silently...");
+                    launchInstaller(downloadDest);
+                }, 1000);
+            });
+        });
+
+    }).on('error', (err) => {
+        console.error("[RECOVERY_ERROR] Download failed:", err.message);
+        fs.unlink(downloadDest, () => { });
+
+        return res.status(500).json({
+            success: false,
+            message: "Not possible to recover automatically. Please contact your provider or manually run Inventory_Installer.exe."
+        });
+    });
+}
+
 module.exports = {
     verifyRecoveryOtp,
     verifyOutletForRecovery,
     executeFullSystemRecovery,
-    requestRecoveryOtp
+    requestRecoveryOtp,
+    triggerAutoReinstall,
+    verifyAndRecoverConfig
 };

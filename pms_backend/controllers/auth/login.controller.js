@@ -4,7 +4,7 @@ const jwt = require('../../utils/jwt.util');
 const audit = require('../../services/audit.service');
 const { verifyLicenseOnline } = require('../public/licenseManager');
 const { touchClient } = require("../../modules/sheetService");
-
+const { internalCheckOutlet } = require("../public/outlet.controller");
 
 exports.login = async (req, res, next) => {
     try {
@@ -109,7 +109,17 @@ exports.login = async (req, res, next) => {
             attributes: ['property_name']
         });
 
+        const outletCheck = await internalCheckOutlet(outlet_code, req.propertyDb);
+
+        if (!outletCheck.success) {
+            return res.status(404).json({
+                success: false,
+                message: outletCheck.message
+            });
+        }
+
         await touchClient(outlet_code);
+
         res.json({
             success: true,
             license_status: licenseState,

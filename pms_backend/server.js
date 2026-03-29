@@ -5,9 +5,9 @@ const fs = require('fs');
 const { apiLimiter } = require('./middlewares/rateLimit.middleware');
 const app = express();
 const loadConfig = require("./utils/decryptConfig");
-
+require('pg');
 const waitForPostgres = require('./utils/waitForPostgres');
-
+const { Sequelize } = require('sequelize');
 const propertyDb = require('./db/models');
 
 
@@ -38,8 +38,57 @@ app.use(cors({
 }));
 
 // health
-app.get('/health', (req, res) => {
-    res.json({ success: true, status: 'RUNNING', time: new Date() });
+app.get('/health', async (req, res) => {
+    try {
+        const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
+
+        const licensePath = path.join(rootDir, 'license.key');
+        if (!fs.existsSync(licensePath)) {
+            return res.json({ success: false, action: 'LICENSE_ERROR', message: "License key is missing." });
+        }
+        try {
+            const license = JSON.parse(fs.readFileSync(licensePath, 'utf8'));
+            if (new Date() > new Date(license.valid_till)) {
+                return res.json({ success: false, action: 'LICENSE_ERROR', message: "License has expired." });
+            }
+        } catch (e) {
+            return res.json({ success: false, action: 'LICENSE_ERROR', message: "License file is corrupted." });
+        }
+
+
+        const configPath = path.join(rootDir, 'config.enc');
+        const sysConfigPath = path.join(rootDir, 'sysConfig.enc');
+
+        if (!fs.existsSync(configPath)) {
+            return res.json({ success: false, action: 'RECOVER_CONFIG', message: "Configuration missing." });
+        }
+
+        try {
+            const config = loadConfig();
+            const testDb = new Sequelize(config.db_database, config.db_user, config.db_password, {
+                host: config.db_host || "127.0.0.1",
+                port: Number(config.db_port || 5432),
+                dialect: "postgres",
+                logging: false
+            });
+
+            await testDb.authenticate();
+            await testDb.close();
+        } catch (dbError) {
+            console.log(dbError)
+            return res.json({ success: false, action: 'FULL_RECOVERY', message: "Database connection failed." });
+        }
+
+        if (!fs.existsSync(sysConfigPath)) {
+            return res.json({ success: false, action: 'AUTO_REINSTALL', message: "System files missing." });
+        }
+
+
+        res.json({ success: true, action: 'OK', status: 'RUNNING', time: new Date() });
+
+    } catch (error) {
+        res.status(500).json({ success: false, action: 'ERROR', message: "Fatal health check error." });
+    }
 });
 
 app.use(dbMiddleware);
@@ -47,27 +96,34 @@ app.use('/api', apiLimiter);
 
 // license boot check
 const licensePath = path.join(process.cwd(), 'license.key');
+let license = { allowed_mode: 'OFFLINE' }; // Fallback dummy license to keep server alive
+
 if (!fs.existsSync(licensePath)) {
-    console.error('LICENSE FILE MISSING');
-    process.exit(1);
-}
-
-let license;
-try {
-    license = JSON.parse(fs.readFileSync(licensePath, 'utf8'));
-} catch (e) {
-    console.error('INVALID LICENSE FILE FORMAT');
-    process.exit(1);
-}
-
-
-if (new Date() > new Date(license.valid_till)) {
-    console.error('LICENSE EXPIRED');
-    process.exit(1);
+    console.error('⚠️ [SYSTEM] LICENSE FILE MISSING. Booting in limited Recovery Mode.');
+} else {
+    try {
+        const parsedLicense = JSON.parse(fs.readFileSync(licensePath, 'utf8'));
+        if (new Date() > new Date(parsedLicense.valid_till)) {
+            console.error('⚠️ [SYSTEM] LICENSE EXPIRED. Booting in limited Recovery Mode.');
+        } else {
+            license = parsedLicense;
+        }
+    } catch (e) {
+        console.error('⚠️ [SYSTEM] INVALID LICENSE FILE FORMAT. Booting in limited Recovery Mode.');
+    }
 }
 
 (async () => {
     try {
+        const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
+        const configPath = path.join(rootDir, 'config.enc');
+
+        if (!fs.existsSync(configPath)) {
+            console.log('⚠️ [SYSTEM] config.enc is missing. Skipping database boot.');
+            console.log('🛡️ [SYSTEM] Server entering Recovery Mode.');
+            return;
+        }
+
         const config = loadConfig();
         await waitForPostgres(config);
 

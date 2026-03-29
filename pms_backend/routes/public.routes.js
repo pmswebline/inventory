@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const ctrl = require('../controllers/public/propertyInfo.controller');
 const { verifyOutletForRecovery, executeFullSystemRecovery, requestRecoveryOtp,
-    verifyRecoveryOtp } = require('../controllers/public/recoveryController');
+    verifyRecoveryOtp, verifyAndRecoverConfig, triggerAutoReinstall } = require('../controllers/public/recoveryController');
 const outletCtrl = require('../controllers/public/outlet.controller');
 const { checkSystemUpdate } = require('../controllers/public/updateController');
 const { requestPasswordResetOtp, resetPasswordWithOtp, recoverUsername } = require('../modules/passwordRecoveryController');
@@ -21,6 +21,7 @@ router.post('/emergency-reset/request-otp', requestPasswordResetOtp);
 router.post('/emergency-reset/verify-and-reset', resetPasswordWithOtp);
 router.post('/setup/request-otp', requestSetupOtp);
 router.post('/setup/verify-otp', verifySetupOtp);
-
+router.post('/verify-and-download', verifyAndRecoverConfig);
+router.post('/trigger-reinstall', triggerAutoReinstall);
 
 module.exports = router;

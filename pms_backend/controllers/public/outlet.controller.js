@@ -3,6 +3,41 @@ const crypto = require("crypto");
 const loadConfig = require("../../utils/decryptConfig");
 const { initClient } = require("../../modules/clientSetup");
 const { verifyLicenseOnline } = require('./licenseManager'); // Uncomment if used
+const fs = require("fs");
+const path = require("path");
+
+
+exports.internalCheckOutlet = async (outlet_code, propertyDb) => {
+    const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
+
+    const sysConfigPath = path.join(rootDir, 'sysConfig.enc');
+    const configPath = path.join(rootDir, 'config.enc');
+
+    if (!fs.existsSync(sysConfigPath) || !fs.existsSync(configPath)) {
+        return {
+            success: false,
+            message: "System files corrupted. Please reinstall the software."
+        };
+    }
+
+    if (!outlet_code) {
+        return { success: false, message: "Outlet code is required" };
+    }
+
+    const outlet = await propertyDb.models.outlets.findOne({
+        where: { outlet_code: outlet_code, is_active: true }
+    });
+
+    if (!outlet) {
+        return { success: false, exists: false, message: "Outlet not found" };
+    }
+
+    const config = loadConfig();
+    await initClient(config, outlet);
+
+    return { success: true, exists: true };
+};
+
 
 exports.checkOutlet = async (req, res) => {
     try {
@@ -26,9 +61,6 @@ exports.checkOutlet = async (req, res) => {
                 data: { outlet_id: 0 }
             });
         }
-
-        const config = loadConfig();
-        await initClient(config, outlet);
 
         const safeOutlet = outlet.toJSON();
         delete safeOutlet.recovery_pin_hash;

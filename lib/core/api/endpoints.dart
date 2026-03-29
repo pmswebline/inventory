@@ -13,6 +13,9 @@ class ApiEndpoints {
   static const String executeRecovery = '/api/public/recovery/execute';
   static const String sendSetpOtp = '/api/public/setup/request-otp';
   static const String verifySetpOtp = '/api/public/setup/verify-otp';
+  static const String verifyAndRecoverConfig =
+      '/api/public/verify-and-download';
+  static const String triggerAutoReinstall = '/api/public/trigger-reinstall';
 
   static const createOutlet = '/api/public/outlet';
 

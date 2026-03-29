@@ -39,6 +39,9 @@ build/
 *.zip
 .env
 config.enc
+build_configmain.js
+sysConfig.enc
+
 # Symbolication related
 app.*.symbols
 

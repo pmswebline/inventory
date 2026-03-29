@@ -11,11 +11,11 @@ const ALGORITHM = 'aes-256-cbc';
 
 
 const rawConfig = {
-    sheetId: "1hin_3BWT0VUBd0ffFGikStu57FV0iJv095rXUXcdThE",
-    scriptUrl: "https://script.google.com/macros/s/AKfycbylsTMegl1Y06LzyUBOkWxZlG5O8CvnRF0mvTHlz0_6ABMvaRdBOv6UynQBgW7aM3-I/exec",
-    emailId: "pmswebline@gmail.com",
-    emailPass: "jntz unwd sjur tvcj",
-    rootFolderId: "1IpOJRRkhmAu0WTVww2p5a0xsmMsgp0Ke"
+    sheetId: "1hxxxxxxxxxxxxxxxxxxxxxxThE",
+    scriptUrl: "https://script.google.com/macros/s/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/exec",
+    emailId: "hxx@domain.com",
+    emailPass: "xxxx xxxx xxxx",
+    rootFolderId: "1Ipxxxxxxxxxxxxxxxxxxxxxxx0Ke"
 };
 
 function encrypt(data) {

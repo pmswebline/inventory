@@ -98,62 +98,83 @@ else if (action === 'clean_old_backups') {
   // ==========================================
     // 4. UPSERT CLIENT (Google Sheets)
     // ==========================================
-   else if (action === 'upsert_client') {
+  else if (action === 'upsert_client') {
       var ss = SpreadsheetApp.openById(req.sheetId);
-      var sheet = ss.getSheetByName('Clients') || ss.insertSheet('Clients');
-      var data = sheet.getDataRange().getValues();
+      var sheet = ss.getSheetByName('Clients');
+      
       var headers = req.headers;
       var newRow = req.newRow;
-      var clientId = newRow[0];
       
       // Auto-calculate expiry date (+30 days) if it is missing
-      // Index 6 = created_at, Index 7 = expiry_date
       if (!newRow[7] || newRow[7] === "") {
         var createdDate = newRow[6] ? new Date(newRow[6]) : new Date();
         var expiryDate = new Date(createdDate.getTime() + (30 * 24 * 60 * 60 * 1000));
         newRow[7] = expiryDate.toISOString();
       }
 
-      if (data.length === 0) {
+      // FIX 1: Safely handle Sheet Creation if it doesn't exist at all
+      if (!sheet) {
+        sheet = ss.insertSheet('Clients');
         sheet.appendRow(headers);
         sheet.appendRow(newRow);
-      } else {
-        // Update headers if the array length changed (e.g., you added the 3 new columns)
-        var isHeaderValid = headers.length === data[0].length && headers.every(function(h, i) { return data[0][i] === h; });
-        if (!isHeaderValid) {
-          sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-        }
-        
-        var rowIndex = -1;
-        for (var r = 1; r < data.length; r++) {
-          if (data[r][0] == clientId) { rowIndex = r + 1; break; }
-        }
-        
-        if (rowIndex === -1) {
-          sheet.appendRow(newRow); // Insert new client
-        } else {
-          // UPDATE EXISTING CLIENT
-          var existingRow = data[rowIndex - 1]; 
-          
-          // Protect core cloud fields from being accidentally overwritten by local terminal syncs
-          newRow[0] = existingRow[0] || newRow[0]; // Keep existing client_id
-          newRow[1] = existingRow[1] || newRow[1]; // Keep existing outlet_code
-          newRow[2] = existingRow[2] || newRow[2]; // Keep existing outlet_id
-          newRow[4] = existingRow[4] || newRow[4]; // Keep existing db_name
-          newRow[6] = existingRow[6] || newRow[6]; // Keep original created_at date
-          newRow[7] = existingRow[7] || newRow[7]; // Keep existing expiry_date
-          newRow[8] = existingRow[8] || newRow[8]; // Keep existing status
+        return createResponse({ status: 'success' });
+      }
 
-          // Protect new identity fields: 
-          // If the incoming sync is missing contact info, preserve what is already in the sheet
-          if ((!newRow[10] || newRow[10] === "") && existingRow.length > 10) newRow[10] = existingRow[10]; // contact_email
-          if ((!newRow[11] || newRow[11] === "") && existingRow.length > 11) newRow[11] = existingRow[11]; // contact_phone
-          if ((!newRow[12] || newRow[12] === "") && existingRow.length > 12) newRow[12] = existingRow[12]; // tax_id
-          if ((!newRow[13] || newRow[13] === "") && existingRow.length > 13) newRow[13] = existingRow[13]; // pin
-          var updateRange = sheet.getRange(rowIndex, 1, 1, newRow.length);
-          updateRange.setValues([newRow]); 
+      var data = sheet.getDataRange().getValues();
+
+      // FIX 1 (Continued): Handle if the sheet exists but is completely empty 
+      // (Google Sheets returns [[""]] for empty sheets)
+      if (data.length === 1 && data[0][0] === "") {
+        sheet.clear(); // Clear the phantom empty cell
+        sheet.appendRow(headers);
+        sheet.appendRow(newRow);
+        return createResponse({ status: 'success' });
+      }
+
+      // Update headers if the array length changed
+      var isHeaderValid = headers.length === data[0].length && headers.every(function(h, i) { return data[0][i] === h; });
+      if (!isHeaderValid) {
+        sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      }
+      
+      // FIX 2: Prevent duplicates by matching Outlet Code (Index 1) or Outlet ID (Index 2)
+      var targetOutletCode = newRow[1];
+      var targetOutletId = newRow[2];
+      var rowIndex = -1;
+      
+      for (var r = 1; r < data.length; r++) {
+        // If the Outlet Code OR the Outlet ID match, we know it's the same store!
+        if (data[r][1] == targetOutletCode || data[r][2] == targetOutletId) { 
+          rowIndex = r + 1; // +1 because sheet rows are 1-indexed
+          break; 
         }
       }
+      
+      if (rowIndex === -1) {
+        sheet.appendRow(newRow); // Insert brand new client
+      } else {
+        // UPDATE EXISTING CLIENT
+        var existingRow = data[rowIndex - 1]; 
+        
+        // Protect core cloud fields from being accidentally overwritten by local terminal syncs
+        newRow[0] = existingRow[0] || newRow[0]; // Keep existing client_id
+        newRow[1] = existingRow[1] || newRow[1]; // Keep existing outlet_code
+        newRow[2] = existingRow[2] || newRow[2]; // Keep existing outlet_id
+        newRow[4] = existingRow[4] || newRow[4]; // Keep existing db_name
+        newRow[6] = existingRow[6] || newRow[6]; // Keep original created_at date
+        newRow[7] = existingRow[7] || newRow[7]; // Keep existing expiry_date
+        newRow[8] = existingRow[8] || newRow[8]; // Keep existing status
+
+        // Protect new identity fields: 
+        if ((!newRow[10] || newRow[10] === "") && existingRow.length > 10) newRow[10] = existingRow[10]; // contact_email
+        if ((!newRow[11] || newRow[11] === "") && existingRow.length > 11) newRow[11] = existingRow[11]; // contact_phone
+        if ((!newRow[12] || newRow[12] === "") && existingRow.length > 12) newRow[12] = existingRow[12]; // tax_id
+        if ((!newRow[13] || newRow[13] === "") && existingRow.length > 13) newRow[13] = existingRow[13]; // pin
+        
+        var updateRange = sheet.getRange(rowIndex, 1, 1, newRow.length);
+        updateRange.setValues([newRow]); 
+      }
+      
       return createResponse({ status: 'success' });
     }
     // ==========================================

@@ -9,6 +9,7 @@ Compression=lzma
 SolidCompression=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
+CloseApplications=force
 
 [Files]
 ; Main application binaries
@@ -21,6 +22,11 @@ Source: "D:\inventory\windows\runner\resources\play_store_512.ico"; DestDir: "{a
 
 ; Redistributables and backend setup
 Source: "D:\inventory\installer\vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+
+[InstallDelete]
+; Delete the old state files every time the installer runs
+Type: files; Name: "{app}\sync_status.json"
+Type: files; Name: "{app}\client.json"
 
 [Icons]
 Name: "{group}\inventory"; Filename: "{app}\inventory.exe"; IconFilename: "{app}\resources\play_store_512.ico"
@@ -42,22 +48,45 @@ Filename: "wscript.exe"; Parameters: """{app}\run_hidden.vbs"""; Flags: nowait
 ; 3. Start the Flutter UI (Visible to the user)
 Filename: "{app}\inventory.exe"; Description: "Launch Inventory POS"; Flags: nowait postinstall skipifsilent
 
+; Open Port 3000 in Windows Firewall (Silently)
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Inventory API Port 3000"" dir=in action=allow protocol=TCP localport=3000"; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."
+
+[UninstallRun]
+; Remove the Port 3000 rule from Windows Firewall when the app is uninstalled
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Inventory API Port 3000"""; Flags: runhidden
+
 [Code]
+// 1. Implementation of NeedsVC (Checks if VC++ Redist is already installed)
 function NeedsVC: Boolean;
+var
+  VCRuntimeInstalled: Cardinal;
 begin
-  Result := True;
+  // Check registry for Visual C++ 2015-2022 Redistributable (x64)
+  // If it's NOT found, we return True (meaning we DO need to install it)
+  if RegQueryDWordValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64', 'Installed', VCRuntimeInstalled) then
+  begin
+    Result := (VCRuntimeInstalled <> 1);
+  end
+  else
+  begin
+    Result := True;
+  end;
 end;
 
-procedure CurStepChanged(CurStep: TSetupStep);
+// 2. Implementation of PrepareToInstall (Kills the apps before overwriting files)
+function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
 begin
-  if CurStep = ssInstall then
-  begin
-    // 1. Forcefully and silently kill the Flutter UI
-    Exec('taskkill.exe', '/F /IM inventory.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    
-    // 2. Forcefully and silently kill the Node.js backend
-    Exec('taskkill.exe', '/F /IM server.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  end;
+  // Forcefully kill the Flutter UI so it stops locking the files
+  // /F = Force, /IM = Image Name, /T = Kill child processes
+  //Exec('taskkill.exe', '/F /IM inventory.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  
+  // Forcefully kill the Node.js backend
+  Exec('taskkill.exe', '/F /IM server.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+ 
+  // Give Windows a small breath (1 second) to release file locks
+  Sleep(1000);
+
+  Result := '';
 end;

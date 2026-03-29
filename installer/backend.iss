@@ -13,7 +13,7 @@ PrivilegesRequired=admin
 [Files]
 
 Source: "D:\inventory\installer\Output\Inventory_Installer.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "D:\inventory\installer\encrypt.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "D:\inventory\pms_backend\encrypt.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "D:\inventory\installer\play_store_512.ico"; DestDir: "{app}\resources"; Flags: ignoreversion
 Source: "D:\inventory\installer\vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 Source: "D:\inventory\installer\postgresql-18.1-2-windows-x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall

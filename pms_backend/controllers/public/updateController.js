@@ -4,7 +4,7 @@ const sysConfig = require('../../utils/configManager');
 
 
 
-const SHEET_ID = sysConfig.sheetId;
+const SHEET_ID = sysConfig ? sysConfig.sheetId : null;
 
 async function checkSystemUpdate(req, res) {
     try {

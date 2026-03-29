@@ -13,7 +13,7 @@ function loadSecureConfig() {
         const configPath = path.join(process.cwd(), 'sysConfig.enc');
 
         if (!fs.existsSync(configPath)) {
-            throw new Error("CRITICAL: config.enc file is missing from the installation directory.");
+            throw new Error("CRITICAL: sysConfig.enc file is missing from the installation directory.");
         }
 
         const fileContent = fs.readFileSync(configPath, 'utf8');
@@ -32,8 +32,10 @@ function loadSecureConfig() {
         return JSON.parse(decrypted);
 
     } catch (error) {
-        console.error("🛑 System halted: Failed to load secure configuration.", error.message);
-        process.exit(1); // Kill the app if credentials can't load
+        console.error("⚠️ [SYSTEM] Failed to load secure configuration:", error.message);
+        console.log("🛡️ [SYSTEM] Running in safe Recovery Mode.");
+
+        return null;
     }
 }
 

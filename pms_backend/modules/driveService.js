@@ -4,10 +4,10 @@ const crypto = require("crypto");
 const { exec } = require("child_process");
 const sysConfig = require('../utils/configManager');
 
+const SHEET_ID = sysConfig ? sysConfig.sheetId : null;
+const ROOT_FOLDER_ID = sysConfig ? sysConfig.rootFolderId : null;
+const WEB_APP_URL = sysConfig ? sysConfig.scriptUrl : null;
 
-const ROOT_FOLDER_ID = sysConfig.rootFolderId;
-const SHEET_ID = sysConfig.sheetId;
-const WEB_APP_URL = sysConfig.scriptUrl;
 
 const HEADERS = [
     "client_id", "outlet_code", "outlet_id", "property_name",

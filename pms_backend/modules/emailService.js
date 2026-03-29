@@ -1,11 +1,13 @@
 const nodemailer = require("nodemailer");
 const sysConfig = require('../utils/configManager');
 // Initialize the transporter once
+
+
 const transporter = nodemailer.createTransport({
     service: 'gmail',
     auth: {
-        user: sysConfig.emailId,
-        pass: sysConfig.emailPass
+        user: sysConfig ? sysConfig.emailId : null,
+        pass: sysConfig ? sysConfig.emailPass : null
     }
 });
 
