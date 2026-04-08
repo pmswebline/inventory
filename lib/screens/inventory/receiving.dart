@@ -432,7 +432,9 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                           unit: i['unit'],
                           qty: double.parse(i['qty'].toString()),
                           rate: double.parse(i['rate']),
-                          tax: i['tax'] ?? 0,
+                          tax: i['tax'] != null
+                              ? double.parse(i['tax'].toString() ?? "0")
+                              : 0,
                           itemId: i['item_id'].toString(),
                           department: i['department']),
                     );
@@ -544,6 +546,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                   _unit.text = selected.unit;
                   _rate.text = selected.rate.toString();
                   _isStockable = selected.stockable;
+                  _tax.text = selected.tax.toString();
                   if (_isStockable) {
                     _selectedDepartment = null;
                   }
@@ -634,7 +637,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                   DataColumn(label: Text('Brand')),
                   DataColumn(label: Text('Unit')),
                   DataColumn(label: Text('Rate')),
-                  DataColumn(label: Text('Gst')),
+                  DataColumn(label: Text('Gst %')),
                   DataColumn(label: Text('Qty')),
                   DataColumn(label: Text('Amount')),
                   DataColumn(label: Text('Supplier')),
@@ -668,7 +671,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                       DataCell(Text(r.brand)),
                       DataCell(Text(r.unit)),
                       DataCell(Text(r.rate.toString())),
-                      DataCell(Text(r.gst.toString())),
+                      DataCell(Text(r.tax.toString())),
                       DataCell(Text(r.qty.toString())),
                       DataCell(Text(r.amount.toString())),
                       DataCell(Text(_selectedSupplier ?? '')),
@@ -847,7 +850,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                   _cell("Unit"),
                   _cell("Qty"),
                   _cell("Rate"),
-                  _cell("GST"),
+                  _cell("GST %"),
                   _cell("Amount"),
                 ],
               ),

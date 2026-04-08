@@ -5,7 +5,12 @@ module.exports = (sequelize, DataTypes) => {
         item_id: DataTypes.INTEGER,
         item_code: DataTypes.STRING,
         qty: DataTypes.DECIMAL(12, 2),
-        rate: DataTypes.DECIMAL(12, 2)
+        rate: DataTypes.DECIMAL(12, 2),
+        tax: {
+            type: DataTypes.INTEGER,
+            defaultValue: 0
+        },
+
     }, {
         tableName: 'request_items',
         timestamps: false

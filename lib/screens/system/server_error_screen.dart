@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:inventory/main.dart';
+import 'package:inventory/screens/splash_screen.dart';
 
 import '../../core/config/app_config.dart';
+import '../../models/common/serverBoot.dart';
 import '../dashboard/server_config_screen.dart';
 
 class ServerErrorScreen extends StatefulWidget {
@@ -60,9 +61,12 @@ class _ServerErrorScreenState extends State<ServerErrorScreen> {
                             _isRetrying = true;
                           });
 
-                          await Future.delayed(
-                              const Duration(milliseconds: 500));
-                          main();
+                          await ServerBootstrapper.ensureServerIsRunning();
+
+                          Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (context) => const SplashScreen()));
                           if (mounted) {
                             setState(() {
                               _isRetrying = false;

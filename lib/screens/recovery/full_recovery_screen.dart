@@ -14,7 +14,9 @@ class FullRecoveryScreen extends StatelessWidget {
       context: context,
       barrierDismissible: false,
       builder: (BuildContext context) {
-        return const InstallerDownloadDialog();
+        return InstallerDownloadDialog(
+          message: message,
+        );
       },
     );
   }
@@ -137,7 +139,8 @@ class FullRecoveryScreen extends StatelessWidget {
 // ============================================================================
 
 class InstallerDownloadDialog extends StatefulWidget {
-  const InstallerDownloadDialog({super.key});
+  final message;
+  const InstallerDownloadDialog({super.key, required this.message});
 
   @override
   State<InstallerDownloadDialog> createState() =>
@@ -157,8 +160,15 @@ class _InstallerDownloadDialogState extends State<InstallerDownloadDialog> {
     });
 
     try {
-      final url =
+      Uri url =
           Uri.parse('https://wipl.net.in/hms/utility/Inventory_Installer.exe');
+      if (widget.message == "PARTIAL RECOVERY") {
+        url = Uri.parse(
+            'https://wipl.net.in/hms/utility/Inventory_Installer.exe');
+      } else {
+        url =
+            Uri.parse('https://wipl.net.in/hms/utility/backend_Installer.exe');
+      }
 
       final httpClient = HttpClient();
       final request = await httpClient.getUrl(url);

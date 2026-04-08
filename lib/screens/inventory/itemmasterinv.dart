@@ -29,6 +29,7 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
   final _opening = TextEditingController();
   final _min = TextEditingController();
   final _max = TextEditingController();
+  final _tax = TextEditingController();
   final _search = TextEditingController();
   final ItemController itemCtrl = ItemController();
   final masterCtrl = MasterController();
@@ -153,6 +154,7 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
     _opening.clear();
     _min.clear();
     _max.clear();
+    _tax.clear();
     _group = null;
     _subCategory = null;
     _brand = null;
@@ -168,19 +170,19 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
     if (!_formKey.currentState!.validate()) return;
     try {
       final model = Item(
-        id: _editIndex == null ? 0 : _items[_editIndex!].id,
-        itemCode: _code.text,
-        itemName: _name.text,
-        itemGroup: _selectedGroup!.groupName,
-        subCategory: _selectedSubCategory!.subCategoryName ?? "",
-        brand: _selectedBrand!.brandName,
-        unit: _unit!,
-        rate: double.parse(_rate.text),
-        openingBalance: double.parse(_opening.text),
-        minLevel: int.parse(_min.text),
-        maxLevel: int.parse(_max.text),
-        stockable: _stockable,
-      );
+          id: _editIndex == null ? 0 : _items[_editIndex!].id,
+          itemCode: _code.text,
+          itemName: _name.text,
+          itemGroup: _selectedGroup!.groupName,
+          subCategory: _selectedSubCategory!.subCategoryName ?? "",
+          brand: _selectedBrand!.brandName,
+          unit: _unit!,
+          rate: double.parse(_rate.text),
+          openingBalance: double.parse(_opening.text),
+          minLevel: int.parse(_min.text),
+          maxLevel: int.parse(_max.text),
+          stockable: _stockable,
+          tax: int.parse(_tax.text));
 
       if (_editIndex == null) {
         await itemCtrl.create(model);
@@ -224,6 +226,7 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
     _rate.text = it.rate.toString();
     _opening.text = it.openingBalance.toString();
     _min.text = it.minLevel.toString();
+    _tax.text = it.tax.toString();
     _max.text = it.maxLevel.toString();
     _stockable = it.stockable;
 
@@ -260,6 +263,7 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
       TextCellValue('Brand'),
       TextCellValue('Unit'),
       TextCellValue('Rate'),
+      TextCellValue('Tax'),
       TextCellValue('Opening'),
       TextCellValue('Min'),
       TextCellValue('Max'),
@@ -279,6 +283,7 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
         IntCellValue(item.minLevel),
         IntCellValue(item.maxLevel),
         TextCellValue(item.stockable ? 'YES' : 'NO'),
+        IntCellValue(item.tax),
       ]);
     }
 
@@ -340,6 +345,7 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
           "min_level": int.parse(row[8]?.value.toString() ?? "0"),
           "max_level": int.parse(row[9]?.value.toString() ?? "0"),
           "stockable": row[10]?.value.toString() == 'YES',
+          "tax": int.parse(row[11]?.value.toString() ?? "0"),
         });
       }
     }
@@ -582,6 +588,7 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
             ),
 
             _text(_rate, 'Rate', isDouble: true),
+            _text(_tax, 'Tax %', isInt: true),
             _text(_opening, 'Opening Balance',
                 isDouble: true, readOnly: _editIndex == null ? false : true),
             _text(_min, 'Min Level', isInt: true),
@@ -1047,6 +1054,7 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
                   DataColumn(label: Text('Brand')),
                   DataColumn(label: Text('Unit')),
                   DataColumn(label: Text('Rate')),
+                  DataColumn(label: Text('Tax')),
                   DataColumn(label: Text('Opening')),
                   DataColumn(label: Text('Min')),
                   DataColumn(label: Text('Max')),
@@ -1066,6 +1074,7 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
                       DataCell(Text(it.brand)),
                       DataCell(Text(it.unit)),
                       DataCell(Text(it.rate.toStringAsFixed(2))),
+                      DataCell(Text(it.tax.toStringAsFixed(0))),
                       DataCell(Text(it.openingBalance.toStringAsFixed(2))),
                       DataCell(Text(it.minLevel.toString())),
                       DataCell(Text(it.maxLevel.toString())),

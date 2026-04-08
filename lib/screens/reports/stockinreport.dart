@@ -378,6 +378,8 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                             DataColumn(label: Text('Qty')),
                             DataColumn(label: Text('Rate')),
                             DataColumn(label: Text('GST %')),
+                            DataColumn(label: Text('Amount')),
+                            DataColumn(label: Text('GST')),
                             DataColumn(label: Text('Net Amount')),
                           ],
                           rows: items.map((e) {
@@ -388,6 +390,8 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                                 DataCell(Text(e.qty.toString())),
                                 DataCell(Text(e.rate.toStringAsFixed(2))),
                                 DataCell(Text(e.gst.toString())),
+                                DataCell(Text(e.amount.toString())),
+                                DataCell(Text(e.gstAmount.toString())),
                                 DataCell(Text(
                                   e.netAmount.toStringAsFixed(2),
                                   style: const TextStyle(
@@ -639,7 +643,9 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
     sheet.setColumnWidth(2, 10);
     sheet.setColumnWidth(3, 12);
     sheet.setColumnWidth(4, 10);
-    sheet.setColumnWidth(5, 15);
+    sheet.setColumnWidth(5, 10);
+    sheet.setColumnWidth(6, 10);
+    sheet.setColumnWidth(7, 15);
 
     // ================= GROUP LOOP =================
     for (final entry in ctrl.groupFilteredByInvoice.entries) {
@@ -664,7 +670,16 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
       row++;
 
       // Table Header
-      final headers = ["Item", "Unit", "Qty", "Rate", "GST %", "Net Amount"];
+      final headers = [
+        "Item",
+        "Unit",
+        "Qty",
+        "Rate",
+        "Amount",
+        "GST %",
+        "GST",
+        "Net Amount"
+      ];
 
       for (int col = 0; col < headers.length; col++) {
         final cell = sheet.cell(
@@ -698,8 +713,10 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
         setCell(1, exc.TextCellValue(e.unit));
         setCell(2, exc.DoubleCellValue(e.qty));
         setCell(3, exc.DoubleCellValue(e.rate));
-        setCell(4, exc.DoubleCellValue(e.gst));
-        setCell(5, exc.DoubleCellValue(e.netAmount));
+        setCell(4, exc.DoubleCellValue(e.amount));
+        setCell(5, exc.DoubleCellValue(e.gst));
+        setCell(6, exc.DoubleCellValue(e.gstAmount));
+        setCell(7, exc.DoubleCellValue(e.netAmount));
 
         invoiceTotal += e.netAmount;
         row++;
@@ -707,11 +724,11 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
 
       // Invoice Total
       sheet
-          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 4, rowIndex: row))
+          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 6, rowIndex: row))
           .value = exc.TextCellValue('Invoice Total');
 
       sheet
-          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 5, rowIndex: row))
+          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 7, rowIndex: row))
           .value = exc.DoubleCellValue(invoiceTotal);
 
       row += 2;
@@ -797,6 +814,8 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                   3: pw.FlexColumnWidth(1),
                   4: pw.FlexColumnWidth(1),
                   5: pw.FlexColumnWidth(1),
+                  6: pw.FlexColumnWidth(1),
+                  7: pw.FlexColumnWidth(1),
                 },
                 children: [
                   // Header row
@@ -809,7 +828,9 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                       _pdfHeaderCell("Unit"),
                       _pdfHeaderCell("Qty"),
                       _pdfHeaderCell("Rate"),
+                      _pdfHeaderCell("Amount"),
                       _pdfHeaderCell("GST %"),
+                      _pdfHeaderCell("GST"),
                       _pdfHeaderCell("Net Amount"),
                     ],
                   ),
@@ -824,7 +845,9 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                         _pdfCell(e.unit),
                         _pdfCell(e.qty.toString(), right: true),
                         _pdfCell(e.rate.toStringAsFixed(2), right: true),
+                        _pdfCell(e.amount.toStringAsFixed(2), right: true),
                         _pdfCell(e.gst.toStringAsFixed(0), right: true),
+                        _pdfCell(e.gstAmount.toStringAsFixed(2), right: true),
                         _pdfCell(
                           e.netAmount.toStringAsFixed(2),
                           right: true,

@@ -104,7 +104,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
       unit: _unit.text,
       qty: double.parse(_qty.text),
       rate: double.parse(_rate.text),
-      //   tax: double.parse(_tax.text.isEmpty ? "0" : _tax.text),
+      tax: int.parse(_tax.text.isEmpty ? "0" : _tax.text),
       itemId: int.parse(_selectedBrandItemId.toString()),
       department: !_isStockable ? _selectedDepartment!.id.toString() : "",
     );
@@ -225,15 +225,15 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
       poDate: _date,
       items: _items.map((e) {
         return PurchaseItem(
-          itemId: e.itemId,
-          itemCode: e.itemCode,
-          itemName: e.itemName,
-          brand: e.brand,
-          unit: e.unit,
-          qty: e.qty,
-          rate: e.rate,
-          department: e.department,
-        );
+            itemId: e.itemId,
+            itemCode: e.itemCode,
+            itemName: e.itemName,
+            brand: e.brand,
+            unit: e.unit,
+            qty: e.qty,
+            rate: e.rate,
+            department: e.department,
+            tax: e.tax);
       }).toList(),
     );
 
@@ -409,6 +409,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
                   _unit.text = selected.unit;
                   _rate.text = selected.rate.toString();
                   _isStockable = selected.stockable;
+                  _tax.text = selected.tax.toString();
                   if (_isStockable) {
                     _selectedDepartment = null;
                   }
@@ -472,6 +473,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
                   DataColumn(label: Text('Unit')),
                   DataColumn(label: Text('Qty')),
                   DataColumn(label: Text('Rate')),
+                  DataColumn(label: Text('Tax %')),
                   DataColumn(label: Text('Amount')),
                   DataColumn(label: Text('Department')),
                   DataColumn(label: Text('Action')),
@@ -504,6 +506,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
                       DataCell(Text(r.unit)),
                       DataCell(Text(r.qty.toString())),
                       DataCell(Text(r.rate.toStringAsFixed(2))),
+                      DataCell(Text(r.tax.toStringAsFixed(0))),
                       DataCell(Text(r.amount.toStringAsFixed(2))),
                       DataCell(Text(depname)),
                       DataCell(Row(

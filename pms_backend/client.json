@@ -14,5 +14,21 @@
     "contact_phone": "",
     "tax_id": "",
     "pin": "$2b$10$aTbjrxgKnJCEfhGChBu9p.KB5S9o4Zn8r5m4hrAge.5kVdJKB438C"
+  },
+  {
+    "client_id": "cd7c963a-3692-4356-ace4-b83ced1c7092",
+    "folderId": "19Rf_ESfYNGTWH36dOq1vaZxJXKJMSRzG",
+    "outlet_code": "OUTLET202604071611",
+    "outlet_id": 1,
+    "property_name": "Hotel XYZ",
+    "machine_id": "WIN-PIFG5OTF0BR",
+    "db_name": "POSINV",
+    "created_at": "2026-04-08T08:29:40.181Z",
+    "status": "ACTIVE",
+    "expiry_date": "",
+    "contact_email": "pms@webline.in",
+    "contact_phone": "",
+    "tax_id": "",
+    "pin": "$2b$10$eUX.25ZSP05VtvPMCHZiNuJvxRTIAh2p.Mh.pOS9Y1UK8b/45qioy"
   }
 ]

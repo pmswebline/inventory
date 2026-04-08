@@ -34,7 +34,9 @@ exports.createPurchaseOrder = async (req, res) => {
                 qty: i.qty,
                 rate: i.rate,
                 amount: i.qty * i.rate,
-                department: i.department
+                department: i.department,
+                tax: i.tax
+
             }, { transaction: t });
         }
         await req.propertyDb.models.system_notifications.create({
@@ -269,6 +271,7 @@ exports.modifyPurchaseOrder = async (req, res) => {
                 unit: i.unit,
                 qty: i.qty,
                 rate: i.rate,
+                // tax: i.tax,
                 amount: i.qty * i.rate,
                 department: i.department
             }, { transaction: t });

@@ -188,55 +188,55 @@ class _PropertyInfoScreenState extends State<PropertyInfoScreen> {
                     title: 'Branding & Status',
                     icon: Icons.branding_watermark_rounded,
                     children: [
-                      SizedBox(
-                        width: 380,
-                        child: Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.grey.shade300),
-                            borderRadius: BorderRadius.circular(10),
-                            color: Colors.white,
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  color: Colors.blue.shade50,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Icon(Icons.image,
-                                    color: Colors.blue.shade700),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text('Property Logo',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 14)),
-                                    Text('Appears on invoices and reports',
-                                        style: TextStyle(
-                                            color: Colors.grey.shade600,
-                                            fontSize: 12)),
-                                  ],
-                                ),
-                              ),
-                              OutlinedButton(
-                                onPressed: () {},
-                                style: OutlinedButton.styleFrom(
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(6)),
-                                ),
-                                child: const Text('Upload'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      // SizedBox(
+                      //   width: 380,
+                      //   child: Container(
+                      //     padding: const EdgeInsets.all(16),
+                      //     decoration: BoxDecoration(
+                      //       border: Border.all(color: Colors.grey.shade300),
+                      //       borderRadius: BorderRadius.circular(10),
+                      //       color: Colors.white,
+                      //     ),
+                      //     child: Row(
+                      //       children: [
+                      //         Container(
+                      //           width: 48,
+                      //           height: 48,
+                      //           decoration: BoxDecoration(
+                      //             color: Colors.blue.shade50,
+                      //             borderRadius: BorderRadius.circular(8),
+                      //           ),
+                      //           child: Icon(Icons.image,
+                      //               color: Colors.blue.shade700),
+                      //         ),
+                      //         const SizedBox(width: 16),
+                      //         Expanded(
+                      //           child: Column(
+                      //             crossAxisAlignment: CrossAxisAlignment.start,
+                      //             children: [
+                      //               const Text('Property Logo',
+                      //                   style: TextStyle(
+                      //                       fontWeight: FontWeight.w600,
+                      //                       fontSize: 14)),
+                      //               Text('Appears on invoices and reports',
+                      //                   style: TextStyle(
+                      //                       color: Colors.grey.shade600,
+                      //                       fontSize: 12)),
+                      //             ],
+                      //           ),
+                      //         ),
+                      //         OutlinedButton(
+                      //           onPressed: () {},
+                      //           style: OutlinedButton.styleFrom(
+                      //             shape: RoundedRectangleBorder(
+                      //                 borderRadius: BorderRadius.circular(6)),
+                      //           ),
+                      //           child: const Text('Upload'),
+                      //         ),
+                      //       ],
+                      //     ),
+                      //   ),
+                      // ),
                       SizedBox(
                         width: 380,
                         child: Container(
@@ -279,18 +279,17 @@ class _PropertyInfoScreenState extends State<PropertyInfoScreen> {
                       ),
                       const SizedBox(width: 16),
                       SizedBox(
-                        height: 52,
+                        height: 40,
                         child: FilledButton.icon(
                           onPressed: _isLoading ? null : _save,
                           icon: _isLoading
                               ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
+                                  width: 10,
+                                  height: 10,
                                   child: CircularProgressIndicator(
                                       color: Colors.white, strokeWidth: 2))
                               : const Icon(Icons.save_rounded, size: 20),
-                          label: Text(
-                              _isLoading ? 'Saving...' : 'Save Configuration',
+                          label: Text(_isLoading ? 'Saving...' : 'Save',
                               style: const TextStyle(
                                   fontSize: 15, fontWeight: FontWeight.w600)),
                           style: FilledButton.styleFrom(

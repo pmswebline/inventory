@@ -311,6 +311,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
       // ---------- Table Header ----------
       final headers = [
         "Item",
+        "Avg Rate",
         "Opening",
         "Receive",
         "Issue",
@@ -355,13 +356,14 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
         }
 
         setCell(0, exc.TextCellValue(e.name));
-        setCell(1, exc.DoubleCellValue(e.opening));
-        setCell(2, exc.DoubleCellValue(e.receive));
-        setCell(3, exc.DoubleCellValue(e.issue));
-        setCell(4, exc.DoubleCellValue(e.damage));
-        setCell(5, exc.DoubleCellValue(e.returned));
-        setCell(6, exc.DoubleCellValue(e.closing));
-        setCell(7, exc.DoubleCellValue(e.amount));
+        setCell(1, exc.DoubleCellValue(e.avgRate));
+        setCell(2, exc.DoubleCellValue(e.opening));
+        setCell(3, exc.DoubleCellValue(e.receive));
+        setCell(4, exc.DoubleCellValue(e.issue));
+        setCell(5, exc.DoubleCellValue(e.damage));
+        setCell(6, exc.DoubleCellValue(e.returned));
+        setCell(7, exc.DoubleCellValue(e.closing));
+        setCell(8, exc.DoubleCellValue(e.amount));
 
         groupTotal += e.amount;
         row++;
@@ -369,7 +371,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
 
       // ---------- Group Total ----------
       final totalLabelCell = sheet
-          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 6, rowIndex: row));
+          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 7, rowIndex: row));
 
       totalLabelCell.value = exc.TextCellValue('Group Total');
       totalLabelCell.cellStyle = exc.CellStyle(
@@ -377,7 +379,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
       );
 
       final totalValueCell = sheet
-          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 7, rowIndex: row));
+          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 8, rowIndex: row));
 
       totalValueCell.value = exc.DoubleCellValue(groupTotal);
       totalValueCell.cellStyle = exc.CellStyle(
@@ -478,6 +480,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
                 cellAlignment: pw.Alignment.centerLeft,
                 headers: const [
                   "Item",
+                  "Avg Rate",
                   "Opening",
                   "Receive",
                   "Issue",
@@ -492,6 +495,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
 
                   return [
                     e.name,
+                    e.avgRate.toString(),
                     e.opening.toString(),
                     e.receive.toString(),
                     e.issue.toString(),
@@ -611,6 +615,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
                 headingRowColor: WidgetStateProperty.all(Colors.grey.shade200),
                 columns: const [
                   DataColumn(label: Text("Item")),
+                  DataColumn(label: Text("Avg Rate")),
                   DataColumn(label: Text("Opening")),
                   DataColumn(label: Text("Receive")),
                   DataColumn(label: Text("Issue")),
@@ -623,6 +628,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
                   return DataRow(
                     cells: [
                       DataCell(Text(e.name)),
+                      DataCell(Text(e.avgRate.toString())),
                       DataCell(Text(e.opening.toString())),
                       DataCell(Text(e.receive.toString())),
                       DataCell(Text(e.issue.toString())),

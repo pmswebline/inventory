@@ -662,7 +662,7 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
                           )));
             }),
 
-            _drawerItem(Icons.location_on_outlined, 'Stock Locations',
+            _drawerItem(Icons.location_on_outlined, 'Departments',
                 permission: 'STOCK_LOCATION', onTap: () {
               Navigator.push(
                   context,

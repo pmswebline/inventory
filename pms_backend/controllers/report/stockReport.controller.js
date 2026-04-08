@@ -31,10 +31,12 @@ exports.getStockOutReport = async (req, res) => {
                     im.item_name,
                     im.brand,
                     im.unit,
-                    SUM(ii.qty) AS total_qty,
-                    AVG(ii.rate) AS avg_rate,
-                    SUM(ii.qty * ii.rate) AS total_amount,
-                    SUM((ii.qty * ii.rate) + ((ii.qty * ii.rate) * ii.tax / 100)) AS net_amount
+                    im.tax,
+         SUM(ii.qty * ii.tax / 100) * AVG(ii.rate) AS gst,
+SUM(ii.qty) AS total_qty,
+AVG(ii.rate) AS avg_rate,
+SUM(ii.qty) * AVG(ii.rate) AS total_amount,
+(SUM(ii.qty) * AVG(ii.rate)) + (SUM(ii.qty * ii.tax / 100) * AVG(ii.rate)) AS net_amount
                 FROM issue_headers ih
                 JOIN issue_items ii ON ii.issue_id = ih.id
                 JOIN item_master im ON im.id = ii.item_id
@@ -71,6 +73,7 @@ exports.getStockOutReport = async (req, res) => {
                 ii.qty,
                 ii.tax,
                 (ii.qty * ii.rate) AS amount,
+                 ((ii.qty * ii.rate) * ii.tax/100) AS gst,
                 (ii.qty * ii.rate) + ((ii.qty * ii.rate) * ii.tax / 100) AS net_amount
             FROM issue_headers ih
             JOIN issue_items ii ON ii.issue_id = ih.id
@@ -93,7 +96,7 @@ exports.getStockOutReport = async (req, res) => {
         });
 
 
-        
+
     } catch (err) {
         console.error(err);
         res.status(500).json({

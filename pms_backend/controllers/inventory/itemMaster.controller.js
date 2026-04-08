@@ -15,7 +15,8 @@ exports.createItem = async (req, res) => {
             opening_balance,
             min_level,
             max_level,
-            stockable
+            stockable,
+            tax
         } = req.body;
 
         const outlet_id = req.user.outlet_id;
@@ -33,7 +34,8 @@ exports.createItem = async (req, res) => {
             min_level,
             max_level,
             stockable,
-            is_active: true
+            is_active: true,
+            tax
         });
 
 
@@ -75,6 +77,7 @@ exports.bulkImportItems = async (req, res) => {
         const outlet_id = req.user.outlet_id;
         const items = req.body;
 
+        // Check if items already exist
         const count = await req.propertyDb.models.item_master.count({
             where: { outlet_id }
         });
@@ -86,7 +89,58 @@ exports.bulkImportItems = async (req, res) => {
             });
         }
 
+        // Local caches to prevent duplicate database queries and errors within the same import payload
+        const groupCache = {};
+        const brandCache = {};
+        const subCatCache = {};
+
         for (const row of items) {
+
+            // 1. Handle Brand Verification/Creation
+            if (row.brand) {
+                const brandName = row.brand.trim();
+                if (!brandCache[brandName]) {
+                    const [brand] = await req.propertyDb.models.brands.findOrCreate({
+                        where: { outlet_id, brand_name: brandName },
+                        defaults: { is_active: true },
+                        transaction: t
+                    });
+                    brandCache[brandName] = brand;
+                }
+            }
+
+            // 2. Handle Item Group Verification/Creation
+            let currentGroupId = null;
+            if (row.item_group) {
+                const groupName = row.item_group.trim();
+                if (!groupCache[groupName]) {
+                    const [group] = await req.propertyDb.models.item_groups.findOrCreate({
+                        where: { outlet_id, group_name: groupName },
+                        defaults: { is_active: true },
+                        transaction: t
+                    });
+                    groupCache[groupName] = group;
+                }
+                // We need this ID to link the subcategory to the correct group!
+                currentGroupId = groupCache[groupName].id;
+            }
+
+            // 3. Handle Subcategory Verification/Creation
+            if (row.sub_category && currentGroupId) {
+                const subCatName = row.sub_category.trim();
+                const subCatKey = `${currentGroupId}_${subCatName}`;
+
+                if (!subCatCache[subCatKey]) {
+                    const [subCat] = await req.propertyDb.models.item_subcategories.findOrCreate({
+                        where: { outlet_id, group_id: currentGroupId, subcategory_name: subCatName },
+                        defaults: { is_active: true },
+                        transaction: t
+                    });
+                    subCatCache[subCatKey] = subCat;
+                }
+            }
+
+            // 4. Create the Item Master record
             await req.propertyDb.models.item_master.create({
                 outlet_id,
                 item_code: row.item_code,
@@ -96,6 +150,7 @@ exports.bulkImportItems = async (req, res) => {
                 brand: row.brand,
                 unit: row.unit,
                 rate: parseFloat(row.rate) || 0,
+                tax: parseInt(row.tax) || 0,
                 opening_balance: parseFloat(row.opening_balance) || 0,
                 min_level: parseInt(row.min_level) || 0,
                 max_level: parseInt(row.max_level) || 0,
@@ -106,7 +161,7 @@ exports.bulkImportItems = async (req, res) => {
 
         await t.commit();
 
-        res.json({ success: true, message: 'Items imported successfully' });
+        res.json({ success: true, message: 'Items, groups, brands, and subcategories imported successfully!' });
 
     } catch (err) {
         await t.rollback();

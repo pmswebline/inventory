@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:inventory/screens/splash_screen.dart';
 
 import '../../core/config/app_config.dart';
-import '../../main.dart'; // Adjust import to where your main() or restart logic is
 
 class ServerConfigScreen extends StatefulWidget {
   const ServerConfigScreen({super.key});
@@ -60,8 +60,8 @@ class _ServerConfigScreenState extends State<ServerConfigScreen> {
       await AppConfig.saveConfig(finalUrl, finalOutlets);
 
       if (!mounted) return;
-
-      main();
+      Navigator.push(context,
+          MaterialPageRoute(builder: (context) => const SplashScreen()));
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.toString()), backgroundColor: Colors.red));

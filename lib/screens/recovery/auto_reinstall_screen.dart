@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:inventory/screens/recovery/full_recovery_screen.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/security/recovery_controller.dart';
@@ -22,18 +23,11 @@ class _AutoReinstallScreenState extends State<AutoReinstallScreen> {
   }
 
   Future<void> _triggerReinstall() async {
-    final controller = context.read<RecoveryController>();
-
-    setState(() => statusText = "Downloading secure system files...");
-
-    final success = await controller.triggerAutoReinstall();
-
-    if (!mounted) return;
-
-    if (success) {
-      setState(() => statusText =
-          "Files downloaded. The terminal will restart momentarily.");
-    }
+    Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (context) =>
+                const FullRecoveryScreen(message: "PARTIAL RECOVERY")));
   }
 
   @override

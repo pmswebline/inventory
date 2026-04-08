@@ -7,6 +7,7 @@ class PurchaseItem {
   double qty;
   double rate;
   String department;
+  final int tax;
 
   PurchaseItem({
     required this.itemId,
@@ -17,6 +18,7 @@ class PurchaseItem {
     required this.qty,
     required this.rate,
     required this.department,
+    required this.tax,
   });
 
   double get amount => qty * rate;
@@ -31,6 +33,7 @@ class PurchaseItem {
       qty: double.parse(json['qty'].toString()),
       rate: double.parse(json['rate'].toString()),
       department: json['department'] ?? '',
+      tax: json['tax'] ?? '0',
     );
   }
 
@@ -42,6 +45,7 @@ class PurchaseItem {
         'unit': unit,
         'qty': qty,
         'rate': rate,
-        'department': department
+        'department': department,
+        'tax': tax ?? 0
       };
 }

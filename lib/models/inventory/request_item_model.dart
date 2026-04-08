@@ -6,6 +6,7 @@ class RequestItem {
   double rate;
   String type;
   int itemid;
+  int tax;
 
   RequestItem({
     required this.code,
@@ -15,6 +16,7 @@ class RequestItem {
     required this.rate,
     required this.type,
     required this.itemid,
+    required this.tax,
   });
 
   double get amount => qty * rate;

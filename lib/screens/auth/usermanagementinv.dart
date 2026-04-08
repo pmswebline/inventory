@@ -45,7 +45,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     /// ================= MASTER DATA =================
     Permission1('ITEM_MASTER', 'Item Master'),
     Permission1('SUPPLIER_MASTER', 'Supplier Master'),
-    Permission1('STOCK_LOCATION', 'Stock Location'),
+    Permission1('STOCK_LOCATION', 'Department'),
 
     /// ================= SETTINGS =================
     Permission1('NUMBERING_SETTINGS', 'Numbering Settings'),

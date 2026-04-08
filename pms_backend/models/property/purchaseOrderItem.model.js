@@ -11,6 +11,11 @@ module.exports = (sequelize, DataTypes) => {
         rate: DataTypes.DECIMAL(12, 2),
         amount: DataTypes.DECIMAL(12, 2),
         department: DataTypes.STRING,
+        tax: {
+            type: DataTypes.INTEGER,
+            defaultValue: 0
+        },
+
     }, {
         tableName: 'purchase_order_items',
         timestamps: false

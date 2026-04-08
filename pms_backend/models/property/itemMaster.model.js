@@ -51,6 +51,10 @@ module.exports = (sequelize, DataTypes) => {
                 type: DataTypes.DECIMAL(12, 2),
                 defaultValue: 0
             },
+            tax: {
+                type: DataTypes.INTEGER,
+                defaultValue: 0
+            },
 
             opening_balance: {
                 type: DataTypes.DECIMAL(12, 2),

@@ -326,6 +326,9 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
         DataColumn(label: Text('Unit')),
         DataColumn(label: Text('Total Qty')),
         DataColumn(label: Text('Avg Rate')),
+        DataColumn(label: Text('Amount')),
+        DataColumn(label: Text('GST %')),
+        DataColumn(label: Text('GST')),
         DataColumn(label: Text('Net')),
       ];
     }
@@ -336,6 +339,9 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
       DataColumn(label: Text('Unit')),
       DataColumn(label: Text('Qty')),
       DataColumn(label: Text('Rate')),
+      DataColumn(label: Text('Amount')),
+      DataColumn(label: Text('GST %')),
+      DataColumn(label: Text('GST')),
       DataColumn(label: Text('Net')),
       DataColumn(label: Text('Department')),
     ];
@@ -353,6 +359,12 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
               DataCell(Text(e['total_qty'].toString())),
               DataCell(Text(
                   double.parse(e['avg_rate'].toString()).toStringAsFixed(2))),
+              DataCell(Text(double.parse(e['total_amount'].toString())
+                  .toStringAsFixed(2))),
+              DataCell(
+                  Text(double.parse(e['tax'].toString()).toStringAsFixed(2))),
+              DataCell(
+                  Text(double.parse(e['gst'].toString()).toStringAsFixed(2))),
               DataCell(Text(
                 double.parse(e['net_amount'].toString()).toStringAsFixed(2),
                 style: const TextStyle(fontWeight: FontWeight.bold),
@@ -365,6 +377,12 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
               DataCell(Text(e['qty'].toString())),
               DataCell(
                   Text(double.parse(e['rate'].toString()).toStringAsFixed(2))),
+              DataCell(Text(
+                  double.parse(e['amount'].toString()).toStringAsFixed(2))),
+              DataCell(
+                  Text(double.parse(e['tax'].toString()).toStringAsFixed(2))),
+              DataCell(
+                  Text(double.parse(e['gst'].toString()).toStringAsFixed(2))),
               DataCell(Text(
                 double.parse(e['net_amount'].toString()).toStringAsFixed(2),
                 style: const TextStyle(fontWeight: FontWeight.w600),
@@ -453,8 +471,29 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
     row += 2;
 
     final columns = ctrl.reportType == 'summary'
-        ? ["Item", "Brand", "Unit", "Total Qty", "Avg Rate", "Net"]
-        : ["Item", "Brand", "Unit", "Qty", "Rate", "Net", "Department"];
+        ? [
+            "Item",
+            "Brand",
+            "Unit",
+            "Total Qty",
+            "Avg Rate",
+            "Amount",
+            "GST %",
+            "GST",
+            "Net"
+          ]
+        : [
+            "Item",
+            "Brand",
+            "Unit",
+            "Qty",
+            "Rate",
+            "Amount",
+            "GST %",
+            "GST",
+            "Net",
+            "Department"
+          ];
 
     // ===== Header =====
     for (int i = 0; i < columns.length; i++) {
@@ -494,16 +533,23 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
             3, exc.DoubleCellValue(double.parse(e['total_qty'].toString())));
         setCell(4, exc.DoubleCellValue(double.parse(e['avg_rate'].toString())));
         setCell(
-            5, exc.DoubleCellValue(double.parse(e['net_amount'].toString())));
+            5, exc.DoubleCellValue(double.parse(e['total_amount'].toString())));
+        setCell(6, exc.DoubleCellValue(double.parse(e['tax'].toString())));
+        setCell(7, exc.DoubleCellValue(double.parse(e['gst'].toString())));
+        setCell(
+            8, exc.DoubleCellValue(double.parse(e['net_amount'].toString())));
       } else {
         setCell(0, exc.TextCellValue(e['item_name'] ?? ''));
         setCell(1, exc.TextCellValue(e['brand'] ?? ''));
         setCell(2, exc.TextCellValue(e['unit'] ?? ''));
         setCell(3, exc.DoubleCellValue(double.parse(e['qty'].toString())));
         setCell(4, exc.DoubleCellValue(double.parse(e['rate'].toString())));
+        setCell(5, exc.DoubleCellValue(double.parse(e['amount'].toString())));
+        setCell(6, exc.DoubleCellValue(double.parse(e['tax'].toString())));
+        setCell(7, exc.DoubleCellValue(double.parse(e['gst'].toString())));
         setCell(
-            5, exc.DoubleCellValue(double.parse(e['net_amount'].toString())));
-        setCell(6, exc.TextCellValue(e['department'] ?? ''));
+            8, exc.DoubleCellValue(double.parse(e['net_amount'].toString())));
+        setCell(9, exc.TextCellValue(e['department'] ?? ''));
       }
 
       row++;
@@ -557,8 +603,29 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
         ),
         build: (context) {
           final columns = ctrl.reportType == 'summary'
-              ? ["Item", "Brand", "Unit", "Total Qty", "Avg Rate", "Net"]
-              : ["Item", "Brand", "Unit", "Qty", "Rate", "Net", "Department"];
+              ? [
+                  "Item",
+                  "Brand",
+                  "Unit",
+                  "Total Qty",
+                  "Avg Rate",
+                  "Amount",
+                  "Tax",
+                  "Gst",
+                  "Net"
+                ]
+              : [
+                  "Item",
+                  "Brand",
+                  "Unit",
+                  "Qty",
+                  "Rate",
+                  "Net",
+                  "Amount",
+                  "Tax",
+                  "Gst",
+                  "Department"
+                ];
 
           return [
             pw.Table.fromTextArray(
@@ -579,6 +646,10 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
                     e['unit'] ?? '',
                     e['total_qty'].toString(),
                     double.parse(e['avg_rate'].toString()).toStringAsFixed(2),
+                    double.parse(e['total_amount'].toString())
+                        .toStringAsFixed(2),
+                    double.parse(e['tax'].toString()).toStringAsFixed(2),
+                    double.parse(e['gst'].toString()).toStringAsFixed(2),
                     double.parse(e['net_amount'].toString()).toStringAsFixed(2),
                   ];
                 } else {
@@ -588,6 +659,9 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
                     e['unit'] ?? '',
                     e['qty'].toString(),
                     double.parse(e['rate'].toString()).toStringAsFixed(2),
+                    double.parse(e['amount'].toString()).toStringAsFixed(2),
+                    double.parse(e['tax'].toString()).toStringAsFixed(2),
+                    double.parse(e['gst'].toString()).toStringAsFixed(2),
                     double.parse(e['net_amount'].toString()).toStringAsFixed(2),
                     e['department'] ?? '',
                   ];

@@ -224,6 +224,8 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                   Theme.of(context).colorScheme.primary,
                   Theme.of(context).colorScheme.secondary,
                 ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
               borderRadius:
                   const BorderRadius.horizontal(left: Radius.circular(18)),
@@ -233,30 +235,71 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
               children: [
                 ScaleTransition(
                   scale: _logoAnim,
-                  child: const CircleAvatar(
-                    radius: 46,
-                    backgroundColor: Colors.white24,
-                    child:
-                        Icon(Icons.inventory_2, size: 42, color: Colors.white),
+                  child: Container(
+                    height: 90,
+                    width: 350,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors
+                          .white, // White background makes transparent PNGs pop
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: const [
+                        BoxShadow(
+                            color: Colors.black26,
+                            blurRadius: 10,
+                            offset: Offset(0, 4))
+                      ],
+                    ),
+                    // IMPORTANT: Replace with your actual logo path
+                    child: Image.asset(
+                      'assets/images/company_logo.png',
+                      fit: BoxFit.contain,
+                      // Fallback icon just in case the image path is wrong during testing
+                      errorBuilder: (context, error, stackTrace) => Icon(
+                          Icons.inventory_2,
+                          size: 42,
+                          color: Theme.of(context).primaryColor),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
                 const Text(
-                  'Inventory Management',
+                  'PMS PLUS', // Your specific software product name
                   style: TextStyle(
                       color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold),
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.2),
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Stock • Purchase • Audit',
-                  style: TextStyle(color: Colors.white70),
+                  'Inventory & Stock Management',
+                  style: TextStyle(
+                      color: Colors.white70, fontSize: 16, height: 1.4),
                 ),
                 const Spacer(),
-                const Text(
-                  '@PMS PLUS',
-                  style: TextStyle(color: Colors.white54),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Powered by',
+                      style: TextStyle(color: Colors.white54, fontSize: 12),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Webline Infosoft Pvt. Ltd.', // Change to your company name
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '© ${DateTime.now().year} All Rights Reserved.',
+                      style:
+                          const TextStyle(color: Colors.white54, fontSize: 12),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -279,19 +322,35 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
         children: [
           ScaleTransition(
             scale: _logoAnim,
-            child: CircleAvatar(
-              radius: 40,
-              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-              child: Icon(Icons.inventory_2,
-                  size: 36,
-                  color: Theme.of(context).colorScheme.onPrimaryContainer),
+            child: Container(
+              height: 80,
+              width: 80,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Image.asset(
+                'assets/images/company_logo.png',
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => Icon(
+                    Icons.inventory_2,
+                    size: 36,
+                    color: Theme.of(context).colorScheme.onPrimaryContainer),
+              ),
             ),
           ),
           const SizedBox(height: 16),
-          const Text('Inventory Login',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 16),
+          const Text('INVINS POS',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 24),
           _loginForm(),
+          const SizedBox(height: 32),
+          const Text(
+            'Powered by Webline Infosoft Pvt. Ltd.',
+            style: TextStyle(
+                color: Colors.grey, fontSize: 12, fontWeight: FontWeight.w500),
+          ),
         ],
       ),
     );

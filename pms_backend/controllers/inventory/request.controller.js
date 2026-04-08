@@ -33,7 +33,8 @@ exports.createRequest = async (req, res) => {
                 item_id: it.item_id,
                 item_code: it.code,
                 qty: it.qty,
-                rate: it.rate
+                rate: it.rate,
+                tax: it.tax
             }, { transaction: t });
         }
 

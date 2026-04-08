@@ -57,7 +57,7 @@ class _IssueScreenState extends State<IssueScreen> {
 
   // ================= TOTALS =================
   double get totalAmount => _items.fold(0, (s, e) => s + e.amount);
-  double get totalGST => _items.fold(0, (s, e) => s + e.tax);
+  double get totalGST => _items.fold(0, (s, e) => s + e.gst);
 
   double get netAmount => totalAmount + totalGST;
   void _saveItem() {
@@ -319,7 +319,9 @@ class _IssueScreenState extends State<IssueScreen> {
                         unit: i['item_master']['unit'],
                         qty: double.parse(i['qty'].toString()),
                         rate: double.parse(i['rate'].toString()),
-                        tax: 0,
+                        tax: i['tax'] != null
+                            ? double.parse(i['tax'].toString() ?? "0")
+                            : 0,
                         type: _issueType ?? '',
                       ),
                     );
@@ -407,6 +409,7 @@ class _IssueScreenState extends State<IssueScreen> {
 
                   _code.text = selected.itemCode;
                   _unit.text = selected.unit;
+                  _tax.text = selected.tax.toString();
                   _rate.text = selected.rate.toString();
                   _selectedItem = selected;
                 });
@@ -521,6 +524,7 @@ class _IssueScreenState extends State<IssueScreen> {
                   DataColumn(label: Text('Unit')),
                   DataColumn(label: Text('Qty')),
                   DataColumn(label: Text('Rate')),
+                  DataColumn(label: Text('Tax %')),
                   DataColumn(label: Text('Amount')),
                   DataColumn(label: Text('Code')),
                   DataColumn(label: Text('Type')),
@@ -537,6 +541,7 @@ class _IssueScreenState extends State<IssueScreen> {
                       DataCell(Text(r.unit)),
                       DataCell(Text(r.qty.toString())),
                       DataCell(Text(r.rate.toStringAsFixed(2))),
+                      DataCell(Text(r.tax.toStringAsFixed(2))),
                       DataCell(Text(r.amount.toStringAsFixed(2))),
                       DataCell(Text(r.itemCode)),
                       DataCell(Text(r.type)),
@@ -867,6 +872,7 @@ class _IssueScreenState extends State<IssueScreen> {
               3: const pw.FlexColumnWidth(1),
               4: const pw.FlexColumnWidth(1),
               5: const pw.FlexColumnWidth(1),
+              6: const pw.FlexColumnWidth(1),
             },
             children: [
               pw.TableRow(
@@ -877,6 +883,7 @@ class _IssueScreenState extends State<IssueScreen> {
                   _cell("Unit"),
                   _cell("Qty"),
                   _cell("Rate"),
+                  _cell("Tax %"),
                   _cell("Amount"),
                 ],
               ),
@@ -889,6 +896,7 @@ class _IssueScreenState extends State<IssueScreen> {
                     _cell(r.unit),
                     _cell(r.qty.toString()),
                     _cell(r.rate.toStringAsFixed(2)),
+                    _cell(r.tax.toString()),
                     _cell(r.amount.toStringAsFixed(2)),
                   ],
                 );
@@ -906,7 +914,7 @@ class _IssueScreenState extends State<IssueScreen> {
               child: pw.Column(
                 children: [
                   _total("Sub Total", totalAmount),
-                  //   _total("GST", totalGST),
+                  _total("GST", totalGST),
                   pw.Divider(),
                   _total("Net Amount", netAmount, bold: true),
                 ],

@@ -99,7 +99,8 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
         qty: qty,
         rate: rate,
         type: 'REQ',
-        itemid: _selectedItem!.id);
+        itemid: _selectedItem!.id,
+        tax: int.parse(_tax.text));
 
     setState(() {
       if (_editIndex == null) {
@@ -130,6 +131,7 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
       _selectedItemName = r.name;
       _code.text = r.code;
       _unit.text = r.unit;
+      _tax.text = r.tax.toString();
       _qty.text = r.qty.toString();
       _rate.text = r.rate.toString();
       _remainingStock = stock - r.qty;
@@ -156,7 +158,8 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
                     ctrl.items.firstWhere((i) => i.itemCode == e.code).id,
                 "code": e.code,
                 "qty": e.qty,
-                "rate": e.rate
+                "rate": e.rate,
+                "tax": e.tax
               })
           .toList()
     };
@@ -356,6 +359,7 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
 
                   _code.text = selected.itemCode;
                   _unit.text = selected.unit;
+                  _tax.text = selected.tax.toString();
                   _rate.text = selected.rate.toString();
                   _selectedItem = selected;
                 });
@@ -472,6 +476,7 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
                   DataColumn(label: Text('Unit')),
                   DataColumn(label: Text('Qty')),
                   DataColumn(label: Text('Rate')),
+                  DataColumn(label: Text('Tax %')),
                   DataColumn(label: Text('Amount')),
                   DataColumn(label: Text('Code')),
                   DataColumn(label: Text('Action')),
@@ -487,6 +492,7 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
                       DataCell(Text(r.unit)),
                       DataCell(Text(r.qty.toString())),
                       DataCell(Text(r.rate.toStringAsFixed(2))),
+                      DataCell(Text(r.tax.toStringAsFixed(2))),
                       DataCell(Text(r.amount.toStringAsFixed(2))),
                       DataCell(Text(r.code)),
                       DataCell(Row(

@@ -1,8 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
+
+import '../../core/config/app_config.dart';
 
 class SystemUpdateScreen extends StatefulWidget {
   const SystemUpdateScreen({super.key});
@@ -15,7 +19,8 @@ class _SystemUpdateScreenState extends State<SystemUpdateScreen> {
   bool _isChecking = true;
   bool _hasError = false;
   String _errorMessage = '';
-
+  double _progress = 0.0;
+  String _statusText = "Downloading update...";
   bool _updateAvailable = false;
   bool _isDownloading = false;
 
@@ -44,7 +49,7 @@ class _SystemUpdateScreenState extends State<SystemUpdateScreen> {
       // 2. Fetch latest version from the Node.js API
       // Note: Replace with your ApiClient if you prefer!
       final res = await http.post(
-          Uri.parse('http://localhost:3000/api/public/system/check-update'));
+          Uri.parse('${AppConfig.baseUrl}/api/public/system/check-update'));
 
       if (res.statusCode != 200) {
         throw Exception("Failed to connect to update server.");
@@ -92,26 +97,71 @@ class _SystemUpdateScreenState extends State<SystemUpdateScreen> {
   }
 
   Future<void> _startUpdate() async {
-    setState(() => _isDownloading = true);
+    setState(() {
+      _isDownloading = true;
+      _progress = 0.0;
+      _statusText = "Starting download...";
+    });
 
     try {
-      final res = await http.post(
-        Uri.parse('http://localhost:3000/api/system/update'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'downloadUrl': _downloadUrl}),
+      final url = Uri.parse(_downloadUrl);
+      final httpClient = HttpClient();
+      final request = await httpClient.getUrl(url);
+
+      // Note: If you are using the Google Apps Script token method here,
+      // add the token to the headers just like we did in the recovery screen!
+      // request.headers.add(HttpHeaders.authorizationHeader, 'Bearer $_secureToken');
+
+      final response = await request.close();
+
+      if (response.statusCode != 200) {
+        throw Exception("Server returned status ${response.statusCode}");
+      }
+
+      setState(() => _statusText = "Downloading installer...");
+
+      final bytes = await consolidateHttpClientResponseBytes(
+        response,
+        onBytesReceived: (cumulative, total) {
+          if (total != null) {
+            setState(() {
+              _progress = cumulative / total;
+            });
+          }
+        },
       );
 
-      // If successful, the Node server will force-close this app to run the installer.
-      // We don't need to navigate away, just wait for the app to close.
-      if (res.statusCode != 200) {
-        throw Exception("The server rejected the update request.");
+      final tempDir = Directory.systemTemp;
+      final file = File('${tempDir.path}\\Inventory_Update_Downloaded.exe');
+      await file.writeAsBytes(bytes);
+
+      setState(() => _statusText = "Launch in progress...");
+
+      // Launch the Installer completely detached so Windows handles it
+      if (Platform.isWindows) {
+        await Process.start(
+          'cmd',
+          ['/c', 'start', '', file.path],
+          runInShell: true,
+        );
+      } else {
+        await Process.start(
+          file.path,
+          [],
+          mode: ProcessStartMode.detached,
+        );
       }
+
+      // Close the Flutter app instantly so it gets out of the installer's way!
+      exit(0);
     } catch (e) {
-      setState(() {
-        _isDownloading = false;
-        _hasError = true;
-        _errorMessage = "Update failed to start: $e";
-      });
+      if (mounted) {
+        setState(() {
+          _isDownloading = false;
+          _hasError = true;
+          _errorMessage = "Update failed: $e";
+        });
+      }
     }
   }
 
@@ -270,13 +320,31 @@ class _SystemUpdateScreenState extends State<SystemUpdateScreen> {
           ),
         ),
         if (_isDownloading)
-          const Padding(
-            padding: EdgeInsets.only(top: 16.0),
-            child: Text(
-              "Please wait. The application will close automatically and restart once the installation is complete.",
-              textAlign: TextAlign.center,
-              style:
-                  TextStyle(color: Colors.orange, fontWeight: FontWeight.bold),
+          Padding(
+            padding: const EdgeInsets.only(top: 24.0),
+            child: Column(
+              children: [
+                Text(_statusText,
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                LinearProgressIndicator(
+                  value: _progress,
+                  minHeight: 12,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  "${(_progress * 100).toStringAsFixed(1)}%",
+                  style: const TextStyle(
+                      color: Colors.grey, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  "The application will close automatically to apply the update.",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.orange, fontSize: 12),
+                ),
+              ],
             ),
           )
       ],

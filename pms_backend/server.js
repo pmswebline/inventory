@@ -73,6 +73,7 @@ app.get('/health', async (req, res) => {
             });
 
             await testDb.authenticate();
+            //  console.log(`PostgreSQL ready on ${db_host}:${db_port}`);
             await testDb.close();
         } catch (dbError) {
             console.log(dbError)
@@ -125,10 +126,13 @@ if (!fs.existsSync(licensePath)) {
         }
 
         const config = loadConfig();
+        console.log('✅ Database connected', config.db_password);
         await waitForPostgres(config);
-
+        console.log('✅ Database connected', config.db_password);
         await ensureDatabase(config);
+        console.log('✅ Database connected', config.db_password);
         await propertyDb.authenticate();
+
         console.log('✅ Database connected');
         await runMigrations(propertyDb);
 

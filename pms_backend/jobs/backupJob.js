@@ -5,6 +5,11 @@ const { processBackup } = require("../modules/backupService");
 const { uploadBackupViaScript, cleanOldBackups } = require("../modules/driveService");
 const { retry } = require("../utils/retry");
 
+// ✅ Define a strict, permanent backup directory inside your app folder
+// This forces the folder to be "backend/backups" no matter how the app is launched.
+const isCompiled = typeof process.pkg !== 'undefined';
+const baseDir = isCompiled ? path.dirname(process.execPath) : path.join(__dirname, '..');
+const BACKUP_DIR = path.join(baseDir, 'backups');
 function getReadableTimestamp() {
     const now = new Date();
     return now.toISOString().replace(/T/, '_').replace(/:/g, '-').split('.')[0];
@@ -33,6 +38,12 @@ function cleanOldLocalBackups(dir, maxKeep = 5) {
 async function startBackupJob(client, config) {
     console.log("⏱️ Backup scheduler initialized. Running hourly.");
 
+    // ✅ Ensure the backups folder actually exists before we start!
+    if (!fs.existsSync(BACKUP_DIR)) {
+        fs.mkdirSync(BACKUP_DIR, { recursive: true });
+        console.log(`📁 Created dedicated backup folder at: ${BACKUP_DIR}`);
+    }
+
     cron.schedule("0 * * * *", async () => {
         try {
             console.log("🚀 Hourly backup job started...");
@@ -50,22 +61,22 @@ async function startBackupJob(client, config) {
             if (stats.size === 0) throw new Error("Backup file is 0 bytes!");
             if (fileSizeMB > 35) console.log("⚠️ WARNING: File is very large.");
 
-            // 1. Rename file locally to keep history
-            const backupDir = path.dirname(tempFile);
+            // 1. Rename and securely move the file into our dedicated BACKUP_DIR
             const fileName = `backup_${getReadableTimestamp()}.enc`;
-            const localFilePath = path.join(backupDir, fileName);
+            const finalFilePath = path.join(BACKUP_DIR, fileName);
 
-            fs.renameSync(tempFile, localFilePath);
+            // Move it from the temp location into the app's backup folder
+            fs.renameSync(tempFile, finalFilePath);
 
-            // 2. Upload to Cloud
-            await uploadBackupViaScript(localFilePath, fileName, client.folderId);
+            // 2. Upload to Cloud using the new, correct path
+            await uploadBackupViaScript(finalFilePath, fileName, client.folderId);
 
             // 3. Remote Cleanup
             await cleanOldBackups(client.folderId);
             console.log("☁️ Old cloud backups cleaned.");
 
-            // 4. Local Cleanup (Keep 5)
-            cleanOldLocalBackups(backupDir, 5);
+            // 4. Local Cleanup inside the dedicated folder (Keep 5)
+            cleanOldLocalBackups(BACKUP_DIR, 5);
 
             console.log("✅ Hourly backup job completed successfully.");
 
@@ -74,4 +85,5 @@ async function startBackupJob(client, config) {
         }
     });
 }
+
 module.exports = { startBackupJob };

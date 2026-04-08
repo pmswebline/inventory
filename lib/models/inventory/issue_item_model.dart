@@ -20,6 +20,7 @@ class IssueItem {
   });
 
   double get amount => qty * rate;
+  double get gst => amount * tax / 100;
 
   Map<String, dynamic> toJson() {
     return {

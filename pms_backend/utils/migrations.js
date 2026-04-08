@@ -1,4 +1,6 @@
 const migrations = [
+
+
   {
     version: 1,
     description: "Initial schema",
@@ -182,7 +184,7 @@ CREATE TABLE IF NOT EXISTS supplier_payments (
 );
 
 -- ===============================
--- STOCK LOCATION MASTER
+-- Department MASTER
 -- ===============================
 CREATE TABLE IF NOT EXISTS stock_locations (
   id SERIAL PRIMARY KEY,
@@ -607,7 +609,45 @@ COMMIT;
       `);
 
     }
+  },
+
+  {
+    version: 3,
+    description: "Alter Itemmaster",
+    up: async (db) => {
+
+      await db.query(`
+BEGIN;
+
+ALTER TABLE item_master ADD COLUMN tax INT;
+
+     COMMIT;
+
+      `);
+
+    }
+  },
+
+  {
+    version: 4,
+    description: "Alter Purchase_order/Request",
+    up: async (db) => {
+
+      await db.query(`
+BEGIN;
+
+ALTER TABLE purchase_order_items ADD COLUMN tax INT;
+
+ALTER TABLE request_items ADD COLUMN tax INT;
+
+     COMMIT;
+
+      `);
+
+    }
   }
+
+
 ];
 
 module.exports = migrations;

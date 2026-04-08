@@ -27,7 +27,7 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
   // Base Fields
   final _outletCode = TextEditingController();
   final _outletName = TextEditingController();
-  String _outletType = 'HOTEL';
+  String _outletType = 'STORE';
 
   // Enterprise Recovery Fields
   final _contactEmail = TextEditingController();
@@ -446,7 +446,7 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
         _inputField(
             controller: _outletName,
             label: "Outlet Name *",
-            hint: "Hotel / Restaurant Name",
+            hint: "STORE Name",
             icon: Icons.business),
         const SizedBox(height: 18),
         _dropdown(),
@@ -886,7 +886,7 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
           fillColor: const Color(0xffF7F9FC),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
       items: const [
-        DropdownMenuItem(value: 'HOTEL', child: Text('Hotel')),
+        DropdownMenuItem(value: 'STORE', child: Text('STORE')),
         DropdownMenuItem(value: 'RESTAURANT', child: Text('Restaurant')),
         DropdownMenuItem(value: 'CAFE', child: Text('Cafe')),
         DropdownMenuItem(value: 'BAR', child: Text('Bar'))
