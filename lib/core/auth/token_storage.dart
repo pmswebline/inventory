@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class TokenStorage {
   static const _key = 'auth_token';
+  static const _outletCode = 'auth_token';
   static const _roleKey = 'user_role';
   static const _permKey = 'user_permissions';
   static const _userKey = 'user_data';
@@ -12,6 +13,11 @@ class TokenStorage {
   static Future<void> save(String token) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_key, token);
+  }
+
+  static Future<void> saveOutletCode(String code) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_outletCode, code);
   }
 
   static Future<void> saveRole(String role) async {
@@ -27,6 +33,11 @@ class TokenStorage {
   static Future<String?> getRole() async {
     final pref = await SharedPreferences.getInstance();
     return pref.getString(_roleKey);
+  }
+
+  static Future<String?> getoutletCode() async {
+    final pref = await SharedPreferences.getInstance();
+    return pref.getString(_outletCode);
   }
 
   static Future<List<String>> getPermissions() async {

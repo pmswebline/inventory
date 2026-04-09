@@ -594,7 +594,11 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
         child: TextField(
           controller: c,
           keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(
+              RegExp(r'^\d*\.?\d{0,2}'),
+            ),
+          ],
           decoration: InputDecoration(labelText: l),
         ),
       );

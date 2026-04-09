@@ -7,6 +7,7 @@ const { startBackupJob } = require("../jobs/backupJob");
 const { upsertClient, createClientFolder } = require("./driveService");
 const { uploadSystemConfigs } = require("./updownconfig");
 const { getSyncState, updateSyncState } = require("../utils/syncTracker");
+const { getBackupStatus } = require("../utils/backupTracker");
 
 const CLIENT_FILE = path.join(process.cwd(), "client.json");
 const DATA_DIR = path.dirname(CLIENT_FILE);
@@ -125,9 +126,14 @@ async function initClient(config, outlet) {
     // 6. Task: Offsite Configuration Backup
     if (!syncState.config_synced && client.folderId) {
         try {
-            console.log(`[INIT] Uploading system configurations for outlet: ${client.outlet_code}`);
-            await uploadSystemConfigs(client.folderId);
-            updateSyncState(client.outlet_code, 'config_synced', true);
+            const status = getBackupStatus(currentOutlet);
+
+            if (status.isCloudEnabled) {
+                console.log(`[INIT] Uploading system configurations for outlet: ${client.outlet_code}`);
+                await uploadSystemConfigs(client.folderId);
+                updateSyncState(client.outlet_code, 'config_synced', true);
+            }
+
         } catch (err) {
             console.error(`[INIT] Configuration upload failed: ${err.message}`);
         }

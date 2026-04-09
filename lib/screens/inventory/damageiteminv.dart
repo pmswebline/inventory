@@ -63,7 +63,7 @@ class _DamageItemScreenState extends State<DamageItemScreen> {
   void _saveItem() {
     if (_selectedBrandItemId == null || _qty.text.isEmpty) return;
 
-    final qty = int.parse(_qty.text);
+    final qty = double.parse(_qty.text);
 
     if (qty > _availableStock) {
       ScaffoldMessenger.of(context).showSnackBar(

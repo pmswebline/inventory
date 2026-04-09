@@ -37,4 +37,52 @@ async function touchClient(outletCode) {
     }
 }
 
-module.exports = { touchClient };
+async function syncDatabaseOnly(req, res) {
+    try {
+        const outletCode = req.body.outlet_code;
+
+        if (!outletCode) {
+            return res.status(400).json({
+                success: false,
+                message: "Missing outlet code in request."
+            });
+        }
+
+        const fileData = fs.readFileSync(CLIENT_FILE, "utf8");
+        let clients = JSON.parse(fileData);
+
+        if (!Array.isArray(clients)) {
+            clients = [clients];
+        }
+
+        const targetClient = clients.find(c => c && c.outlet_code === outletCode);
+
+        if (!targetClient || !targetClient.folderId) {
+            return res.status(404).json({
+                success: false,
+                message: "Client not found or missing Google Drive folder ID."
+            });
+        }
+
+        console.log(`[SYNC] Executing on-demand database sync from folder: ${targetClient.folderId}`);
+
+        await autoRestoreLatest(targetClient.folderId);
+
+        console.log("[SYNC] Database sync sequence complete. Local data is up to date.");
+
+        res.json({
+            success: true,
+            message: "Database synced successfully!"
+        });
+
+    } catch (error) {
+        console.error(`[SYNC] Critical Sync Failure: ${error.message}`);
+
+        res.status(500).json({
+            success: false,
+            message: "Data sync failed: " + error.message
+        });
+    }
+}
+
+module.exports = { touchClient, syncDatabaseOnly };

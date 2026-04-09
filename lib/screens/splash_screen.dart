@@ -70,6 +70,7 @@ class _SplashScreenState extends State<SplashScreen> {
     }
 
     final role = await TokenStorage.getRole();
+    final outletCode = await TokenStorage.getoutletCode();
     final perms = await TokenStorage.getPermissions();
     if (role != null) {
       PermissionService.init(role: role, permissions: perms);
@@ -82,7 +83,9 @@ class _SplashScreenState extends State<SplashScreen> {
     } else if (token == null) {
       _navigate(const InventoryLoginScreen());
     } else {
-      _navigate(const UserInventoryDashboard());
+      _navigate(UserInventoryDashboard(
+        outletCode: outletCode ?? "0",
+      ));
     }
   }
 

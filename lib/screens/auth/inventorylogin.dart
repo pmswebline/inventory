@@ -100,7 +100,8 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => const UserInventoryDashboard(),
+            builder: (_) =>
+                UserInventoryDashboard(outletCode: _selectedOutlet.toString()),
           ),
         );
       } else if (result.licenseStatus == 'EXPIRED') {

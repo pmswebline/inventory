@@ -18,6 +18,9 @@ class ApiEndpoints {
   static const String triggerAutoReinstall = '/api/public/trigger-reinstall';
 
   static const createOutlet = '/api/public/outlet';
+  static const backupStatus = '/api/inventory/status';
+  static const toggleBackup = '/api/inventory/toggle';
+  static const syncLatest = '/api/inventory/sync-latest';
 
   static const stockLocations = '/api/inventory/locations';
 

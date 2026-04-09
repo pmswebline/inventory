@@ -4,7 +4,7 @@ const path = require("path");
 const { processBackup } = require("../modules/backupService");
 const { uploadBackupViaScript, cleanOldBackups } = require("../modules/driveService");
 const { retry } = require("../utils/retry");
-
+const { getBackupStatus, updateSyncSuccess } = require("../utils/backupTracker");
 // ✅ Define a strict, permanent backup directory inside your app folder
 // This forces the folder to be "backend/backups" no matter how the app is launched.
 const isCompiled = typeof process.pkg !== 'undefined';
@@ -12,7 +12,13 @@ const baseDir = isCompiled ? path.dirname(process.execPath) : path.join(__dirnam
 const BACKUP_DIR = path.join(baseDir, 'backups');
 function getReadableTimestamp() {
     const now = new Date();
-    return now.toISOString().replace(/T/, '_').replace(/:/g, '-').split('.')[0];
+
+    return now.getFullYear() + '-' +
+        String(now.getMonth() + 1).padStart(2, '0') + '-' +
+        String(now.getDate()).padStart(2, '0') + '_' +
+        String(now.getHours()).padStart(2, '0') + '-' +
+        String(now.getMinutes()).padStart(2, '0') + '-' +
+        String(now.getSeconds()).padStart(2, '0');
 }
 
 function cleanOldLocalBackups(dir, maxKeep = 5) {
@@ -67,13 +73,22 @@ async function startBackupJob(client, config) {
 
             // Move it from the temp location into the app's backup folder
             fs.renameSync(tempFile, finalFilePath);
+            const currentOutlet = config.outletCode; // Adjust this if your config uses 'outlet_id' instead
 
-            // 2. Upload to Cloud using the new, correct path
-            await uploadBackupViaScript(finalFilePath, fileName, client.folderId);
+            // Pass the specific outlet to the tracker
+            const status = getBackupStatus(currentOutlet);
 
-            // 3. Remote Cleanup
-            await cleanOldBackups(client.folderId);
-            console.log("☁️ Old cloud backups cleaned.");
+            if (status.isCloudEnabled) {
+                console.log(`☁️ Cloud Sync is ON for ${currentOutlet}. Uploading...`);
+                await uploadBackupViaScript(finalFilePath, fileName, client.folderId);
+                await cleanOldBackups(client.folderId);
+
+                // Mark success for THIS specific outlet!
+                updateSyncSuccess(currentOutlet);
+                console.log("☁️ Cloud upload complete.");
+            } else {
+                console.log(`🚫 Cloud Sync is OFF for ${currentOutlet}.`);
+            }
 
             // 4. Local Cleanup inside the dedicated folder (Keep 5)
             cleanOldLocalBackups(BACKUP_DIR, 5);

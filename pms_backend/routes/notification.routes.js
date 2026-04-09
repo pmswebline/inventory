@@ -10,4 +10,5 @@ router.use(auth, license('INVENTORY'));
 router.get('/', notifyCtrl.getNotifications);
 router.put('/:id/read', notifyCtrl.markNotificationRead);
 
+
 module.exports = router;

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:inventory/models/security/app_user_model.dart';
 import 'package:inventory/screens/dashboard/system_update_screen.dart';
 import 'package:inventory/screens/reports/return_report_screen.dart';
+import 'package:inventory/screens/settings/settinginv.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 
@@ -11,6 +12,7 @@ import '../../controllers/dashboard/dashboard_controller.dart'
     as UserProfiledata;
 import '../../controllers/reports/inventory_dashboard_controller.dart';
 import '../../controllers/security/user_controller.dart';
+import '../../controllers/settings/backup_service.dart';
 import '../../controllers/settings/notification_services.dart';
 import '../../controllers/settings/property_info_controller.dart';
 import '../../core/api/api_client.dart';
@@ -47,7 +49,8 @@ import '../settings/stocklocationinv.dart';
 import 'notification_screen.dart';
 
 class UserInventoryDashboard extends StatefulWidget {
-  const UserInventoryDashboard({super.key});
+  final String outletCode;
+  const UserInventoryDashboard({super.key, required this.outletCode});
 
   @override
   State<UserInventoryDashboard> createState() => _UserInventoryDashboardState();
@@ -62,8 +65,8 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
   UserProfile? user;
   // 🔥 SUPPLIER FINANCE DATA
   // KPI
-  int todayIn = 24;
-  int todayOut = 31;
+  double todayIn = 24;
+  double todayOut = 31;
   int lowStock = 12;
   double stockValue = 642300;
   final UserController userCtrl = UserController();
@@ -81,14 +84,69 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
       InventoryDashboardController();
   final propertyCtrl = PropertyInfoController();
   PropertyInfo? property;
+  String _userRole = '';
+  bool _isSyncing = false;
 
   @override
   void initState() {
     super.initState();
     _loadPropertyInfo();
     _loadDashboard();
-
+    _verifyDataProtection();
     loadUser();
+    _loadUserRole();
+  }
+
+  Future<void> _loadUserRole() async {
+    final role = await TokenStorage.getRole();
+
+    if (mounted) {
+      setState(() {
+        _userRole = role!;
+      });
+    }
+  }
+
+  Future<void> _performSync() async {
+    setState(() => _isSyncing = true);
+
+    try {
+      final success = await BackupService.syncLatest();
+
+      if (!mounted) return;
+
+      if (success) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Database synced successfully!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to sync database. Please try again.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSyncing = false);
+      }
+    }
+  }
+
+  Future<void> _verifyDataProtection() async {
+    final alertStatus = await BackupService.checkStatus();
+
+    if (!mounted) return;
+
+    if (alertStatus == 'ENABLE_PROMPT') {
+      _showEnableCloudDialog();
+    } else if (alertStatus == 'SYNC_FAILED') {
+      _showSyncWarningDialog();
+    }
   }
 
   Future<void> _loadPropertyInfo() async {
@@ -150,8 +208,8 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
 
     setState(() {
       // KPI
-      todayIn = int.parse(data['kpis']['todayIn'].toString());
-      todayOut = int.parse(data['kpis']['todayOut'].toString());
+      todayIn = double.parse(data['kpis']['todayIn'].toString());
+      todayOut = double.parse(data['kpis']['todayOut'].toString());
       lowStock = data['kpis']['lowStock'];
       stockValue = data['kpis']['stockValue'].toDouble();
 
@@ -231,13 +289,33 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
       appBar: AppBar(
         title: const Text('Inventory Dashboard'),
         actions: [
+          if (_userRole == 'ADMIN')
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+              child: _isSyncing
+                  ? const Center(
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      ),
+                    )
+                  : IconButton(
+                      icon: const Icon(Icons.cloud_download),
+                      tooltip: 'Sync Latest Data',
+                      onPressed: _performSync,
+                    ),
+            ),
           IconButton(
               tooltip: 'Refresh',
               onPressed: () {
                 Navigator.push(
                     context,
                     MaterialPageRoute(
-                        builder: (context) => const UserInventoryDashboard()));
+                        builder: (context) => UserInventoryDashboard(
+                              outletCode: widget.outletCode,
+                            )));
               },
               icon: const Icon(Icons.refresh)),
           IconButton(
@@ -395,6 +473,179 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
                 ],
               ),
             ),
+    );
+  }
+
+// =====================================================================
+  // CLOUD OPT-IN
+  // =====================================================================
+  void _showEnableCloudDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false, // Prevents accidental dismissal
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        contentPadding: EdgeInsets.zero, // We use custom padding inside
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(
+              maxWidth: 400), // Keeps it looking good on Desktop/Web
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // --- Header Section ---
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.blue.shade50,
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(16)),
+                ),
+                child: Column(
+                  children: [
+                    Icon(Icons.cloud_done_outlined,
+                        size: 56, color: Colors.blue.shade700),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Secure Your Data',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.blue.shade900,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+              // --- Body Section ---
+              const Padding(
+                padding: EdgeInsets.fromLTRB(24, 24, 24, 16),
+                child: Text(
+                  'Your inventory data is currently stored only on this device. '
+                  'Enable automatic Google Drive backups to ensure your business data is protected against hardware failure or loss.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 14, height: 1.5, color: Colors.black87),
+                ),
+              ),
+              // --- Action Buttons ---
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          side: BorderSide(color: Colors.grey.shade300),
+                        ),
+                        child: Text(
+                          'Remind Me Later',
+                          style: TextStyle(color: Colors.grey.shade700),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => const SettingsScreen()));
+                        },
+                        icon: const Icon(Icons.security, size: 18),
+                        label: const Text('Enable Backup'),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          backgroundColor: Colors.blue.shade700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // =====================================================================
+  //  SYNC WARNING
+  // =====================================================================
+  void _showSyncWarningDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        contentPadding: EdgeInsets.zero,
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // --- Header Section ---
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.orange.shade50,
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(16)),
+                ),
+                child: Column(
+                  children: [
+                    Icon(Icons.warning_amber_rounded,
+                        size: 56, color: Colors.orange.shade700),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Action Required',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.orange.shade900,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+              // --- Body Section ---
+              const Padding(
+                padding: EdgeInsets.fromLTRB(24, 24, 24, 16),
+                child: Text(
+                  'Your data has not successfully synced to the cloud in over 24 hours. '
+                  'Please check your internet connection to ensure your store data remains safely backed up.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 14, height: 1.5, color: Colors.black87),
+                ),
+              ),
+              // --- Action Buttons ---
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      backgroundColor: Colors.orange.shade700,
+                    ),
+                    child: const Text('I Understand'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -774,16 +1025,15 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
               Navigator.push(context,
                   MaterialPageRoute(builder: (_) => const HelpScreen()));
             }),
-            // _drawerItem(Icons.settings, 'Settings', permission: 'SETTINGS',
-            //     onTap: () {
-            //   Navigator.push(context,
-            //       MaterialPageRoute(builder: (_) => const SettingsScreen()));
-            // }),
+            _drawerItem(Icons.settings, 'Settings', permission: 'SETTINGS',
+                onTap: () {
+              Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const SettingsScreen()));
+            }),
             _drawerItem(Icons.lock_reset, 'Change Password', onTap: () async {
               Navigator.pop(context);
               _changePassword(userName);
             }),
-
             _drawerItem(Icons.logout, 'Logout', onTap: () async {
               await TokenStorage.clear();
               _notificationTimer?.cancel();

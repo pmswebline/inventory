@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../controllers/settings/backup_service.dart' show BackupService;
 import '../../controllers/settings/system_settings_controller.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -35,6 +36,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _section('Data & Security', [
+            _switchTile(
+              'Enable Cloud Backup',
+              'Automatically sync your store data to Cloud',
+              s.isCloudEnabled,
+              (bool newValue) async {
+                setState(() => s.isCloudEnabled = newValue);
+
+                final success = await BackupService.toggleCloudSync(newValue);
+
+                if (mounted) {
+                  if (success) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(newValue
+                            ? 'Cloud backup enabled successfully!'
+                            : 'Cloud backup paused.'),
+                        backgroundColor:
+                            newValue ? Colors.green : Colors.orange,
+                      ),
+                    );
+                  } else {
+                    setState(() => s.isCloudEnabled = !newValue);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content:
+                            Text('Failed to update setting. Check internet.'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
+                }
+              },
+            ),
+          ]),
           _section('Inventory Settings', [
             _switchTile(
               'Enable Auto Reorder Alert',

@@ -15,6 +15,8 @@ const settingsctrl = require('../controllers/settings/settings.controller');
 const groupCtrl = require('../controllers/inventory/group.controller');
 const subCtrl = require('../controllers/inventory/subcategory.controller');
 const brandCtrl = require('../controllers/inventory/brand.controller');
+const backupController = require('../controllers/public/backup.controller');
+const syncDatabase = require('../modules/sheetService');
 
 
 router.use(auth, license('INVENTORY'));
@@ -46,6 +48,9 @@ console.log({
 // SETTINGS
 router.get('/settings', settingsctrl.getSettings);
 router.post('/settings', settingsctrl.saveSettings);
+router.get('/status', backupController.getBackupStatusAlert);
+router.post('/toggle', backupController.toggleBackup);
+router.post('/sync-latest', syncDatabase.syncDatabaseOnly);
 
 // STOCK LOCATIONS
 router.get('/locations/next-code', locationCtrl.getNextLocationCode);

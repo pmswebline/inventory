@@ -3,7 +3,9 @@ const auth = require('../middlewares/auth.middleware');
 const license = require('../middlewares/license.middleware');
 const ctrl = require('../controllers/user/userManagement.controller');
 
+
 router.use(auth, license('ADMIN'));
+
 
 router.get('/:id/permissions', ctrl.getPermissions);
 router.put('/:id/permissionsupdate', ctrl.updatePermissions);
