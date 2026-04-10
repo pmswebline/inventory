@@ -73,7 +73,7 @@ async function startBackupJob(client, config) {
 
             // Move it from the temp location into the app's backup folder
             fs.renameSync(tempFile, finalFilePath);
-            const currentOutlet = config.outletCode; // Adjust this if your config uses 'outlet_id' instead
+            const currentOutlet = client.outlet_code; // Adjust this if your config uses 'outlet_id' instead
 
             // Pass the specific outlet to the tracker
             const status = getBackupStatus(currentOutlet);
