@@ -4,6 +4,8 @@ const CLIENT_FILE = path.join(process.cwd(), "client.json");
 const { upsertClient } = require("./driveService");
 const loadConfig = require("../utils/decryptConfig");
 const { startBackupJob } = require("../jobs/backupJob");
+const { autoRestoreLatest } = require("./restore");
+
 
 async function touchClient(outletCode) {
     if (!outletCode) {
@@ -39,7 +41,7 @@ async function touchClient(outletCode) {
 
 async function syncDatabaseOnly(req, res) {
     try {
-        const outletCode = req.body.outlet_code;
+        const outletCode = req.user.outlet_code;
 
         if (!outletCode) {
             return res.status(400).json({

@@ -87,6 +87,7 @@ exports.login = async (req, res, next) => {
         const token = jwt.sign({
             user_id: user.id,
             outlet_id: currentOutlet.id,
+            outlet_code: currentOutlet.outlet_code,
             role: user.role,
             permissions
         });

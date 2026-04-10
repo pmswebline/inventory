@@ -126,11 +126,11 @@ if (!fs.existsSync(licensePath)) {
         }
 
         const config = loadConfig();
-        console.log('✅ Database connected', config.db_password);
+        console.log('✅ Database connected');
         await waitForPostgres(config);
-        console.log('✅ Database connected', config.db_password);
+        console.log('✅ Database connected');
         await ensureDatabase(config);
-        console.log('✅ Database connected', config.db_password);
+        console.log('✅ Database connected');
         await propertyDb.authenticate();
 
         console.log('✅ Database connected');

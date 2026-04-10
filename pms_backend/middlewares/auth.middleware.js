@@ -7,5 +7,6 @@ module.exports = (req, res, next) => {
     const data = jwt.verify(token);
     req.user = data;
     req.outlet_id = data.outlet_id;
+    req.outlet_code = data.outlet_code;
     next();
 };

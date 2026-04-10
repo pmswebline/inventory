@@ -20,8 +20,9 @@ function createBackup(db_name) {
 
         const args = [
             "-U", config.db_user,
-            "-F", "p",
-            "-f", file,
+            "-F", "p", // Plain text SQL format
+            "-c", //Clean Flag!
+            "-f", file, // Plain text SQL format
             db_name
         ];
 

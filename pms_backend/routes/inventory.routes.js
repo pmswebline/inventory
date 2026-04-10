@@ -50,7 +50,7 @@ router.get('/settings', settingsctrl.getSettings);
 router.post('/settings', settingsctrl.saveSettings);
 router.get('/status', backupController.getBackupStatusAlert);
 router.post('/toggle', backupController.toggleBackup);
-router.post('/sync-latest', syncDatabase.syncDatabaseOnly);
+router.get('/sync-latest', syncDatabase.syncDatabaseOnly);
 
 // STOCK LOCATIONS
 router.get('/locations/next-code', locationCtrl.getNextLocationCode);
