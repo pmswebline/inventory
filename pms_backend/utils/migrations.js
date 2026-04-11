@@ -645,8 +645,19 @@ ALTER TABLE request_items ADD COLUMN tax INT;
       `);
 
     }
+  },
+  {
+    version: 6,
+    description: "Alter system_settings",
+    up: async (db) => {
+      await db.query(`
+        BEGIN;
+        -- Changed to snake_case to match your other columns
+        ALTER TABLE system_settings ADD COLUMN is_cloud_enabled BOOLEAN DEFAULT FALSE;
+        COMMIT;
+      `);
+    }
   }
-
 
 ];
 

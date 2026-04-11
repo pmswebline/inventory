@@ -15,6 +15,11 @@ module.exports = (sequelize, DataTypes) => {
             defaultValue: false
         },
 
+        is_cloud_enabled: {
+            type: DataTypes.BOOLEAN,
+            defaultValue: false
+        },
+
         damage_approval_required: {
             type: DataTypes.BOOLEAN,
             defaultValue: true

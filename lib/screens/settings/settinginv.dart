@@ -45,6 +45,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 setState(() => s.isCloudEnabled = newValue);
 
                 final success = await BackupService.toggleCloudSync(newValue);
+                ctrl.save(s);
 
                 if (mounted) {
                   if (success) {
@@ -76,13 +77,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'Enable Auto Reorder Alert',
               'Notify when stock falls below reorder level',
               s.autoReorder,
-              (v) => setState(() => s.autoReorder = v),
+              (v) => setState(() {
+                s.autoReorder = v;
+                ctrl.save(s);
+              }),
             ),
             _switchTile(
               'Allow Negative Stock',
               'Allow issue even if stock is insufficient',
               s.allowNegativeStock,
-              (v) => setState(() => s.allowNegativeStock = v),
+              (v) => setState(() {
+                s.allowNegativeStock = v;
+                ctrl.save(s);
+              }),
             ),
           ]),
           _section('Approval Rules', [
@@ -90,7 +97,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'Damage Approval Required',
               'Manager approval required for damage entry',
               s.damageApprovalRequired,
-              (v) => setState(() => s.damageApprovalRequired = v),
+              (v) => setState(() {
+                s.damageApprovalRequired = v;
+                ctrl.save(s);
+              }),
             ),
           ]),
           _section('Audit & Compliance', [
@@ -98,7 +108,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'Enable Audit Log',
               'Track all stock changes and edits',
               s.enableAuditLog,
-              (v) => setState(() => s.enableAuditLog = v),
+              (v) => setState(() {
+                s.enableAuditLog = v;
+                ctrl.save(s);
+              }),
             ),
           ]),
           _section('Printing', [
@@ -106,23 +119,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'Auto Print on Save',
               'Automatically print after save',
               s.autoPrintOnSave,
-              (v) => setState(() => s.autoPrintOnSave = v),
+              (v) => setState(() {
+                s.autoPrintOnSave = v;
+                ctrl.save(s);
+              }),
             ),
           ]),
-          const SizedBox(height: 20),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton.icon(
-              icon: const Icon(Icons.save),
-              label: const Text('Save Settings'),
-              onPressed: () async {
-                await ctrl.save(s);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Settings saved successfully')),
-                );
-              },
-            ),
-          ),
+          // const SizedBox(height: 20),
+          // Align(
+          //   alignment: Alignment.centerRight,
+          //   child: FilledButton.icon(
+          //     icon: const Icon(Icons.save),
+          //     label: const Text('Save Settings'),
+          //     onPressed: () async {
+          //       await ctrl.save(s);
+          //       ScaffoldMessenger.of(context).showSnackBar(
+          //         const SnackBar(content: Text('Settings saved successfully')),
+          //       );
+          //     },
+          //   ),
+          // ),
         ],
       ),
     );

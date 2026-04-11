@@ -22,7 +22,7 @@ class SystemSettings {
       damageApprovalRequired: json['damage_approval_required'] ?? true,
       enableAuditLog: json['enable_audit_log'] ?? true,
       autoPrintOnSave: json['auto_print_on_save'] ?? false,
-      isCloudEnabled: json['isCloudEnabled'] ?? false,
+      isCloudEnabled: json['is_cloud_enabled'] ?? false,
     );
   }
 
@@ -33,7 +33,7 @@ class SystemSettings {
       'damage_approval_required': damageApprovalRequired,
       'enable_audit_log': enableAuditLog,
       'auto_print_on_save': autoPrintOnSave,
-      'isCloudEnabled': isCloudEnabled
+      'is_cloud_enabled': isCloudEnabled
     };
   }
 }
