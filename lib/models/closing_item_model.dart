@@ -9,6 +9,7 @@ class ClosingItem {
   final double damage;
   final double returned;
   final double closing;
+  final double suppreturn;
 
   ClosingItem({
     required this.group,
@@ -21,6 +22,7 @@ class ClosingItem {
     required this.damage,
     required this.returned,
     required this.closing,
+    required this.suppreturn,
   });
 
   factory ClosingItem.fromJson(Map<String, dynamic> json) {
@@ -38,6 +40,7 @@ class ClosingItem {
       damage: toDouble(json['damage']),
       returned: toDouble(json['returned']),
       closing: toDouble(json['closing']),
+      suppreturn: toDouble(json['Suppreturn']),
     );
   }
 

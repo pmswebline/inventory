@@ -242,18 +242,21 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
         title: const Text('Request Item'),
         centerTitle: true,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            _headerCard(),
-            const SizedBox(height: 12),
-            _itemEntryCard(),
-            const SizedBox(height: 12),
-            Expanded(child: _tableCard()),
-            const SizedBox(height: 12),
-            _footerCard(),
-          ],
+      body: FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              _headerCard(),
+              const SizedBox(height: 12),
+              _itemEntryCard(),
+              const SizedBox(height: 12),
+              Expanded(child: _tableCard()),
+              const SizedBox(height: 12),
+              _footerCard(),
+            ],
+          ),
         ),
       ),
     );
@@ -766,6 +769,8 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
         child: TextField(
           controller: c,
           readOnly: readOnly,
+          textInputAction: TextInputAction.next,
+          onEditingComplete: _nextFocus,
           decoration: InputDecoration(labelText: l),
         ),
       );
@@ -775,10 +780,16 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
         child: TextField(
           controller: c,
           keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.next,
+          onEditingComplete: _nextFocus,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: InputDecoration(labelText: l),
         ),
       );
+
+  void _nextFocus() {
+    FocusScope.of(context).nextFocus();
+  }
 
   Widget _dropdown(
     String l,

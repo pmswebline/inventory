@@ -25,4 +25,29 @@ class DamageController extends ChangeNotifier {
     loading = false;
     notifyListeners();
   }
+
+  Future<List<dynamic>> listApprovals({
+    String? status,
+    DateTime? fromDate,
+    DateTime? toDate,
+  }) async {
+    final params = <String>[];
+    if (status != null && status.isNotEmpty) {
+      params.add('status=$status');
+    }
+    if (fromDate != null && toDate != null) {
+      params.add('from_date=${fromDate.toIso8601String()}');
+      params.add('to_date=${toDate.toIso8601String()}');
+    }
+    final query = params.isEmpty ? '' : '?${params.join('&')}';
+    final res = await ApiClient.get('/api/inventory/damage/approvals/list$query');
+    return res['data'];
+  }
+
+  Future<void> updateApproval(int id, String status) async {
+    await ApiClient.put(
+      '/api/inventory/damage/$id/approve',
+      {'approval_status': status},
+    );
+  }
 }

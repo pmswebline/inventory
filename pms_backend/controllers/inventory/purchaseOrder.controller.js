@@ -1,6 +1,11 @@
 const audit = require('../../services/audit.service');
 const { Op, Sequelize } = require('sequelize');
 
+const normalizeItemStatus = (status, fallback = 'OPEN') => {
+    const value = String(status || fallback).toUpperCase();
+    return ['OPEN', 'PARTIAL', 'CLOSED'].includes(value) ? value : fallback;
+};
+
 exports.createPurchaseOrder = async (req, res) => {
     const t = await req.propertyDb.transaction();
     try {
@@ -20,6 +25,7 @@ exports.createPurchaseOrder = async (req, res) => {
             po_date,
             total_amount: total,
             status: 'OPEN',
+            approval_status: 'PENDING',
             created_by: user_id
         }, { transaction: t });
 
@@ -35,7 +41,8 @@ exports.createPurchaseOrder = async (req, res) => {
                 rate: i.rate,
                 amount: i.qty * i.rate,
                 department: i.department,
-                tax: i.tax
+                tax: i.tax,
+                status: normalizeItemStatus(i.status, 'OPEN')
 
             }, { transaction: t });
         }
@@ -176,7 +183,10 @@ exports.getPoByDate = async (req, res) => {
             where: {
                 outlet_id,
                 po_date: date,
-                status: 'OPEN'
+                status: {
+                    [Op.ne]: 'CLOSED'
+                },
+                approval_status: 'APPROVED'
             },
             attributes: ['id', 'po_no']
         });
@@ -273,7 +283,8 @@ exports.modifyPurchaseOrder = async (req, res) => {
                 rate: i.rate,
                 // tax: i.tax,
                 amount: i.qty * i.rate,
-                department: i.department
+                department: i.department,
+                status: normalizeItemStatus(i.status, 'OPEN')
             }, { transaction: t });
         }
 
@@ -319,6 +330,7 @@ exports.listPurchaseOrders = async (req, res) => {
         const data = await req.propertyDb.models.purchase_orders.findAll({
             where: {
                 outlet_id: req.user.outlet_id,
+                approval_status: 'APPROVED',
                 status: {
                     [Op.ne]: 'CLOSED'
                 }
@@ -333,6 +345,84 @@ exports.listPurchaseOrders = async (req, res) => {
             success: false,
             message: err.message
         });
+    }
+};
+
+exports.listPurchaseOrdersForApproval = async (req, res) => {
+    try {
+        const outlet_id = req.user.outlet_id;
+        const { status, from_date, to_date } = req.query;
+
+        const where = { outlet_id };
+
+        if (status) {
+            where.approval_status = status.toUpperCase();
+        }
+
+        if (from_date && to_date) {
+            where.po_date = {
+                [Op.between]: [from_date, to_date]
+            };
+        }
+
+        const data = await req.propertyDb.models.purchase_orders.findAll({
+            where,
+            order: [['po_date', 'DESC']],
+            include: [
+                {
+                    model: req.propertyDb.models.purchase_order_items,
+                    as: 'items',
+                    include: [{
+                        model: req.propertyDb.models.item_master,
+                        as: 'item_master',
+                        attributes: ['item_name', 'unit']
+                    }]
+                }
+            ]
+        });
+
+        res.json({ success: true, data });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+};
+
+exports.updatePurchaseOrderApproval = async (req, res) => {
+    const t = await req.propertyDb.transaction();
+    try {
+        const { id } = req.params;
+        const { approval_status } = req.body;
+        const outlet_id = req.user.outlet_id;
+
+        const po = await req.propertyDb.models.purchase_orders.findOne({
+            where: { id, outlet_id }
+        });
+
+        if (!po) {
+            return res.status(404).json({ success: false, message: 'PO not found' });
+        }
+
+        const nextStatus = String(approval_status || '').toUpperCase();
+        if (!['APPROVED', 'REJECTED', 'PENDING'].includes(nextStatus)) {
+            return res.status(400).json({ success: false, message: 'Invalid approval status' });
+        }
+
+        await po.update({ approval_status: nextStatus }, { transaction: t });
+
+        await req.propertyDb.models.system_notifications.create({
+            outlet_id: req.user.outlet_id,
+            module: 'PURCHASE',
+            title: `PO ${nextStatus}`,
+            message: `PO #${po.id} ${nextStatus.toLowerCase()}`,
+            type: nextStatus === 'APPROVED' ? 'SUCCESS' : 'WARNING',
+            entity_id: po.id
+        }, { transaction: t });
+
+        await t.commit();
+        res.json({ success: true });
+    } catch (err) {
+        await t.rollback();
+        res.status(500).json({ success: false, message: err.message });
     }
 };
 

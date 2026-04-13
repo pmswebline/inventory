@@ -1,8 +1,10 @@
 exports.getNotifications = async (req, res) => {
     const outlet_id = req.user.outlet_id;
+    const includeRead = String(req.query.include_read || '').toLowerCase() === 'true' ||
+        String(req.query.include_read || '') === '1';
 
     const rows = await req.propertyDb.models.system_notifications.findAll({
-        where: { outlet_id },
+        where: includeRead ? { outlet_id } : { outlet_id, is_read: false },
         order: [['created_at', 'DESC']],
         limit: 20
     });

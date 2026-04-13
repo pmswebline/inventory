@@ -317,6 +317,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
         "Issue",
         "Damage",
         "Return",
+        "SuppReturn",
         "Closing",
         "Amount"
       ];
@@ -362,8 +363,9 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
         setCell(4, exc.DoubleCellValue(e.issue));
         setCell(5, exc.DoubleCellValue(e.damage));
         setCell(6, exc.DoubleCellValue(e.returned));
-        setCell(7, exc.DoubleCellValue(e.closing));
-        setCell(8, exc.DoubleCellValue(e.amount));
+        setCell(7, exc.DoubleCellValue(e.suppreturn));
+        setCell(8, exc.DoubleCellValue(e.closing));
+        setCell(9, exc.DoubleCellValue(e.amount));
 
         groupTotal += e.amount;
         row++;
@@ -371,7 +373,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
 
       // ---------- Group Total ----------
       final totalLabelCell = sheet
-          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 7, rowIndex: row));
+          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 8, rowIndex: row));
 
       totalLabelCell.value = exc.TextCellValue('Group Total');
       totalLabelCell.cellStyle = exc.CellStyle(
@@ -379,7 +381,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
       );
 
       final totalValueCell = sheet
-          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 8, rowIndex: row));
+          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 9, rowIndex: row));
 
       totalValueCell.value = exc.DoubleCellValue(groupTotal);
       totalValueCell.cellStyle = exc.CellStyle(
@@ -486,6 +488,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
                   "Issue",
                   "Damage",
                   "Return",
+                  "Supp Return",
                   "Closing",
                   "Amount"
                 ],
@@ -501,6 +504,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
                     e.issue.toString(),
                     e.damage.toString(),
                     e.returned.toString(),
+                    e.suppreturn.toString(),
                     e.closing.toString(),
                     e.amount.toStringAsFixed(2),
                   ];
@@ -621,6 +625,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
                   DataColumn(label: Text("Issue")),
                   DataColumn(label: Text("Damage")),
                   DataColumn(label: Text("Return")),
+                  DataColumn(label: Text("Supp Return")),
                   DataColumn(label: Text("Closing")),
                   DataColumn(label: Text("Amount")),
                 ],
@@ -634,6 +639,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
                       DataCell(Text(e.issue.toString())),
                       DataCell(Text(e.damage.toString())),
                       DataCell(Text(e.returned.toString())),
+                      DataCell(Text(e.suppreturn.toString())),
                       DataCell(Text(e.closing.toString())),
                       DataCell(Text(
                         e.amount.toStringAsFixed(2),

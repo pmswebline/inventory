@@ -15,6 +15,10 @@ module.exports = (sequelize, DataTypes) => {
             type: DataTypes.INTEGER,
             defaultValue: 0
         },
+        status: {
+            type: DataTypes.STRING,
+            defaultValue: 'OPEN'
+        },
 
     }, {
         tableName: 'purchase_order_items',
@@ -25,6 +29,10 @@ module.exports = (sequelize, DataTypes) => {
         purchase_item.belongsTo(models.purchase_orders, {
             foreignKey: 'po_id',
             as: 'purchase_order'
+        });
+        purchase_item.belongsTo(models.item_master, {
+            foreignKey: 'item_id',
+            as: 'item_master'
         });
     };
 

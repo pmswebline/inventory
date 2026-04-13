@@ -6,6 +6,10 @@ module.exports = (sequelize, DataTypes) => {
         request_date: DataTypes.DATEONLY,
         open_request_no: DataTypes.STRING,
         status: DataTypes.STRING,
+        approval_status: {
+            type: DataTypes.STRING,
+            defaultValue: 'PENDING'
+        },
         outlet_id: DataTypes.INTEGER,
         created_by: DataTypes.INTEGER
     }, {

@@ -41,7 +41,6 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
   StockLocationdata? _selectedDepartment;
   bool _isStockable = true;
   List<dynamic> poList = [];
-  String? _selectedStatus;
   @override
   void initState() {
     super.initState();
@@ -102,6 +101,35 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
   double get totalAmount => _items.fold(0, (s, e) => s + e.amount);
   double get totalGST => _items.fold(0, (s, e) => s + e.gst);
   double get netAmount => totalAmount + totalGST;
+  String get _documentStatus {
+    if (_items.isEmpty) return 'CLOSED';
+
+    final statuses = _items.map((e) => e.status.toUpperCase()).toList();
+
+    if (statuses.every((e) => e == 'CLOSED')) return 'CLOSED';
+    if (statuses.every((e) => e == 'OPEN')) return 'OPEN';
+    return 'PARTIAL';
+  }
+
+  void _updateItemStatus(int index, String status) {
+    final current = _items[index];
+
+    setState(() {
+      _items[index] = ReceiveItem(
+        itemId: current.itemId,
+        code: current.code,
+        name: current.name,
+        brand: current.brand,
+        unit: current.unit,
+        qty: current.qty,
+        rate: current.rate,
+        tax: current.tax,
+        expiryDate: current.expiryDate,
+        department: current.department,
+        status: status,
+      );
+    });
+  }
 
   // ================= ADD / MODIFY =================
   void _saveItem() {
@@ -154,6 +182,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
       tax: double.parse(_tax.text.isEmpty ? "0" : _tax.text),
       itemId: _selectedBrandItemId.toString(),
       department: !_isStockable ? _selectedDepartment!.id.toString() : "",
+      status: _editIndex == null ? 'CLOSED' : _items[_editIndex!].status,
     );
 
     setState(() {
@@ -174,14 +203,6 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
       );
       return;
     }
-    if (_selectedStatus == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Status is required')),
-      );
-
-      return;
-    }
-
     final nextNo = await requestCtrl.getNextRequestNo();
     final requestNo = nextNo;
     try {
@@ -192,9 +213,10 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
         supplierId: _supplierId!,
         receiptDate: _date,
         supplierBillNo: _supplierBill.text,
-        status: _selectedStatus ?? "",
+        status: _documentStatus,
         items: _items
             .map((e) => {
+                  "item_id": e.itemId,
                   "code": e.code,
                   "name": e.name,
                   "brand": e.brand,
@@ -202,7 +224,8 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                   "qty": e.qty,
                   "rate": e.rate,
                   "tax": e.tax,
-                  "expiry_date": DateFormat('yyyy-MM-dd').format(_expDate)
+                  "expiry_date": DateFormat('yyyy-MM-dd').format(_expDate),
+                  "status": e.status
                 })
             .toList(),
       );
@@ -239,6 +262,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                     "code": e.code,
                     "qty": e.qty,
                     "rate": e.rate,
+                    "status": "OPEN",
                   })
               .toList()
         };
@@ -348,7 +372,6 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
       _unit.clear();
       _editIndex = null;
       _items.clear();
-      _selectedStatus = null;
     });
     _loadNextGrn();
   }
@@ -424,6 +447,10 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                   _selectedSupplier =
                       selected.isNotEmpty ? selected.first.supplierName : null;
                   for (var i in po['items']) {
+                    if ((i['status'] ?? 'OPEN').toString().toUpperCase() ==
+                        'CLOSED') {
+                      continue;
+                    }
                     _items.add(
                       ReceiveItem(
                           code: i['item_code'],
@@ -436,7 +463,11 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                               ? double.parse(i['tax'].toString() ?? "0")
                               : 0,
                           itemId: i['item_id'].toString(),
-                          department: i['department']),
+                          department: i['department'],
+                          status: (i['status'] == null ||
+                                  i['status'].toString().toUpperCase() == 'OPEN')
+                              ? 'CLOSED'
+                              : i['status'].toString().toUpperCase()),
                     );
                   }
                 });
@@ -642,6 +673,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                   DataColumn(label: Text('Amount')),
                   DataColumn(label: Text('Supplier')),
                   DataColumn(label: Text('Department')),
+                  DataColumn(label: Text('Status')),
                   DataColumn(label: Text('Action')),
                 ],
                 rows: List.generate(_items.length, (i) {
@@ -675,7 +707,23 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                       DataCell(Text(r.qty.toString())),
                       DataCell(Text(r.amount.toString())),
                       DataCell(Text(_selectedSupplier ?? '')),
-                      DataCell(Text(depname ?? '')),
+                      DataCell(Text(depname)),
+                      DataCell(
+                        DropdownButton<String>(
+                          value: r.status,
+                          items: const ['OPEN', 'PARTIAL', 'CLOSED']
+                              .map((e) => DropdownMenuItem(
+                                    value: e,
+                                    child: Text(e),
+                                  ))
+                              .toList(),
+                          onChanged: (value) {
+                            if (value != null) {
+                              _updateItemStatus(i, value);
+                            }
+                          },
+                        ),
+                      ),
                       DataCell(Row(
                         children: [
                           IconButton(
@@ -706,20 +754,9 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
           _totalChip('GST', totalGST),
           _totalChip('Net', netAmount, highlight: true),
           const Spacer(),
-          DropdownButton<String>(
-            value: _selectedStatus,
-            hint: const Text("Select Status"),
-            items: ['OPEN', 'PARTIAL', 'CLOSED']
-                .map((e) => DropdownMenuItem(
-                      value: e,
-                      child: Text(e),
-                    ))
-                .toList(),
-            onChanged: (value) {
-              setState(() {
-                _selectedStatus = value;
-              });
-            },
+          Text(
+            'Document Status: $_documentStatus',
+            style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           const SizedBox(width: 12),
           FilledButton.icon(

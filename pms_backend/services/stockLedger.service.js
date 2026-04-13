@@ -49,9 +49,15 @@ exports.insertLedger = async ({
         !settings?.allow_negative_stock &&
         newBalance < 0
     ) {
+        const item = await db.models.item_master.findOne({
+            where: { outlet_id, item_code },
+            attributes: ['id', 'item_name', 'min_level'],
+            transaction
+        });
+
         throw {
             status: 400,
-            message: `Insufficient stock for item ${item_code}. Available: ${lastBalance}`
+            message: `Insufficient stock for item ${item.item_name}. Available: ${lastBalance}`
         };
     }
 

@@ -28,6 +28,8 @@ import '../inventory/purchaseorderinv.dart';
 import '../inventory/receiving.dart';
 import '../inventory/requestiteminv.dart';
 import '../inventory/returnissueitem.dart';
+import '../inventory/supplierreturn.dart';
+import '../inventory/approval_screen.dart';
 import '../inventory/suppliermaster.dart';
 import '../modify/purchase_modify.dart';
 import '../modify/receiving_modify.dart';
@@ -36,12 +38,14 @@ import '../modify/stock_out_modify.dart';
 import '../reports/closingreportinv.dart';
 import '../reports/damage_report_screen.dart';
 import '../reports/damagereportinv.dart';
+import '../reports/expiry_report_screen.dart';
 import '../reports/purchasereport.dart';
 import '../reports/request_report_screen.dart';
 import '../reports/stockbalance.dart';
 import '../reports/stockinreport.dart';
 import '../reports/stockoutreportfo.dart';
 import '../reports/supplierpayment.dart';
+import '../reports/supplier_return_report_screen.dart';
 import '../settings/helpinv.dart';
 import '../settings/numberingfo.dart';
 import '../settings/propertyinfoinv.dart';
@@ -764,6 +768,7 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
             'STOCK_IN',
             'STOCK_OUT',
             'RETURN',
+            'SUPPLIER_RETURN',
             'DAMAGE',
             'SUPPLIER_PAYMENT'
           ])) ...[
@@ -782,6 +787,13 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
                 MaterialPageRoute(builder: (_) => const RequestItemScreen()),
               );
             }),
+            _drawerItem(Icons.verified_outlined, 'Approvals',
+                permission: 'APPROVALS', onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ApprovalScreen()),
+              );
+            }),
             _drawerItem(Icons.download, 'Stock In (Receive)',
                 permission: 'STOCK_IN', onTap: () {
               Navigator.push(context,
@@ -798,6 +810,13 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
                   context,
                   MaterialPageRoute(
                       builder: (_) => const ReturnIssuedItemScreen()));
+            }),
+            _drawerItem(Icons.keyboard_return, 'Supplier Return',
+                permission: 'SUPPLIER_RETURN', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const SupplierReturnScreen()));
             }),
             _drawerItem(Icons.warning_amber, 'Damage Items',
                 permission: 'DAMAGE', onTap: () {
@@ -961,7 +980,8 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
             'PURCHASE_REPORT',
             'RETURN_REPORT',
             'REQUEST_REPORT',
-            'DAMAGE_REPORT'
+            'DAMAGE_REPORT',
+            'SUPPLIER_RETURN_REPORT'
           ])) ...[
             // ================= REPORTS =================
             _sectionTitle('Reports'),
@@ -1008,12 +1028,26 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
                   MaterialPageRoute(
                       builder: (_) => const RequestReportScreen()));
             }),
+            _drawerItem(Icons.event_busy, 'Expiry Report',
+                permission: 'REPORTS', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const ExpiryReportScreen()));
+            }),
             _drawerItem(Icons.warehouse, 'Damage Report',
                 permission: 'DAMAGE_REPORT', onTap: () {
               Navigator.push(
                   context,
                   MaterialPageRoute(
                       builder: (_) => const DamageReportSumScreen()));
+            }),
+            _drawerItem(Icons.keyboard_return, 'Supplier Return Report',
+                permission: 'SUPPLIER_RETURN_REPORT', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const SupplierReturnReportScreen()));
             }),
 
             const Divider(),

@@ -59,17 +59,25 @@ exports.createItem = async (req, res) => {
 };
 
 exports.canImportItems = async (req, res) => {
-    const outlet_id = req.user.outlet_id;
+    try {
+        const outlet_id = req.user.outlet_id;
 
-    const count = await req.propertyDb.models.item_master.count({
-        where: { outlet_id }
-    });
+        const [receiptCount, requestCount, issueCount] = await Promise.all([
+            req.propertyDb.models.goods_receipts.count({ where: { outlet_id } }),
+            req.propertyDb.models.request_headers.count({ where: { outlet_id } }),
+            req.propertyDb.models.issue_headers.count({ where: { outlet_id } })
+        ]);
 
-    res.json({
-        success: true,
-        canImport: count === 0
-    });
+        const totalRecords = receiptCount + requestCount + issueCount;
+        res.json({
+            success: true,
+            canImport: totalRecords === 0
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
 };
+
 exports.bulkImportItems = async (req, res) => {
     const t = await req.propertyDb.transaction();
 
@@ -78,11 +86,15 @@ exports.bulkImportItems = async (req, res) => {
         const items = req.body;
 
         // Check if items already exist
-        const count = await req.propertyDb.models.item_master.count({
-            where: { outlet_id }
-        });
+        const [receiptCount, requestCount, issueCount] = await Promise.all([
+            req.propertyDb.models.goods_receipts.count({ where: { outlet_id } }),
+            req.propertyDb.models.request_headers.count({ where: { outlet_id } }),
+            req.propertyDb.models.issue_headers.count({ where: { outlet_id } })
+        ]);
 
-        if (count > 0) {
+        const totalRecords = receiptCount + requestCount + issueCount;
+
+        if (totalRecords > 0) {
             return res.status(400).json({
                 success: false,
                 message: 'Import allowed only on first setup'

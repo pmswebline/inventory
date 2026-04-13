@@ -1,5 +1,28 @@
 const audit = require('../../services/audit.service');
 const { insertLedger } = require('../../services/stockLedger.service');
+
+const normalizeItemStatus = (status, fallback = 'CLOSED') => {
+    const value = String(status || fallback).toUpperCase();
+    return ['OPEN', 'PARTIAL', 'CLOSED'].includes(value) ? value : fallback;
+};
+
+const deriveHeaderStatus = (items = [], fallback = 'OPEN') => {
+    if (!items.length) {
+        return fallback;
+    }
+
+    const statuses = items.map((item) => normalizeItemStatus(item.status, fallback));
+
+    if (statuses.every((itemStatus) => itemStatus === 'CLOSED')) {
+        return 'CLOSED';
+    }
+
+    if (statuses.every((itemStatus) => itemStatus === 'OPEN')) {
+        return 'OPEN';
+    }
+
+    return 'PARTIAL';
+};
 exports.createIssue = async (req, res) => {
     const t = await req.propertyDb.transaction();
 
@@ -8,6 +31,7 @@ exports.createIssue = async (req, res) => {
         let total = 0;
         const outlet_id = req.user.outlet_id;
         const user_id = req.user.id;
+        const issueStatus = deriveHeaderStatus(items, 'CLOSED');
         const issue = await req.propertyDb.models.issue_headers.create({
             issue_no: header.issue_no,
             issue_date: header.issue_date,
@@ -17,7 +41,7 @@ exports.createIssue = async (req, res) => {
             open_request_no: header.open_request_no,
             outlet_id: outlet_id,
             created_by: user_id,
-            status: header.status
+            status: issueStatus
         }, { transaction: t });
 
         for (const row of items) {
@@ -31,7 +55,8 @@ exports.createIssue = async (req, res) => {
                 qty: row.qty,
                 rate: row.rate,
                 tax: row.tax,
-                amount
+                amount,
+                status: normalizeItemStatus(row.status, 'CLOSED')
             }, { transaction: t });
 
             // STOCK OUT
@@ -49,8 +74,32 @@ exports.createIssue = async (req, res) => {
 
         if (header.open_request_no) {
 
+            for (const row of items) {
+                await req.propertyDb.models.request_items.update(
+                    { status: normalizeItemStatus(row.status, 'CLOSED') },
+                    {
+                        where: {
+                            request_id: header.open_request_no,
+                            item_id: row.item_id
+                        },
+                        transaction: t
+                    }
+                );
+            }
+
+            const requestItems = await req.propertyDb.models.request_items.findAll({
+                where: { request_id: header.open_request_no },
+                attributes: ['status'],
+                transaction: t
+            });
+
+            const requestStatus = deriveHeaderStatus(
+                requestItems.map((item) => item.toJSON()),
+                'OPEN'
+            );
+
             await req.propertyDb.models.request_headers.update(
-                { status: header.status },
+                { status: requestStatus },
                 {
                     where: {
                         id: header.open_request_no,
@@ -352,7 +401,7 @@ exports.updateIssueItem = async (req, res) => {
     const t = await req.propertyDb.transaction();
 
     try {
-        const { qty, rate, tax } = req.body;
+        const { qty, rate, tax, status } = req.body;
         const item = await req.propertyDb.models.issue_items.findByPk(req.params.id);
 
         if (!item) {
@@ -366,7 +415,8 @@ exports.updateIssueItem = async (req, res) => {
             qty,
             rate,
             tax,
-            amount: qty * rate
+            amount: qty * rate,
+            status: normalizeItemStatus(status, item.status || 'CLOSED')
         }, { transaction: t });
 
         // STOCK ADJUSTMENT

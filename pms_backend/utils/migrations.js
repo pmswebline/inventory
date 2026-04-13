@@ -657,6 +657,94 @@ ALTER TABLE request_items ADD COLUMN tax INT;
         COMMIT;
       `);
     }
+  },
+  {
+    version: 7,
+    description: "Add item-level status tracking",
+    up: async (db) => {
+      await db.query(`
+        BEGIN;
+
+        ALTER TABLE purchase_order_items
+          ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'OPEN';
+
+        ALTER TABLE request_items
+          ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'OPEN';
+
+        ALTER TABLE goods_receipt_items
+          ADD COLUMN IF NOT EXISTS item_id INT REFERENCES item_master(id),
+          ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'CLOSED';
+
+        ALTER TABLE issue_items
+          ADD COLUMN IF NOT EXISTS item_code VARCHAR(30),
+          ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'CLOSED';
+
+        UPDATE purchase_order_items SET status = COALESCE(status, 'OPEN');
+        UPDATE request_items SET status = COALESCE(status, 'OPEN');
+        UPDATE goods_receipt_items SET status = COALESCE(status, 'CLOSED');
+        UPDATE issue_items SET status = COALESCE(status, 'CLOSED');
+
+        COMMIT;
+      `);
+    }
+  },
+  {
+    version: 8,
+    description: "Add approval status tracking",
+    up: async (db) => {
+      await db.query(`
+        BEGIN;
+
+        ALTER TABLE request_headers
+          ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20) DEFAULT 'PENDING';
+
+        ALTER TABLE purchase_orders
+          ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20) DEFAULT 'PENDING';
+
+        ALTER TABLE damage_headers
+          ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20) DEFAULT 'PENDING';
+
+        UPDATE request_headers SET approval_status = COALESCE(approval_status, 'PENDING');
+        UPDATE purchase_orders SET approval_status = COALESCE(approval_status, 'PENDING');
+        UPDATE damage_headers SET approval_status = COALESCE(approval_status, 'PENDING');
+
+        COMMIT;
+      `);
+    }
+  },
+  {
+    version: 9,
+    description: "Add supplier return tables",
+    up: async (db) => {
+      await db.query(`
+        BEGIN;
+
+        CREATE TABLE IF NOT EXISTS supplier_return_headers (
+          id SERIAL PRIMARY KEY,
+          return_no VARCHAR(30) UNIQUE NOT NULL,
+          grn_id INT NOT NULL REFERENCES goods_receipts(id),
+          supplier_id INT REFERENCES supplier_master(id),
+          return_date DATE NOT NULL,
+          outlet_id INT NOT NULL,
+          status VARCHAR(20) DEFAULT 'OPEN',
+          created_by INT REFERENCES users(id),
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS supplier_return_items (
+          id SERIAL PRIMARY KEY,
+          return_id INT NOT NULL REFERENCES supplier_return_headers(id) ON DELETE CASCADE,
+          grn_item_id INT NOT NULL REFERENCES goods_receipt_items(id),
+          item_id INT NOT NULL REFERENCES item_master(id),
+          item_code VARCHAR(30),
+          qty NUMERIC(12,2) NOT NULL CHECK (qty > 0),
+          rate NUMERIC(12,2) NOT NULL,
+          remarks TEXT
+        );
+
+        COMMIT;
+      `);
+    }
   }
 
 ];

@@ -8,6 +8,7 @@ const numberingCtrl = require('../controllers/inventory/numberingSettings.contro
 const issueCtrl = require('../controllers/inventory/issue.controller');
 const damageCtrl = require('../controllers/inventory/damage.controller');
 const returnCtrl = require('../controllers/inventory/return.controller');
+const supplierReturnCtrl = require('../controllers/inventory/supplierReturn.controller');
 const requestCtrl = require('../controllers/inventory/request.controller');
 const supplierCtrl = require('../controllers/supplier/supplierMaster.controller');
 const billCtrl = require('../controllers/supplier/supplierPayment.controller');
@@ -109,8 +110,10 @@ router.delete('/brands/:id', brandCtrl.delete);
 
 // DAMAGE
 router.get('/damage/next-no', damageCtrl.getNextDamageNo);
+router.get('/damage/approvals/list', damageCtrl.listDamageForApproval);
 router.post('/damage', damageCtrl.createDamage);
 router.get('/damage/:id', damageCtrl.getDamage);
+router.put('/damage/:id/approve', damageCtrl.updateDamageApproval);
 router.put('/damage/item/:id', damageCtrl.updateDamageItem);
 router.delete('/damage/item/:id', damageCtrl.deleteDamageItem);
 
@@ -124,12 +127,20 @@ router.put('/returns/item/:id', returnCtrl.updateReturnItem);
 router.delete('/returns/item/:id', returnCtrl.deleteReturnItem);
 router.put('/returns/:id/cancel', returnCtrl.cancelReturn);
 
+// SUPPLIER RETURNS
+router.get('/supplier-returns/grns', supplierReturnCtrl.getGrnsByDate);
+router.get('/supplier-returns/grn-items/:grnId', supplierReturnCtrl.getGrnItems);
+router.get('/supplier-returns/returned-sum/:grnItemId', supplierReturnCtrl.getSupplierReturnedQty);
+router.post('/supplier-returns', supplierReturnCtrl.saveSupplierReturn);
+
 // REQUESTS
 router.get('/requests/by-date', requestCtrl.getRequestsByDate);
 router.get('/requests/next-no', requestCtrl.getNextRequestNo);
+router.get('/requests/approvals/list', requestCtrl.listRequestsForApproval);
 router.post('/requests', requestCtrl.createRequest);
 router.get('/requests', requestCtrl.listRequests);
 router.get('/requests/:id', requestCtrl.getRequestDetails);
+router.put('/requests/:id/approve', requestCtrl.updateRequestApproval);
 router.put('/requests/:id/modify', requestCtrl.modifyRequest);
 router.put('/requests/:id/cancel', requestCtrl.cancelRequest);
 

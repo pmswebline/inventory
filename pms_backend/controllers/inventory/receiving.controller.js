@@ -1,5 +1,28 @@
 const audit = require('../../services/audit.service');
 const { insertLedger } = require('../../services/stockLedger.service');
+
+const normalizeItemStatus = (status, fallback = 'CLOSED') => {
+    const value = String(status || fallback).toUpperCase();
+    return ['OPEN', 'PARTIAL', 'CLOSED'].includes(value) ? value : fallback;
+};
+
+const deriveHeaderStatus = (items = [], fallback = 'OPEN') => {
+    if (!items.length) {
+        return fallback;
+    }
+
+    const statuses = items.map((item) => normalizeItemStatus(item.status, fallback));
+
+    if (statuses.every((itemStatus) => itemStatus === 'CLOSED')) {
+        return 'CLOSED';
+    }
+
+    if (statuses.every((itemStatus) => itemStatus === 'OPEN')) {
+        return 'OPEN';
+    }
+
+    return 'PARTIAL';
+};
 exports.createReceiving = async (req, res) => {
     const t = await req.propertyDb.transaction();
 
@@ -14,9 +37,10 @@ exports.createReceiving = async (req, res) => {
             supplier_id,
             receipt_date,
             supplier_bill_no,
-            status,
             items
         } = req.body;
+
+        const receiptStatus = deriveHeaderStatus(items, 'CLOSED');
 
         let total = 0, gst = 0;
 
@@ -39,7 +63,7 @@ exports.createReceiving = async (req, res) => {
             total_amount: total,
             total_gst: gst,
             net_amount: netAmount,
-            status,
+            status: receiptStatus,
             created_by: user_id
         }, { transaction: t });
 
@@ -47,6 +71,7 @@ exports.createReceiving = async (req, res) => {
         for (const i of items) {
             await req.propertyDb.models.goods_receipt_items.create({
                 grn_id: grn.id,
+                item_id: i.item_id,
                 item_code: i.code,
                 item_name: i.name,
                 brand: i.brand,
@@ -56,7 +81,8 @@ exports.createReceiving = async (req, res) => {
                 tax: i.tax,
                 amount: i.qty * i.rate,
                 gst_amount: (i.qty * i.rate) * i.tax / 100,
-                expiry_date: i.expiry_date
+                expiry_date: i.expiry_date,
+                status: normalizeItemStatus(i.status, 'CLOSED')
             }, { transaction: t });
 
             await insertLedger({
@@ -87,8 +113,32 @@ exports.createReceiving = async (req, res) => {
 
         if (po_no && po_no.toString().trim() !== '') {
 
+            for (const i of items) {
+                await req.propertyDb.models.purchase_order_items.update(
+                    { status: normalizeItemStatus(i.status, 'CLOSED') },
+                    {
+                        where: {
+                            po_id: po_no,
+                            item_id: i.item_id
+                        },
+                        transaction: t
+                    }
+                );
+            }
+
+            const poItems = await req.propertyDb.models.purchase_order_items.findAll({
+                where: { po_id: po_no },
+                attributes: ['status'],
+                transaction: t
+            });
+
+            const poStatus = deriveHeaderStatus(
+                poItems.map((item) => item.toJSON()),
+                'OPEN'
+            );
+
             await req.propertyDb.models.purchase_orders.update(
-                { status: status },
+                { status: poStatus },
                 {
                     where: {
                         id: po_no,
@@ -141,7 +191,7 @@ exports.updateReceivingItem = async (req, res) => {
     const t = await req.propertyDb.transaction();
 
     try {
-        const { qty, rate, tax, expiry_date } = req.body;
+        const { qty, rate, tax, expiry_date, status } = req.body;
 
         const item = await req.propertyDb.models.goods_receipt_items.findByPk(req.params.id);
 
@@ -158,7 +208,8 @@ exports.updateReceivingItem = async (req, res) => {
             tax,
             amount: qty * rate,
             gst_amount: (qty * rate) * tax / 100,
-            expiry_date
+            expiry_date,
+            status: normalizeItemStatus(status, item.status || 'CLOSED')
         }, { transaction: t });
 
         // STOCK LEDGER ADJUSTMENT

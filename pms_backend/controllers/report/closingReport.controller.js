@@ -53,7 +53,14 @@ exports.getClosingReport = async (req, res) => {
           CASE WHEN sl.txn_date BETWEEN :startDate AND :endDate
                AND sl.txn_type = 'DAMAGE'
                THEN sl.qty_out ELSE 0 END
-        ),0) AS "damage"
+        ),0) AS "damage",
+
+  COALESCE(SUM(
+          CASE WHEN sl.txn_date BETWEEN :startDate AND :endDate
+               AND sl.txn_type = 'SUPPLIER_RETURN'
+               THEN sl.qty_out ELSE 0 END
+        ),0) AS "Suppreturn"
+
 
       FROM item_master im
       LEFT JOIN stock_ledger sl
@@ -84,7 +91,8 @@ exports.getClosingReport = async (req, res) => {
         + Number(r.receive)
         + Number(r.returned)
         - Number(r.issue)
-        - Number(r.damage);
+        - Number(r.damage)
+        - Number(r.Suppreturn);
 
       return {
         ...r,

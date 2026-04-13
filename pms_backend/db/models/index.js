@@ -57,6 +57,13 @@ propertyDb.models.goods_receipts =
 propertyDb.models.goods_receipt_items =
     require('../../models/property/goodsReceiptItem.model')(propertyDb, DataTypes);
 
+// SUPPLIER RETURNS
+propertyDb.models.supplier_return_headers =
+    require('../../models/property/supplierReturnHeader.model')(propertyDb, DataTypes);
+
+propertyDb.models.supplier_return_items =
+    require('../../models/property/supplierReturnItem.model')(propertyDb, DataTypes);
+
 // SUPPLIER
 propertyDb.models.supplier_master =
     require('../../models/property/supplierMaster.model')(propertyDb, DataTypes);

@@ -7,6 +7,10 @@ module.exports = (sequelize, DataTypes) => {
         po_date: DataTypes.DATEONLY,
         total_amount: DataTypes.DECIMAL(12, 2),
         status: DataTypes.STRING,
+        approval_status: {
+            type: DataTypes.STRING,
+            defaultValue: 'PENDING'
+        },
         created_by: DataTypes.INTEGER
     }, {
         tableName: 'purchase_orders',

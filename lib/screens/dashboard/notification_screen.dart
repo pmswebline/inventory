@@ -37,6 +37,17 @@ class _NotificationScreenState extends State<NotificationScreen> {
     await ApiClient.put('/api/notifications/$id/read', {});
   }
 
+  Future<void> dismissNotification(int index) async {
+    final n = notifications[index];
+    if (!n.isRead) {
+      await markRead(n.id);
+    }
+
+    setState(() {
+      notifications.removeAt(index);
+    });
+  }
+
   Color typeColor(String type) {
     switch (type) {
       case "WARNING":
@@ -67,20 +78,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
                   return InkWell(
                     onTap: () async {
-                      if (!n.isRead) {
-                        await markRead(n.id);
-                      }
-
-                      setState(() {
-                        notifications[index] = AppNotification(
-                          id: n.id,
-                          title: n.title,
-                          message: n.message,
-                          type: n.type,
-                          isRead: true,
-                          createdAt: n.createdAt,
-                        );
-                      });
+                      await dismissNotification(index);
                     },
                     child: Container(
                       margin: const EdgeInsets.symmetric(
@@ -135,6 +133,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                 Text(
                                   n.message,
                                   style: const TextStyle(color: Colors.black87),
+                                ),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton(
+                                    onPressed: () => dismissNotification(index),
+                                    child: const Text('Dismiss'),
+                                  ),
                                 ),
                               ],
                             ),

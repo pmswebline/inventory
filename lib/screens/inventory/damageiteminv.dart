@@ -241,18 +241,21 @@ class _DamageItemScreenState extends State<DamageItemScreen> {
         title: const Text('Damage Items'),
         centerTitle: true,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            _headerCard(),
-            const SizedBox(height: 12),
-            _itemEntryCard(),
-            const SizedBox(height: 12),
-            Expanded(child: _tableCard()),
-            const SizedBox(height: 12),
-            _footerCard(),
-          ],
+      body: FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              _headerCard(),
+              const SizedBox(height: 12),
+              _itemEntryCard(),
+              const SizedBox(height: 12),
+              Expanded(child: _tableCard()),
+              const SizedBox(height: 12),
+              _footerCard(),
+            ],
+          ),
         ),
       ),
     );
@@ -544,12 +547,14 @@ class _DamageItemScreenState extends State<DamageItemScreen> {
       child: TextField(
         controller: _qty,
         keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.next,
         inputFormatters: [
           FilteringTextInputFormatter.allow(
             RegExp(r'^\d*\.?\d{0,2}'),
           ),
         ],
         decoration: const InputDecoration(labelText: 'Qty Issued'),
+        onEditingComplete: _nextFocus,
         onChanged: (val) {
           if (val.isEmpty) {
             setState(() => _remainingStock = _availableStock);
@@ -701,6 +706,8 @@ class _DamageItemScreenState extends State<DamageItemScreen> {
         child: TextField(
           controller: c,
           readOnly: readOnly,
+          textInputAction: TextInputAction.next,
+          onEditingComplete: _nextFocus,
           decoration: InputDecoration(labelText: l),
         ),
       );
@@ -710,10 +717,16 @@ class _DamageItemScreenState extends State<DamageItemScreen> {
         child: TextField(
           controller: c,
           keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.next,
+          onEditingComplete: _nextFocus,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: InputDecoration(labelText: l),
         ),
       );
+
+  void _nextFocus() {
+    FocusScope.of(context).nextFocus();
+  }
 
   Widget _dateField() {
     return SizedBox(

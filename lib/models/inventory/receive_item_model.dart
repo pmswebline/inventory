@@ -9,6 +9,7 @@ class ReceiveItem {
   final double tax;
   final DateTime? expiryDate;
   final String? department;
+  final String status;
 
   ReceiveItem(
       {required this.itemId,
@@ -20,7 +21,8 @@ class ReceiveItem {
       required this.rate,
       required this.tax,
       this.expiryDate,
-      required this.department});
+      required this.department,
+      this.status = 'CLOSED'});
 
   double get amount => qty * rate;
   double get gst => amount * tax / 100;
@@ -35,6 +37,7 @@ class ReceiveItem {
         'rate': rate,
         'tax': tax,
         'expiry_date': expiryDate?.toIso8601String(),
-        'department': department
+        'department': department,
+        'status': status
       };
 }

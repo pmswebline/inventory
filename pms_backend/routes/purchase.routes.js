@@ -7,6 +7,7 @@ router.use(auth, license('PURCHASE'));
 
 router.post('/', ctrl.createPurchaseOrder);
 router.get('/', ctrl.listPurchaseOrders);
+router.get('/approvals/list', ctrl.listPurchaseOrdersForApproval);
 router.get('/by-date', ctrl.getPoByDate);
 router.get('/:id/print', ctrl.getPurchaseOrderForPrint);
 router.get('/:id/details', ctrl.getPurchaseOrderDetails);
@@ -14,6 +15,7 @@ router.put('/:id/modify', ctrl.modifyPurchaseOrder);
 router.get('/:id', ctrl.getPurchaseOrder);
 router.put('/:id', ctrl.updatePurchaseOrder);
 router.post('/:id/close', ctrl.closePurchaseOrder);
+router.put('/:id/approve', ctrl.updatePurchaseOrderApproval);
 
 // router.post('/:id/cancel', ctrl.cancelPurchaseOrder);
 

@@ -30,9 +30,11 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     /// ================= INVENTORY TRANSACTIONS =================
     Permission1('ITEM_REQUEST', 'Item Request'),
     Permission1('PURCHASE_ORDER', 'Purchase Order'),
+    Permission1('APPROVALS', 'Approvals'),
     Permission1('STOCK_IN', 'Stock In (Receiving)'),
     Permission1('STOCK_OUT', 'Stock Out (Issue)'),
     Permission1('RETURN', 'Return Items'),
+    Permission1('SUPPLIER_RETURN', 'Supplier Return'),
     Permission1('DAMAGE', 'Damage Items'),
     Permission1('SUPPLIER_PAYMENT', 'Supplier Payment'),
 
@@ -62,6 +64,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     Permission1('RETURN_REPORT', 'Return Report'),
     Permission1('REQUEST_REPORT', 'Request Report'),
     Permission1('DAMAGE_REPORT', 'Damage Report'),
+    Permission1('SUPPLIER_RETURN_REPORT', 'Supplier Return Report'),
 
     /// ================= ADMIN =================
     Permission1('USER_MANAGEMENT', 'User Management'),

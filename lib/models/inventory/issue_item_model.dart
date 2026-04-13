@@ -7,6 +7,7 @@ class IssueItem {
   final double rate;
   final double tax;
   final String type;
+  final String status;
 
   IssueItem({
     required this.itemId,
@@ -17,6 +18,7 @@ class IssueItem {
     required this.rate,
     required this.tax,
     required this.type,
+    this.status = 'CLOSED',
   });
 
   double get amount => qty * rate;
@@ -32,6 +34,7 @@ class IssueItem {
       'rate': rate,
       'tax': tax,
       'type': type,
+      'status': status,
     };
   }
 }

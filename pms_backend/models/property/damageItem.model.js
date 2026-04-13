@@ -20,6 +20,10 @@ module.exports = (sequelize, DataTypes) => {
             foreignKey: 'item_id',
             as: 'item'
         });
+        DamageItem.belongsTo(models.item_master, {
+            foreignKey: 'item_id',
+            as: 'item_master'
+        });
     };
 
     return DamageItem;

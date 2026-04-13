@@ -47,7 +47,6 @@ class _IssueScreenState extends State<IssueScreen> {
   final _tax = TextEditingController();
   int? _editIndex;
   final List<IssueItem> _items = [];
-  String? _selectedStatus;
   final issueTypes = ['Internal', 'Guest', 'Damage'];
   final requestCtrl = RequestController();
   List<dynamic> requestList = [];
@@ -60,6 +59,34 @@ class _IssueScreenState extends State<IssueScreen> {
   double get totalGST => _items.fold(0, (s, e) => s + e.gst);
 
   double get netAmount => totalAmount + totalGST;
+  String get _documentStatus {
+    if (_items.isEmpty) return 'CLOSED';
+
+    final statuses = _items.map((e) => e.status.toUpperCase()).toList();
+
+    if (statuses.every((e) => e == 'CLOSED')) return 'CLOSED';
+    if (statuses.every((e) => e == 'OPEN')) return 'OPEN';
+    return 'PARTIAL';
+  }
+
+  void _updateItemStatus(int index, String status) {
+    final current = _items[index];
+
+    setState(() {
+      _items[index] = IssueItem(
+        itemId: current.itemId,
+        itemCode: current.itemCode,
+        itemName: current.itemName,
+        unit: current.unit,
+        qty: current.qty,
+        rate: current.rate,
+        tax: current.tax,
+        type: current.type,
+        status: status,
+      );
+    });
+  }
+
   void _saveItem() {
     if (_selectedItem == null || _qty.text.isEmpty) return;
 
@@ -108,6 +135,7 @@ class _IssueScreenState extends State<IssueScreen> {
       rate: rate,
       tax: tax,
       type: _issueType ?? '',
+      status: _editIndex == null ? 'CLOSED' : _items[_editIndex!].status,
     );
 
     setState(() {
@@ -179,7 +207,6 @@ class _IssueScreenState extends State<IssueScreen> {
       _unit.clear();
       _editIndex = null;
       _items.clear();
-      _selectedStatus == null;
     });
     _loadNextGrn();
     _loadRequests();
@@ -227,27 +254,30 @@ class _IssueScreenState extends State<IssueScreen> {
           title: const Text('Issue Details'),
           centerTitle: true,
         ),
-        body: AnimatedBuilder(
-            animation: ctrl,
-            builder: (_, __) {
-              if (ctrl.loading) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              return Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    _headerCard(),
-                    const SizedBox(height: 12),
-                    _itemEntryCard(),
-                    const SizedBox(height: 12),
-                    Expanded(child: _tableCard()),
-                    const SizedBox(height: 12),
-                    _footerCard(),
-                  ],
-                ),
-              );
-            }));
+        body: FocusTraversalGroup(
+          policy: OrderedTraversalPolicy(),
+          child: AnimatedBuilder(
+              animation: ctrl,
+              builder: (_, __) {
+                if (ctrl.loading) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                return Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      _headerCard(),
+                      const SizedBox(height: 12),
+                      _itemEntryCard(),
+                      const SizedBox(height: 12),
+                      Expanded(child: _tableCard()),
+                      const SizedBox(height: 12),
+                      _footerCard(),
+                    ],
+                  ),
+                );
+              }),
+        ));
   }
 
   // ================= HEADER =================
@@ -311,6 +341,10 @@ class _IssueScreenState extends State<IssueScreen> {
                   // }
 
                   for (var i in request['items']) {
+                    if ((i['status'] ?? 'OPEN').toString().toUpperCase() ==
+                        'CLOSED') {
+                      continue;
+                    }
                     _items.add(
                       IssueItem(
                         itemId: i['item_id'],
@@ -323,6 +357,10 @@ class _IssueScreenState extends State<IssueScreen> {
                             ? double.parse(i['tax'].toString() ?? "0")
                             : 0,
                         type: _issueType ?? '',
+                        status: (i['status'] == null ||
+                                i['status'].toString().toUpperCase() == 'OPEN')
+                            ? 'CLOSED'
+                            : i['status'].toString().toUpperCase(),
                       ),
                     );
                   }
@@ -463,12 +501,14 @@ class _IssueScreenState extends State<IssueScreen> {
       child: TextField(
         controller: _qty,
         keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.next,
         inputFormatters: [
           FilteringTextInputFormatter.allow(
             RegExp(r'^\d*\.?\d{0,2}'),
           ),
         ],
         decoration: const InputDecoration(labelText: 'Qty Issued'),
+        onEditingComplete: _nextFocus,
         onChanged: (val) {
           if (val.isEmpty) {
             setState(() => _remainingStock = _availableStock);
@@ -528,6 +568,7 @@ class _IssueScreenState extends State<IssueScreen> {
                   DataColumn(label: Text('Amount')),
                   DataColumn(label: Text('Code')),
                   DataColumn(label: Text('Type')),
+                  DataColumn(label: Text('Status')),
                   DataColumn(label: Text('Action')),
                 ],
                 rows: List.generate(_items.length, (i) {
@@ -545,6 +586,22 @@ class _IssueScreenState extends State<IssueScreen> {
                       DataCell(Text(r.amount.toStringAsFixed(2))),
                       DataCell(Text(r.itemCode)),
                       DataCell(Text(r.type)),
+                      DataCell(
+                        DropdownButton<String>(
+                          value: r.status,
+                          items: const ['OPEN', 'PARTIAL', 'CLOSED']
+                              .map((e) => DropdownMenuItem(
+                                    value: e,
+                                    child: Text(e),
+                                  ))
+                              .toList(),
+                          onChanged: (value) {
+                            if (value != null) {
+                              _updateItemStatus(i, value);
+                            }
+                          },
+                        ),
+                      ),
                       DataCell(Row(
                         children: [
                           IconButton(
@@ -575,20 +632,9 @@ class _IssueScreenState extends State<IssueScreen> {
           _totalChip('GST', totalGST),
           _totalChip('Net', netAmount, highlight: true),
           const Spacer(),
-          DropdownButton<String>(
-            value: _selectedStatus,
-            hint: const Text("Select Status"),
-            items: ['OPEN', 'PARTIAL', 'CLOSED']
-                .map((e) => DropdownMenuItem(
-                      value: e,
-                      child: Text(e),
-                    ))
-                .toList(),
-            onChanged: (value) {
-              setState(() {
-                _selectedStatus = value;
-              });
-            },
+          Text(
+            'Document Status: $_documentStatus',
+            style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           const SizedBox(width: 12),
           FilledButton.icon(
@@ -622,11 +668,6 @@ class _IssueScreenState extends State<IssueScreen> {
       return;
     }
 
-    if (_selectedStatus == null) {
-      _showMessage("Status required");
-      return;
-    }
-
     try {
       final header = {
         "issue_no": _indentNo.text,
@@ -635,7 +676,7 @@ class _IssueScreenState extends State<IssueScreen> {
         "indent_no": _indentNo.text,
         "issue_type": _issueType,
         "open_request_no": _selectedRequestId,
-        "status": _selectedStatus
+        "status": _documentStatus
       };
 
       final itemsPayload = _items.map((e) {
@@ -645,6 +686,7 @@ class _IssueScreenState extends State<IssueScreen> {
           "qty": e.qty,
           "rate": e.rate,
           "tax": e.tax,
+          "status": e.status,
         };
       }).toList();
 
@@ -652,8 +694,6 @@ class _IssueScreenState extends State<IssueScreen> {
         "header": header,
         "items": itemsPayload,
       });
-
-      _showMessage("Issue saved successfully");
 
       _showMessage("Issue saved successfully");
 
@@ -680,7 +720,6 @@ class _IssueScreenState extends State<IssueScreen> {
       }
 
       _finalclearItem();
-      _finalclearItem();
     } catch (e) {
       _showMessage(e.toString());
     }
@@ -690,6 +729,10 @@ class _IssueScreenState extends State<IssueScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(msg)),
     );
+  }
+
+  void _nextFocus() {
+    FocusScope.of(context).nextFocus();
   }
 
   // ================= COMMON UI =================
@@ -718,6 +761,8 @@ class _IssueScreenState extends State<IssueScreen> {
         width: 200,
         child: TextField(
           controller: c,
+          textInputAction: TextInputAction.next,
+          onEditingComplete: _nextFocus,
           decoration: InputDecoration(labelText: l),
         ),
       );
@@ -727,6 +772,8 @@ class _IssueScreenState extends State<IssueScreen> {
         child: TextField(
           controller: c,
           keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.next,
+          onEditingComplete: _nextFocus,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: InputDecoration(labelText: l),
         ),
@@ -854,7 +901,7 @@ class _IssueScreenState extends State<IssueScreen> {
                 children: [
                   pw.Text("Issue Type: ${_issueType ?? ''}"),
                   pw.Text("Request ID: ${_selectedRequestId ?? ''}"),
-                  pw.Text("Status: ${_selectedStatus ?? ''}"),
+                  pw.Text("Status: $_documentStatus"),
                 ],
               ),
             ],

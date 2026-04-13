@@ -1,6 +1,11 @@
 const audit = require('../../services/audit.service');
 const { Op } = require('sequelize');
 
+const normalizeItemStatus = (status, fallback = 'OPEN') => {
+    const value = String(status || fallback).toUpperCase();
+    return ['OPEN', 'PARTIAL', 'CLOSED'].includes(value) ? value : fallback;
+};
+
 exports.createRequest = async (req, res) => {
     const t = await req.propertyDb.transaction();
     try {
@@ -22,6 +27,7 @@ exports.createRequest = async (req, res) => {
             request_date,
             open_request_no,
             status,
+            approval_status: 'PENDING',
             outlet_id,
             created_by: user_id
         }, { transaction: t });
@@ -34,7 +40,8 @@ exports.createRequest = async (req, res) => {
                 item_code: it.code,
                 qty: it.qty,
                 rate: it.rate,
-                tax: it.tax
+                tax: it.tax,
+                status: normalizeItemStatus(it.status, 'OPEN')
             }, { transaction: t });
         }
 
@@ -239,6 +246,7 @@ exports.listRequests = async (req, res) => {
         const data = await req.propertyDb.models.request_headers.findAll({
             where: {
                 outlet_id: req.user.outlet_id,
+                approval_status: 'APPROVED',
                 status: {
                     [Op.ne]: 'CLOSED'
                 }
@@ -254,6 +262,84 @@ exports.listRequests = async (req, res) => {
             success: false,
             message: err.message
         });
+    }
+};
+
+exports.listRequestsForApproval = async (req, res) => {
+    try {
+        const outlet_id = req.user.outlet_id;
+        const { status, from_date, to_date } = req.query;
+
+        const where = { outlet_id };
+
+        if (status) {
+            where.approval_status = status.toUpperCase();
+        }
+
+        if (from_date && to_date) {
+            where.request_date = {
+                [Op.between]: [from_date, to_date]
+            };
+        }
+
+        const data = await req.propertyDb.models.request_headers.findAll({
+            where,
+            order: [['request_date', 'DESC']],
+            include: [
+                {
+                    model: req.propertyDb.models.request_items,
+                    as: 'items',
+                    include: [{
+                        model: req.propertyDb.models.item_master,
+                        as: 'item_master',
+                        attributes: ['item_name', 'unit']
+                    }]
+                }
+            ]
+        });
+
+        res.json({ success: true, data });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+};
+
+exports.updateRequestApproval = async (req, res) => {
+    const t = await req.propertyDb.transaction();
+    try {
+        const { id } = req.params;
+        const { approval_status } = req.body;
+        const outlet_id = req.user.outlet_id;
+
+        const header = await req.propertyDb.models.request_headers.findOne({
+            where: { id, outlet_id }
+        });
+
+        if (!header) {
+            return res.status(404).json({ success: false, message: 'Request not found' });
+        }
+
+        const nextStatus = String(approval_status || '').toUpperCase();
+        if (!['APPROVED', 'REJECTED', 'PENDING'].includes(nextStatus)) {
+            return res.status(400).json({ success: false, message: 'Invalid approval status' });
+        }
+
+        await header.update({ approval_status: nextStatus }, { transaction: t });
+
+        await req.propertyDb.models.system_notifications.create({
+            outlet_id: req.user.outlet_id,
+            module: 'REQUEST',
+            title: `Request ${nextStatus}`,
+            message: `Request #${header.id} ${nextStatus.toLowerCase()}`,
+            type: nextStatus === 'APPROVED' ? 'SUCCESS' : 'WARNING',
+            entity_id: header.id
+        }, { transaction: t });
+
+        await t.commit();
+        res.json({ success: true });
+    } catch (err) {
+        await t.rollback();
+        res.status(500).json({ success: false, message: err.message });
     }
 };
 
@@ -351,7 +437,8 @@ exports.modifyRequest = async (req, res) => {
             await req.propertyDb.models.request_items.update(
                 {
                     qty: item.qty,
-                    rate: item.rate
+                    rate: item.rate,
+                    status: normalizeItemStatus(item.status, 'OPEN')
                 },
                 {
                     where: { id: item.id },

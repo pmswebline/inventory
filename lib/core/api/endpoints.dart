@@ -41,6 +41,7 @@ class ApiEndpoints {
   static const damage = '/api/inventory/damage';
 
   static const returns = '/api/inventory/returns';
+  static const supplierReturns = '/api/inventory/supplier-returns';
 
   static const closingReport = '/api/reports/closing';
 
@@ -59,6 +60,8 @@ class ApiEndpoints {
   static const stockInReport = '/api/reports/stock-in';
 
   static const stockOutReport = '/api/reports/stock-out';
+  static const expiryReport = '/api/reports/expiry';
+  static const supplierReturnReport = '/api/reports/supplier-return';
 
   static const supplierBills = '/api/suppliers/bills/list';
 

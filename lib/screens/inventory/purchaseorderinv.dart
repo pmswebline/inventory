@@ -279,18 +279,21 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
         title: const Text('Purchase Order'),
         centerTitle: true,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            _headerCard(),
-            const SizedBox(height: 12),
-            _itemEntryCard(),
-            const SizedBox(height: 12),
-            Expanded(child: _itemsTableCard()),
-            const SizedBox(height: 12),
-            _footerCard(),
-          ],
+      body: FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              _headerCard(),
+              const SizedBox(height: 12),
+              _itemEntryCard(),
+              const SizedBox(height: 12),
+              Expanded(child: _itemsTableCard()),
+              const SizedBox(height: 12),
+              _footerCard(),
+            ],
+          ),
         ),
       ),
     );
@@ -585,6 +588,8 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
         child: TextField(
           controller: c,
           readOnly: readOnly,
+          textInputAction: TextInputAction.next,
+          onEditingComplete: _nextFocus,
           decoration: InputDecoration(labelText: l),
         ),
       );
@@ -594,6 +599,8 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
         child: TextField(
           controller: c,
           keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.next,
+          onEditingComplete: _nextFocus,
           inputFormatters: [
             FilteringTextInputFormatter.allow(
               RegExp(r'^\d*\.?\d{0,2}'),
@@ -602,6 +609,10 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
           decoration: InputDecoration(labelText: l),
         ),
       );
+
+  void _nextFocus() {
+    FocusScope.of(context).nextFocus();
+  }
 
   Future<pw.MemoryImage?> _loadLogoFromUrl(String url) async {
     try {
