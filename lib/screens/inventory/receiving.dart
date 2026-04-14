@@ -41,11 +41,63 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
   StockLocationdata? _selectedDepartment;
   bool _isStockable = true;
   List<dynamic> poList = [];
+
+  // NEW: State variable to prevent double-submits
+  bool _isSaving = false;
+
+  // NEW: ================= FOCUS NODES =================
+  final FocusNode _dateFocus = FocusNode();
+  final FocusNode _poFocus = FocusNode();
+  final FocusNode _supplierFocus = FocusNode();
+  final FocusNode _billFocus = FocusNode();
+
+  final FocusNode _itemCodeFocus = FocusNode();
+  final FocusNode _itemNameFocus = FocusNode();
+  final FocusNode _brandFocus = FocusNode();
+  final FocusNode _qtyFocus = FocusNode();
+  final FocusNode _rateFocus = FocusNode();
+  final FocusNode _taxFocus = FocusNode();
+  final FocusNode _expDateFocus = FocusNode();
+  final FocusNode _departmentFocus = FocusNode();
+  final FocusNode _addBtnFocus = FocusNode();
+  final FocusNode _saveBtnFocus = FocusNode();
+
+  // NEW: GlobalKeys to control the DropdownSearch widgets programmatically
+  final GlobalKey<DropdownSearchState<int>> _supplierSearchKey =
+      GlobalKey<DropdownSearchState<int>>();
+  final GlobalKey<DropdownSearchState<String>> _itemSearchKey =
+      GlobalKey<DropdownSearchState<String>>();
+
   @override
   void initState() {
     super.initState();
     _loadInitialData();
     _loadNextGrn();
+
+    // NEW: Auto-focus the Date field when screen loads
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _dateFocus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    // NEW: Always dispose FocusNodes to prevent memory leaks
+    _dateFocus.dispose();
+    _poFocus.dispose();
+    _supplierFocus.dispose();
+    _billFocus.dispose();
+    _itemCodeFocus.dispose();
+    _itemNameFocus.dispose();
+    _brandFocus.dispose();
+    _qtyFocus.dispose();
+    _rateFocus.dispose();
+    _taxFocus.dispose();
+    _expDateFocus.dispose();
+    _departmentFocus.dispose();
+    _addBtnFocus.dispose();
+    _saveBtnFocus.dispose();
+    super.dispose();
   }
 
   Future<void> _loadInitialData() async {
@@ -65,7 +117,6 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
     try {
       final res = await ApiClient.get(
           "/api/receiving/next-grn?date=${_date.toIso8601String()}");
-
       if (res['success']) {
         _sno.text = res['data']['number'];
       }
@@ -101,11 +152,11 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
   double get totalAmount => _items.fold(0, (s, e) => s + e.amount);
   double get totalGST => _items.fold(0, (s, e) => s + e.gst);
   double get netAmount => totalAmount + totalGST;
+
   String get _documentStatus {
     if (_items.isEmpty) return 'CLOSED';
 
     final statuses = _items.map((e) => e.status.toUpperCase()).toList();
-
     if (statuses.every((e) => e == 'CLOSED')) return 'CLOSED';
     if (statuses.every((e) => e == 'OPEN')) return 'OPEN';
     return 'PARTIAL';
@@ -113,7 +164,6 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
 
   void _updateItemStatus(int index, String status) {
     final current = _items[index];
-
     setState(() {
       _items[index] = ReceiveItem(
         itemId: current.itemId,
@@ -132,16 +182,17 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
   }
 
   // ================= ADD / MODIFY =================
-  void _saveItem() {
-    if (_qty.text.isEmpty) return;
+  Future<void> _saveItem() async {
+    if (_qty.text.isEmpty || (double.parse(_qty.text) == 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter valid quantity')),
+      );
+      return;
+    }
 
     if (_selectedBrandItemId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Brand is required',
-          ),
-        ),
+        const SnackBar(content: Text('Brand is required')),
       );
       return;
     }
@@ -154,23 +205,19 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
     if (alreadyExists) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Item already added. Please modify or delete existing item.',
-          ),
-        ),
+            content: Text(
+                'Item already added. Please modify or delete existing item.')),
       );
       return;
     }
+
     if (!_isStockable && _selectedDepartment == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Department is required',
-          ),
-        ),
+        const SnackBar(content: Text('Department is required')),
       );
       return;
     }
+
     final item = ReceiveItem(
       code: _code.text,
       name: _selectedItemName!,
@@ -193,18 +240,58 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
         _editIndex = null;
       }
     });
-    _clearItem();
+
+    // NEW: "Add More" Loop logic
+    final addMore = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        title: const Text("Item Added"),
+        content: const Text("Do you want to add more items?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("No"),
+          ),
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text("Yes, Add More"),
+          ),
+        ],
+      ),
+    );
+
+    if (addMore == true) {
+      _clearItem();
+      _itemCodeFocus.requestFocus();
+    } else {
+      _clearItem();
+      _saveBtnFocus.requestFocus();
+    }
   }
 
   Future<void> _saveReceiving() async {
+    // NEW: Double-Submit Prevention
+    if (_isSaving) return;
+
     if (_supplierId == null || _items.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Supplier and items required')),
       );
       return;
     }
+
+    // NEW: Deflect focus to prevent accidental mashing
+    _itemNameFocus.requestFocus();
+
+    setState(() {
+      _isSaving = true;
+    });
+
     final nextNo = await requestCtrl.getNextRequestNo();
     final requestNo = nextNo;
+
     try {
       await ctrl.createReceiving(
         grnNo: _sno.text,
@@ -237,7 +324,6 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
 
       if (departmentItems.isNotEmpty) {
         String depname = "";
-
         final deptId = int.tryParse(departmentItems.first.department ?? "");
 
         if (deptId != null) {
@@ -245,7 +331,6 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
               .where((e) => e.id == deptId)
               .cast<StockLocationdata?>()
               .firstOrNull;
-
           if (dept != null) {
             depname = dept.locationName;
           }
@@ -266,13 +351,13 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                   })
               .toList()
         };
-
         await requestCtrl.createRequest(requestPayload);
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('GRN Saved Successfully')),
       );
+
       final shouldPrint = await showDialog<bool>(
         context: context,
         builder: (_) => AlertDialog(
@@ -284,6 +369,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
               child: const Text("No"),
             ),
             FilledButton(
+              autofocus: true,
               onPressed: () => Navigator.pop(context, true),
               child: const Text("Yes"),
             ),
@@ -296,10 +382,17 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
       }
 
       _finalclearItem();
+      _dateFocus.requestFocus(); // Focus back to top for new Receiving
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("bill_no must be unique ${e.toString()}")),
       );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
     }
   }
 
@@ -312,11 +405,10 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
     _filteredBrands = itemCtrl.list.where((e) => e.itemName == r.name).toList();
 
     final id = int.tryParse(r.itemId);
-
     if (_filteredBrands.any((e) => e.id == id)) {
       _selectedBrandItemId = id;
     } else {
-      _selectedBrandItemId = null; // prevent crash
+      _selectedBrandItemId = null;
     }
     _unit.text = r.unit;
     _qty.text = r.qty.toString();
@@ -325,20 +417,20 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
     final hasDepartment =
         r.department != null && r.department!.trim().isNotEmpty;
     _isStockable = !hasDepartment;
-    final deptId = int.tryParse(r.department ?? "");
 
+    final deptId = int.tryParse(r.department ?? "");
     if (deptId != null) {
       final dept = depctrl.departments
           .where((e) => e.id == deptId)
           .cast<StockLocationdata?>()
           .firstOrNull;
-
       if (dept != null) {
         _selectedDepartment = dept;
       }
     }
 
     setState(() {});
+    _itemNameFocus.requestFocus(); // NEW: Focus jumps to Item Name for editing
   }
 
   void _deleteItem(int i) {
@@ -395,18 +487,21 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
   }
 
   Widget _mainBody() {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          _headerCard(),
-          const SizedBox(height: 12),
-          _itemEntryCard(),
-          const SizedBox(height: 12),
-          Expanded(child: _tableCard()),
-          const SizedBox(height: 12),
-          _footerCard(),
-        ],
+    return FocusTraversalGroup(
+      policy: OrderedTraversalPolicy(),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            _headerCard(),
+            const SizedBox(height: 12),
+            _itemEntryCard(),
+            const SizedBox(height: 12),
+            Expanded(child: _tableCard()),
+            const SizedBox(height: 12),
+            _footerCard(),
+          ],
+        ),
       ),
     );
   }
@@ -420,11 +515,13 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
         runSpacing: 16,
         children: [
           _field(_sno, 'S.No', readOnly: true),
-          // _field(_manualNo, 'Manual No'),
           _dateField(),
+
           SizedBox(
             width: 220,
+            // UPDATED: PO Focus
             child: DropdownButtonFormField<int>(
+              focusNode: _poFocus,
               initialValue: _selectedPoId,
               items: poList.map<DropdownMenuItem<int>>((po) {
                 return DropdownMenuItem(
@@ -443,9 +540,9 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                   final selected = supplierCtrl.list
                       .where((s) => s.id == _supplierId)
                       .toList();
-
                   _selectedSupplier =
                       selected.isNotEmpty ? selected.first.supplierName : null;
+
                   for (var i in po['items']) {
                     if ((i['status'] ?? 'OPEN').toString().toUpperCase() ==
                         'CLOSED') {
@@ -465,49 +562,70 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                           itemId: i['item_id'].toString(),
                           department: i['department'],
                           status: (i['status'] == null ||
-                                  i['status'].toString().toUpperCase() == 'OPEN')
+                                  i['status'].toString().toUpperCase() ==
+                                      'OPEN')
                               ? 'CLOSED'
                               : i['status'].toString().toUpperCase()),
                     );
                   }
                 });
+                _billFocus
+                    .requestFocus(); // Focus Supplier Bill directly since Supplier is filled
               },
               decoration: const InputDecoration(labelText: 'PO No'),
             ),
           ),
           SizedBox(
             width: 260,
-            child: DropdownSearch<int>(
-              selectedItem: _supplierId,
-              items: (filter, infiniteScrollProps) =>
-                  supplierCtrl.list.map((s) => s.id).toList(),
-              itemAsString: (id) {
-                final supplier =
-                    supplierCtrl.list.firstWhere((e) => e.id == id);
-                return supplier.supplierName;
+            // UPDATED: Supplier DropdownSearch with Enter Key support
+            child: Focus(
+              focusNode: _supplierFocus,
+              onKeyEvent: (node, event) {
+                if (event is KeyDownEvent &&
+                    (event.logicalKey == LogicalKeyboardKey.enter ||
+                        event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
+                  _supplierSearchKey.currentState?.openDropDownSearch();
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
               },
-              popupProps: const PopupProps.menu(
-                showSearchBox: true,
-                searchFieldProps: TextFieldProps(
-                  decoration: InputDecoration(
-                    hintText: "Search supplier...",
+              child: DropdownSearch<int>(
+                key: _supplierSearchKey,
+                selectedItem: _supplierId,
+                items: (filter, infiniteScrollProps) =>
+                    supplierCtrl.list.map((s) => s.id).toList(),
+                itemAsString: (id) {
+                  final supplier =
+                      supplierCtrl.list.firstWhere((e) => e.id == id);
+                  return supplier.supplierName;
+                },
+                popupProps: const PopupProps.menu(
+                  showSearchBox: true,
+                  searchFieldProps: TextFieldProps(
+                    decoration: InputDecoration(
+                      hintText: "Search supplier...",
+                    ),
                   ),
                 ),
-              ),
-              decoratorProps: const DropDownDecoratorProps(
-                decoration: InputDecoration(
-                  labelText: "Supplier",
+                decoratorProps: const DropDownDecoratorProps(
+                  decoration: InputDecoration(
+                    labelText: "Supplier",
+                  ),
                 ),
+                onChanged: (value) {
+                  setState(() {
+                    _supplierId = value;
+                  });
+                  _billFocus.requestFocus(); // Focus Bill after supplier
+                },
               ),
-              onChanged: (value) {
-                setState(() {
-                  _supplierId = value;
-                });
-              },
             ),
           ),
 
-          _field(_supplierBill, 'Supplier Bill'),
+          // UPDATED: Bill field pushes to Item Code on Enter
+          _field(_supplierBill, 'Supplier Bill',
+              focusNode: _billFocus,
+              onSubmit: () => _itemCodeFocus.requestFocus()),
         ],
       ),
     );
@@ -521,96 +639,177 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
         spacing: 16,
         runSpacing: 16,
         children: [
-          _field(_code, 'Item Code', readOnly: true),
+          // UPDATED: Item Code catches Enter
+          SizedBox(
+            width: 200,
+            child: Focus(
+              onKeyEvent: (node, event) {
+                if (event is KeyDownEvent &&
+                    (event.logicalKey == LogicalKeyboardKey.enter ||
+                        event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
+                  _itemNameFocus.requestFocus();
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
+              },
+              child: TextField(
+                focusNode: _itemCodeFocus,
+                controller: _code,
+                readOnly: true,
+                decoration: const InputDecoration(labelText: 'Item Code'),
+              ),
+            ),
+          ),
           SizedBox(
             width: 260,
-            child: DropdownSearch<String>(
-              selectedItem: _selectedItemName,
-              items: (filter, infiniteScrollProps) =>
-                  itemCtrl.list.map((e) => e.itemName).toSet().toList(),
-              popupProps: const PopupProps.menu(
-                showSearchBox: true,
-                searchFieldProps: TextFieldProps(
-                  decoration: InputDecoration(
-                    hintText: "Search item...",
+            // UPDATED: Item Name handles Enter and ArrowLeft
+            child: Focus(
+              focusNode: _itemNameFocus,
+              onKeyEvent: (node, event) {
+                if (event is KeyDownEvent) {
+                  if (event.logicalKey == LogicalKeyboardKey.arrowDown ||
+                      event.logicalKey == LogicalKeyboardKey.arrowUp) {
+                    return KeyEventResult.handled;
+                  }
+                  if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+                    _itemCodeFocus.requestFocus();
+                    return KeyEventResult.handled;
+                  }
+                  if (event.logicalKey == LogicalKeyboardKey.enter ||
+                      event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+                    _itemSearchKey.currentState?.openDropDownSearch();
+                    return KeyEventResult.handled;
+                  }
+                }
+                return KeyEventResult.ignored;
+              },
+              child: DropdownSearch<String>(
+                key: _itemSearchKey,
+                selectedItem: _selectedItemName,
+                items: (filter, infiniteScrollProps) =>
+                    itemCtrl.list.map((e) => e.itemName).toSet().toList(),
+                popupProps: const PopupProps.menu(
+                  showSearchBox: true,
+                  searchFieldProps: TextFieldProps(
+                    decoration: InputDecoration(
+                      hintText: "Search item...",
+                    ),
                   ),
                 ),
-              ),
-              decoratorProps: const DropDownDecoratorProps(
-                decoration: InputDecoration(
-                  labelText: "Item Name",
+                decoratorProps: const DropDownDecoratorProps(
+                  decoration: InputDecoration(
+                    labelText: "Item Name",
+                  ),
                 ),
+                onChanged: (value) {
+                  setState(() {
+                    _selectedItemName = value;
+                    _filteredBrands = itemCtrl.list
+                        .where((e) => e.itemName == value)
+                        .toList();
+                    _selectedBrandItemId = null;
+                    _code.clear();
+                    _rate.clear();
+                    _qty.clear();
+                  });
+                  _brandFocus.requestFocus();
+                },
               ),
-              onChanged: (value) {
-                setState(() {
-                  _selectedItemName = value;
-
-                  _filteredBrands =
-                      itemCtrl.list.where((e) => e.itemName == value).toList();
-
-                  _selectedBrandItemId = null;
-
-                  _code.clear();
-                  _rate.clear();
-                  _qty.clear();
-                });
-              },
             ),
           ),
           SizedBox(
             width: 220,
-            child: DropdownButtonFormField<int>(
-              initialValue: _selectedBrandItemId,
-              items: _filteredBrands
-                  .map((e) => DropdownMenuItem(
-                        value: e.id,
-                        child: Text(e.brand),
-                      ))
-                  .toList(),
-              onChanged: (v) {
-                final selected = _filteredBrands.firstWhere((e) => e.id == v);
-
-                setState(() {
-                  _selectedBrandItemId = v;
-
-                  _code.text = selected.itemCode;
-                  _unit.text = selected.unit;
-                  _rate.text = selected.rate.toString();
-                  _isStockable = selected.stockable;
-                  _tax.text = selected.tax.toString();
-                  if (_isStockable) {
-                    _selectedDepartment = null;
-                  }
-                });
+            // UPDATED: Brand handles ArrowLeft to jump to Item Name
+            child: Focus(
+              onKeyEvent: (node, event) {
+                if (event is KeyDownEvent &&
+                    event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+                  _itemNameFocus.requestFocus();
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
               },
-              decoration: const InputDecoration(labelText: 'Brand'),
+              child: DropdownButtonFormField<int>(
+                focusNode: _brandFocus,
+                initialValue: _selectedBrandItemId,
+                items: _filteredBrands
+                    .map((e) => DropdownMenuItem(
+                          value: e.id,
+                          child: Text(e.brand),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  final selected = _filteredBrands.firstWhere((e) => e.id == v);
+                  setState(() {
+                    _selectedBrandItemId = v;
+                    _code.text = selected.itemCode;
+                    _unit.text = selected.unit;
+                    _rate.text = selected.rate.toString();
+                    _isStockable = selected.stockable;
+                    _tax.text = selected.tax.toString();
+                    if (_isStockable) {
+                      _selectedDepartment = null;
+                    }
+                  });
+                  _qtyFocus.requestFocus();
+                },
+                decoration: const InputDecoration(labelText: 'Brand'),
+              ),
             ),
           ),
-          _field(_unit, 'Unit'),
-          _number(_qty, 'Qty'),
-          _number(_rate, 'Rate'),
-          _number(_tax, 'Tax %'),
+          _field(_unit, 'Unit', readOnly: true),
+
+          // UPDATED: Keyboard-friendly number fields
+          _number(_qty, 'Qty',
+              focusNode: _qtyFocus,
+              prevNode: _brandFocus,
+              onSubmit: () => _rateFocus.requestFocus()),
+          _number(_rate, 'Rate',
+              focusNode: _rateFocus,
+              prevNode: _qtyFocus,
+              onSubmit: () => _taxFocus.requestFocus()),
+          _number(_tax, 'Tax %',
+              focusNode: _taxFocus,
+              prevNode: _rateFocus,
+              onSubmit: () => _expDateFocus.requestFocus()),
+
           _dateFieldexp(),
+
           if (!_isStockable)
             SizedBox(
               width: 260,
-              child: DropdownButtonFormField<StockLocationdata>(
-                initialValue: _selectedDepartment,
-                decoration: const InputDecoration(labelText: 'Department'),
-                items: depctrl.departments.map((d) {
-                  return DropdownMenuItem(
-                    value: d,
-                    child: Text(d.locationName),
-                  );
-                }).toList(),
-                onChanged: (val) {
-                  setState(() {
-                    _selectedDepartment = val;
-                  });
+              // UPDATED: Department catches ArrowLeft
+              child: Focus(
+                onKeyEvent: (node, event) {
+                  if (event is KeyDownEvent &&
+                      event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+                    _expDateFocus.requestFocus();
+                    return KeyEventResult.handled;
+                  }
+                  return KeyEventResult.ignored;
                 },
+                child: DropdownButtonFormField<StockLocationdata>(
+                  focusNode: _departmentFocus,
+                  initialValue: _selectedDepartment,
+                  decoration: const InputDecoration(labelText: 'Department'),
+                  items: depctrl.departments.map((d) {
+                    return DropdownMenuItem(
+                      value: d,
+                      child: Text(d.locationName),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    setState(() {
+                      _selectedDepartment = val;
+                    });
+                    _addBtnFocus.requestFocus();
+                  },
+                ),
               ),
             ),
+
           FilledButton.icon(
+            focusNode: _addBtnFocus,
             icon: const Icon(Icons.add),
             label: Text(_editIndex == null ? 'Add Item' : 'Update Item'),
             onPressed: _saveItem,
@@ -620,30 +819,50 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
     );
   }
 
+  // UPDATED: Exp Date field wrapped in Focus for Reverse Arrow navigation
   Widget _dateFieldexp() {
     return SizedBox(
       width: 180,
-      child: TextField(
-        readOnly: true,
-        controller: TextEditingController(
-          text: DateFormat('dd-MMM-yyyy').format(_expDate),
-        ),
-        decoration: const InputDecoration(
-          labelText: 'Exp Date',
-          suffixIcon: Icon(Icons.calendar_today),
-        ),
-        onTap: () async {
-          final selected = await pickSingleDate(
-            context: context,
-            initialDate: _expDate,
-          );
-
-          if (selected != null) {
-            setState(() {
-              _expDate = selected;
-            });
+      child: Focus(
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent &&
+              event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+            _taxFocus.requestFocus();
+            return KeyEventResult.handled;
           }
+          // Optional: Open date picker on enter (Enter automatically triggers onTap natively if focused)
+          return KeyEventResult.ignored;
         },
+        child: TextField(
+          focusNode: _expDateFocus,
+          readOnly: true,
+          controller: TextEditingController(
+            text: DateFormat('dd-MMM-yyyy').format(_expDate),
+          ),
+          decoration: const InputDecoration(
+            labelText: 'Exp Date',
+            suffixIcon: Icon(Icons.calendar_today),
+          ),
+          onTap: () async {
+            final selected = await pickSingleDate(
+              context: context,
+              initialDate: _expDate,
+            );
+
+            if (selected != null) {
+              setState(() {
+                _expDate = selected;
+              });
+            }
+
+            // Advance after picking date
+            if (!_isStockable) {
+              _departmentFocus.requestFocus();
+            } else {
+              _addBtnFocus.requestFocus();
+            }
+          },
+        ),
       ),
     );
   }
@@ -681,7 +900,6 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                   String depname = "";
 
                   final deptId = int.tryParse(r.department ?? "");
-
                   if (deptId != null) {
                     final dept = depctrl.departments
                         .where((e) => e.id == deptId)
@@ -759,11 +977,21 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           const SizedBox(width: 12),
+
+          // UPDATED: Keyboard-friendly Save Button w/ Loading Lockout
           FilledButton.icon(
-            icon: const Icon(Icons.save),
-            label: const Text('Save'),
-            onPressed: _saveReceiving,
+            focusNode: _saveBtnFocus,
+            icon: _isSaving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2))
+                : const Icon(Icons.save),
+            label: Text(_isSaving ? 'Saving...' : 'Save'),
+            onPressed: _isSaving ? null : _saveReceiving,
           ),
+
           const SizedBox(width: 8),
           OutlinedButton(
             onPressed: () => Navigator.pop(context),
@@ -776,7 +1004,6 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
 
   Future<void> _printReceiving() async {
     final pdf = pw.Document();
-
     final supplier = supplierCtrl.list.firstWhere((e) => e.id == _supplierId);
 
     final property = propertyCtrl.data;
@@ -784,16 +1011,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
       (po) => po['id'] == _selectedPoId,
       orElse: () => null,
     );
-
     final poNumber = selectedPo != null ? selectedPo['po_no'] : '';
-    // pw.MemoryImage? logo;
-
-    // if (property.logoPath != null && property.logoPath!.isNotEmpty) {
-    //   final response = await http.get(Uri.parse(property.logoPath!));
-    //   if (response.statusCode == 200) {
-    //     logo = pw.MemoryImage(response.bodyBytes);
-    //   }
-    // }
 
     pdf.addPage(
       pw.MultiPage(
@@ -804,13 +1022,6 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
           pw.Row(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              // if (logo != null)
-              //   pw.Container(
-              //     width: 70,
-              //     height: 70,
-              //     child: pw.Image(logo),
-              //   ),
-              //   pw.SizedBox(width: 12),
               pw.Expanded(
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -951,7 +1162,6 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
         ],
       ),
     );
-
     await Printing.layoutPdf(
       onLayout: (format) async => pdf.save(),
     );
@@ -1006,34 +1216,69 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
         ),
       );
 
-  Widget _field(TextEditingController c, String l, {bool readOnly = false}) =>
+  // UPDATED: Accepts FocusNode and Submit callback
+  Widget _field(TextEditingController c, String l,
+          {bool readOnly = false,
+          FocusNode? focusNode,
+          VoidCallback? onSubmit}) =>
       SizedBox(
         width: 200,
         child: TextField(
+          focusNode: focusNode,
           controller: c,
           readOnly: readOnly,
+          textInputAction: TextInputAction.next,
+          onSubmitted: (_) {
+            if (onSubmit != null) onSubmit();
+          },
+          onEditingComplete: onSubmit == null ? _nextFocus : null,
           decoration: InputDecoration(labelText: l),
         ),
       );
 
-  Widget _number(TextEditingController c, String l) => SizedBox(
+  // UPDATED: Now supports reverse arrow navigation like the other screens
+  Widget _number(TextEditingController c, String l,
+          {FocusNode? focusNode,
+          FocusNode? prevNode,
+          VoidCallback? onSubmit}) =>
+      SizedBox(
         width: 120,
-        child: TextField(
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(
-              RegExp(r'^\d*\.?\d{0,2}'),
-            ),
-          ],
-          controller: c,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: l),
+        child: Focus(
+          onKeyEvent: (node, event) {
+            if (event is KeyDownEvent &&
+                event.logicalKey == LogicalKeyboardKey.arrowUp) {
+              prevNode?.requestFocus();
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
+          child: TextField(
+            focusNode: focusNode,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(
+                RegExp(r'^\d*\.?\d{0,2}'),
+              ),
+            ],
+            controller: c,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.next,
+            onSubmitted: (_) {
+              if (onSubmit != null) onSubmit();
+            },
+            decoration: InputDecoration(labelText: l),
+          ),
         ),
       );
+
+  void _nextFocus() {
+    FocusScope.of(context).nextFocus();
+  }
 
   Widget _dateField() {
     return SizedBox(
       width: 180,
       child: TextField(
+        focusNode: _dateFocus, // UPDATED Focus
         readOnly: true,
         controller: TextEditingController(
           text: DateFormat('dd-MMM-yyyy').format(_date),
@@ -1053,6 +1298,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
               _date = selected;
             });
           }
+          _poFocus.requestFocus(); // Move onto the PO Selector automatically
         },
       ),
     );
