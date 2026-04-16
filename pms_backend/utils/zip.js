@@ -7,7 +7,8 @@ const ALGORITHM = "aes-256-cbc";
 
 // 🔐 Use ENV in production
 const SECRET = process.env.BACKUP_SECRET || "my_super_secret_key";
-
+const isCompiled = typeof process.pkg !== 'undefined';
+const baseDir = isCompiled ? path.dirname(process.execPath) : path.join(__dirname, '..');
 // Generate 32-byte key
 function getKey() {
     return crypto.createHash("sha256").update(SECRET).digest();
@@ -16,8 +17,8 @@ function getKey() {
 function zipAndEncrypt(inputFile) {
     return new Promise((resolve, reject) => {
         try {
-            const zipFile = path.join(process.cwd(), "../backup.zip");
-            const encFile = path.join(process.cwd(), "../backup.enc");
+            const zipFile = path.join(baseDir, "../backup.zip");
+            const encFile = path.join(baseDir, "../backup.enc");
 
             // ---------------- ZIP ----------------
             const output = fs.createWriteStream(zipFile);

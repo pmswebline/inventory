@@ -5,14 +5,50 @@ const { processBackup } = require("../modules/backupService");
 const { uploadBackupViaScript, cleanOldBackups } = require("../modules/driveService");
 const { retry } = require("../utils/retry");
 const { getBackupStatus, updateSyncSuccess } = require("../utils/backupTracker");
-// ✅ Define a strict, permanent backup directory inside your app folder
-// This forces the folder to be "backend/backups" no matter how the app is launched.
+
+// Define strict backup and log directories
 const isCompiled = typeof process.pkg !== 'undefined';
 const baseDir = isCompiled ? path.dirname(process.execPath) : path.join(__dirname, '..');
 const BACKUP_DIR = path.join(baseDir, 'backups');
+const LOG_FILE = path.join(baseDir, 'backup-log.txt');
+
+// ==========================================
+// LOGGER & EXCEPTION HANDLERS
+// ==========================================
+
+function logMessage(msg, isError = false) {
+    const timestamp = new Date().toISOString();
+    const level = isError ? '[ERROR]' : '[INFO]';
+    const logText = `${timestamp} ${level} ${msg}\n`;
+
+    if (isError) {
+        console.error(logText.trim());
+    } else {
+        console.log(logText.trim());
+    }
+
+    try {
+        fs.appendFileSync(LOG_FILE, logText);
+    } catch (e) {
+        console.error(`Failed to write to log file: ${e.message}`);
+    }
+}
+
+process.on('uncaughtException', (err) => {
+    logMessage(`[FATAL] Uncaught Exception: ${err.message}\n${err.stack}`, true);
+    process.exit(1);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+    logMessage(`[FATAL] Unhandled Rejection: ${reason}`, true);
+});
+
+// ==========================================
+// BACKUP LOGIC
+// ==========================================
+
 function getReadableTimestamp() {
     const now = new Date();
-
     return now.getFullYear() + '-' +
         String(now.getMonth() + 1).padStart(2, '0') + '-' +
         String(now.getDate()).padStart(2, '0') + '_' +
@@ -30,73 +66,67 @@ function cleanOldLocalBackups(dir, maxKeep = 5) {
             path: path.join(dir, f),
             time: fs.statSync(path.join(dir, f)).mtime.getTime()
         }))
-        .sort((a, b) => b.time - a.time); // Newest first
+        .sort((a, b) => b.time - a.time);
 
     if (files.length > maxKeep) {
         const filesToDelete = files.slice(maxKeep);
         for (const f of filesToDelete) {
             fs.unlinkSync(f.path);
         }
-        console.log(`🧹 Cleaned ${filesToDelete.length} old local backups. Local retention is 5.`);
+        logMessage(`Cleaned ${filesToDelete.length} old local backups. Retention limit: ${maxKeep}.`);
     }
 }
 
 async function startBackupJob(client, config) {
-    console.log("⏱️ Backup scheduler initialized. Running hourly.");
+    logMessage("Backup scheduler initialized. Running cron: 0 * * * *");
 
-    // ✅ Ensure the backups folder actually exists before we start!
     if (!fs.existsSync(BACKUP_DIR)) {
         fs.mkdirSync(BACKUP_DIR, { recursive: true });
-        console.log(`📁 Created dedicated backup folder at: ${BACKUP_DIR}`);
+        logMessage(`Created backup directory at: ${BACKUP_DIR}`);
     }
 
     cron.schedule("0 * * * *", async () => {
         try {
-            console.log("🚀 Hourly backup job started...");
+            logMessage("Hourly backup job started.");
 
             const tempFile = await retry(() => processBackup(config.db_database));
 
             if (!tempFile || !fs.existsSync(tempFile)) {
-                throw new Error(`Backup file missing: ${tempFile}`);
+                throw new Error(`Backup file missing at temporary path: ${tempFile}`);
             }
 
             const stats = fs.statSync(tempFile);
             const fileSizeMB = (stats.size / 1024 / 1024).toFixed(2);
-            console.log(`📦 Backup created! File size: ${fileSizeMB} MB`);
+            logMessage(`Backup created. File size: ${fileSizeMB} MB`);
 
-            if (stats.size === 0) throw new Error("Backup file is 0 bytes!");
-            if (fileSizeMB > 35) console.log("⚠️ WARNING: File is very large.");
+            if (stats.size === 0) throw new Error("Backup file size is 0 bytes.");
+            if (fileSizeMB > 35) logMessage("Warning: Backup file size exceeds 35 MB threshold.", true);
 
-            // 1. Rename and securely move the file into our dedicated BACKUP_DIR
             const fileName = `backup_${getReadableTimestamp()}.enc`;
             const finalFilePath = path.join(BACKUP_DIR, fileName);
 
-            // Move it from the temp location into the app's backup folder
             fs.renameSync(tempFile, finalFilePath);
-            const currentOutlet = client.outlet_code; // Adjust this if your config uses 'outlet_id' instead
+            const currentOutlet = client.outlet_code;
 
-            // Pass the specific outlet to the tracker
             const status = getBackupStatus(currentOutlet);
 
             if (status.isCloudEnabled) {
-                console.log(`☁️ Cloud Sync is ON for ${currentOutlet}. Uploading...`);
+                logMessage(`Cloud Sync enabled for outlet [${currentOutlet}]. Initiating upload.`);
                 await uploadBackupViaScript(finalFilePath, fileName, client.folderId);
                 await cleanOldBackups(client.folderId);
 
-                // Mark success for THIS specific outlet!
                 updateSyncSuccess(currentOutlet);
-                console.log("☁️ Cloud upload complete.");
+                logMessage("Cloud upload sequence completed successfully.");
             } else {
-                console.log(`🚫 Cloud Sync is OFF for ${currentOutlet}.`);
+                logMessage(`Cloud Sync disabled for outlet [${currentOutlet}]. Bypassing upload.`);
             }
 
-            // 4. Local Cleanup inside the dedicated folder (Keep 5)
             cleanOldLocalBackups(BACKUP_DIR, 5);
 
-            console.log("✅ Hourly backup job completed successfully.");
+            logMessage("Hourly backup job execution finished.");
 
         } catch (err) {
-            console.log("❌ Backup FAILED: " + err.message);
+            logMessage(`Backup job failed: ${err.message}`, true);
         }
     });
 }

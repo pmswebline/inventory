@@ -43,16 +43,17 @@ Name: "{commondesktop}\inventory"; Filename: "{app}\inventory.exe"; IconFilename
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional icons:"
 
-[Registry]
-; Auto-start server on boot (ONLY on the Server)
-Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "InventoryBackendServer"; ValueData: "wscript.exe ""{app}\run_hidden.vbs"""; Flags: uninsdeletevalue; Components: backend
-
 [Run]
 ; VC++ Redist is required for both Flutter Windows apps and Node.js
 Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; Check: NeedsVC
 
-; Firewall and Server start (ONLY on the Server)
+; Firewall rule (ONLY on the Server)
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Inventory API Port 3000"" dir=in action=allow protocol=TCP localport=3000"; Flags: runhidden; Components: backend
+
+; Create Scheduled Task to run Server on Startup with Highest Privileges (ONLY on the Server)
+Filename: "{sys}\schtasks.exe"; Parameters: "/Create /F /TN ""InventoryBackendServer"" /TR ""wscript.exe \""{app}\run_hidden.vbs\"""" /SC ONSTART /RL HIGHEST /RU SYSTEM"; Flags: runhidden; Components: backend
+
+; Start the Server immediately after installation without waiting for a reboot
 Filename: "wscript.exe"; Parameters: """{app}\run_hidden.vbs"""; WorkingDir: "{app}"; Flags: nowait; Components: backend
 
 ; Launch Flutter UI (On both)
@@ -61,6 +62,9 @@ Filename: "{app}\inventory.exe"; WorkingDir: "{app}"; Flags: nowait postinstall 
 [UninstallRun]
 ; Remove Firewall rule (ONLY if it was a Server)
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Inventory API Port 3000"""; Flags: runhidden; Components: backend
+
+; Remove Scheduled Task
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""InventoryBackendServer"" /F"; Flags: runhidden; Components: backend
 
 [Code]
 function NeedsVC: Boolean;

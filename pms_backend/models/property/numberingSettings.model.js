@@ -36,6 +36,15 @@ module.exports = (sequelize, DataTypes) => {
         tableName: 'numbering_settings',
         timestamps: true,
         createdAt: 'created_at',
-        updatedAt: 'updated_at'
-    });
+        updatedAt: 'updated_at',
+        indexes: [
+            {
+                unique: true,
+                fields: ['outlet_id', 'module', 'start_date']
+            }
+        ]
+    },
+
+
+    );
 };

@@ -36,11 +36,15 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
   bool _isloading = false;
   String currentVersion = "";
 
+  // NEW: Focus nodes for keyboard navigation
+  final FocusNode _usernameFocus = FocusNode();
+  final FocusNode _passwordFocus = FocusNode();
+  final FocusNode _loginBtnFocus = FocusNode();
+
   @override
   void initState() {
     super.initState();
     getVersion();
-
     if (AppConfig.outlets.isNotEmpty) {
       _selectedOutlet = AppConfig.outlets.first;
     }
@@ -49,6 +53,11 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
         vsync: this, duration: const Duration(milliseconds: 800));
     _logoAnim = CurvedAnimation(parent: _logoCtrl, curve: Curves.elasticOut);
     _logoCtrl.forward();
+
+    // NEW: Auto-focus the username field when the app starts
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _usernameFocus.requestFocus();
+    });
   }
 
   void getVersion() async {
@@ -62,10 +71,19 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
     _logoCtrl.dispose();
     _usernameCtrl.dispose();
     _passwordCtrl.dispose();
+
+    // NEW: Dispose focus nodes to prevent memory leaks
+    _usernameFocus.dispose();
+    _passwordFocus.dispose();
+    _loginBtnFocus.dispose();
+
     super.dispose();
   }
 
   Future<void> _login() async {
+    // NEW: Remove focus from the keyboard to dismiss it on mobile when logging in
+    FocusScope.of(context).unfocus();
+
     if (!_formKey.currentState!.validate()) return;
     if (_selectedOutlet == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -80,14 +98,12 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
       setState(() {
         _isloading = true;
       });
-
       final result = await AuthService.login(
         _usernameCtrl.text.trim(),
         _passwordCtrl.text.trim(),
         _role,
         _selectedOutlet!,
       );
-
       if (!mounted) return;
 
       if (result.success) {
@@ -96,7 +112,6 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
         }
 
         if (!mounted) return;
-
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
@@ -118,6 +133,9 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
           backgroundColor: Colors.red,
         ),
       );
+
+      // NEW: Focus back on password if login fails so they can quickly retry
+      _passwordFocus.requestFocus();
     } finally {
       if (mounted) {
         _isloading = false;
@@ -241,8 +259,7 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                     width: 350,
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors
-                          .white, // White background makes transparent PNGs pop
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: const [
                         BoxShadow(
@@ -251,11 +268,9 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                             offset: Offset(0, 4))
                       ],
                     ),
-                    // IMPORTANT: Replace with your actual logo path
                     child: Image.asset(
                       'assets/images/company_logo.png',
                       fit: BoxFit.contain,
-                      // Fallback icon just in case the image path is wrong during testing
                       errorBuilder: (context, error, stackTrace) => Icon(
                           Icons.inventory_2,
                           size: 42,
@@ -265,7 +280,7 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                 ),
                 const SizedBox(height: 24),
                 const Text(
-                  'PMS PLUS', // Your specific software product name
+                  'PMS PLUS',
                   style: TextStyle(
                       color: Colors.white,
                       fontSize: 32,
@@ -288,7 +303,7 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'Webline Infosoft Pvt. Ltd.', // Change to your company name
+                      'Webline Infosoft Pvt. Ltd.',
                       style: TextStyle(
                           color: Colors.white,
                           fontSize: 16,
@@ -401,17 +416,28 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
             ],
           ),
           const SizedBox(height: 14),
+
+          // UPDATED: Added Focus Node, Action Next, and onFieldSubmitted
           TextFormField(
             controller: _usernameCtrl,
+            focusNode: _usernameFocus,
+            textInputAction: TextInputAction.next,
+            onFieldSubmitted: (_) => _passwordFocus.requestFocus(),
             decoration: const InputDecoration(
-              labelText: 'Username / Email',
+              labelText: 'Username',
               prefixIcon: Icon(Icons.person),
             ),
             validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
           ),
+
           const SizedBox(height: 14),
+
+          // UPDATED: Added Focus Node, Action Done, and onFieldSubmitted to trigger Login
           TextFormField(
             controller: _passwordCtrl,
+            focusNode: _passwordFocus,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _login(),
             obscureText: _obscure,
             decoration: InputDecoration(
               labelText: 'Password',
@@ -424,8 +450,6 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
             validator: (v) =>
                 v == null || v.length < 4 ? 'Invalid password' : null,
           ),
-
-          // ==========================================
 
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
@@ -454,7 +478,7 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                     );
                     return;
                   }
-                  _showForgotUsernameDialog(context); // NEW DIALOG
+                  _showForgotUsernameDialog(context);
                 },
                 style: TextButton.styleFrom(
                     padding:
@@ -472,7 +496,7 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                     );
                     return;
                   }
-                  _showForgotPasswordDialog(context); // EXISTING DIALOG
+                  _showForgotPasswordDialog(context);
                 },
                 style: TextButton.styleFrom(
                     padding:
@@ -485,7 +509,10 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
           const SizedBox(height: 18),
           SizedBox(
             width: double.infinity,
+
+            // UPDATED: Connected focus node to the login button
             child: FilledButton.icon(
+              focusNode: _loginBtnFocus,
               icon: const Icon(Icons.login),
               label: const Padding(
                 padding: EdgeInsets.symmetric(vertical: 14),
@@ -533,14 +560,26 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                   email: emailCtrl.text.trim(),
                 );
 
+                // Validate the response message to ensure it is actually a success
+                final lowerMsg = msg.toLowerCase();
+                if (lowerMsg.contains('wrong') ||
+                    lowerMsg.contains('not found') ||
+                    lowerMsg.contains('error') ||
+                    lowerMsg.contains('invalid')) {
+                  throw Exception(msg);
+                }
+
                 if (!context.mounted) return;
                 Navigator.pop(dialogContext);
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                     content: Text(msg), backgroundColor: Colors.green));
               } catch (e) {
                 if (!context.mounted) return;
+
+                // Clean the exception prefix for a professional UI presentation
+                final cleanError = e.toString().replaceAll('Exception: ', '');
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(e.toString()), backgroundColor: Colors.red));
+                    content: Text(cleanError), backgroundColor: Colors.red));
               } finally {
                 setDialogState(() => isProcessing = false);
               }
@@ -576,6 +615,9 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                       TextFormField(
                         controller: emailCtrl,
                         keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) =>
+                            isProcessing ? null : submitRecovery(),
                         decoration: const InputDecoration(
                             labelText: 'Registered Email *',
                             border: OutlineInputBorder(),
@@ -625,13 +667,17 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
     String backendMessage = "";
     bool obscureNew = true;
     bool obscureConfirm = true;
-
     final resetUserCtrl =
         TextEditingController(text: _usernameCtrl.text.trim());
     final otpCtrl = TextEditingController();
     final newPassCtrl = TextEditingController();
     final confirmPassCtrl = TextEditingController();
     final dialogFormKey = GlobalKey<FormState>();
+
+    // Focus nodes for the password reset flow
+    final otpFocus = FocusNode();
+    final newPassFocus = FocusNode();
+    final confirmPassFocus = FocusNode();
 
     await showDialog(
       context: context,
@@ -654,8 +700,22 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                   username: resetUserCtrl.text.trim(),
                 );
 
+                // FIX 2: Safeguard just in case your backend returns an error as a string
+                // instead of throwing an actual Exception.
+                final lowerMsg = msg.toLowerCase();
+                if (lowerMsg.contains('wrong') ||
+                    lowerMsg.contains('not found') ||
+                    lowerMsg.contains('error')) {
+                  throw Exception(msg);
+                }
+
                 backendMessage = msg;
                 setDialogState(() => currentStep = 2);
+
+                // Auto-focus the OTP field on the next step
+                Future.delayed(const Duration(milliseconds: 100), () {
+                  otpFocus.requestFocus();
+                });
 
                 if (isResend && context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -664,8 +724,11 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                 }
               } catch (e) {
                 if (!context.mounted) return;
+
+                // FIX 2: Clean up "Exception: " from the error string so it looks professional
+                final cleanError = e.toString().replaceAll('Exception: ', '');
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(e.toString()), backgroundColor: Colors.red));
+                    content: Text(cleanError), backgroundColor: Colors.red));
               } finally {
                 setDialogState(() => isProcessing = false);
               }
@@ -673,7 +736,6 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
 
             Future<void> submitReset() async {
               if (!dialogFormKey.currentState!.validate()) return;
-
               if (newPassCtrl.text != confirmPassCtrl.text) {
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                     content: Text('Passwords do not match!'),
@@ -682,7 +744,6 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
               }
 
               setDialogState(() => isProcessing = true);
-
               try {
                 final msg = await passRecoveryCtrl.resetPassword(
                   outletCode: _selectedOutlet!,
@@ -697,8 +758,10 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                     content: Text(msg), backgroundColor: Colors.green));
               } catch (e) {
                 if (!context.mounted) return;
+
+                final cleanError = e.toString().replaceAll('Exception: ', '');
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(e.toString()), backgroundColor: Colors.red));
+                    content: Text(cleanError), backgroundColor: Colors.red));
               } finally {
                 setDialogState(() => isProcessing = false);
               }
@@ -726,7 +789,7 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                                   color: Colors.blue.shade50,
                                   borderRadius: BorderRadius.circular(8)),
                               child: const Text(
-                                  "Enter your username. We will send a secure OTP to the system administrator's registered email.",
+                                  "Enter your username.\nWe will send a secure OTP to the system administrator's registered email.",
                                   style: TextStyle(
                                       color: Colors.blue, fontSize: 13)),
                             ),
@@ -743,6 +806,9 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                             const SizedBox(height: 16),
                             TextFormField(
                               controller: resetUserCtrl,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) =>
+                                  isProcessing ? null : requestOtp(),
                               decoration: const InputDecoration(
                                   labelText: 'Username *',
                                   border: OutlineInputBorder(),
@@ -774,10 +840,37 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 12),
+
+                            // FIX 1: Show the username they are resetting, and let them go back to change it!
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text('User: ${resetUserCtrl.text}',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.black87)),
+                                TextButton.icon(
+                                  onPressed: isProcessing
+                                      ? null
+                                      : () =>
+                                          setDialogState(() => currentStep = 1),
+                                  icon: const Icon(Icons.edit, size: 16),
+                                  label: const Text('Change'),
+                                  style: TextButton.styleFrom(
+                                      visualDensity: VisualDensity.compact),
+                                )
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+
                             TextFormField(
+                              focusNode: otpFocus,
                               controller: otpCtrl,
                               keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.next,
+                              onFieldSubmitted: (_) =>
+                                  newPassFocus.requestFocus(),
                               decoration: const InputDecoration(
                                   labelText: '6-Digit OTP *',
                                   border: OutlineInputBorder(),
@@ -788,8 +881,12 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                             ),
                             const SizedBox(height: 16),
                             TextFormField(
+                              focusNode: newPassFocus,
                               controller: newPassCtrl,
                               obscureText: obscureNew,
+                              textInputAction: TextInputAction.next,
+                              onFieldSubmitted: (_) =>
+                                  confirmPassFocus.requestFocus(),
                               decoration: InputDecoration(
                                 labelText: 'New Password *',
                                 border: const OutlineInputBorder(),
@@ -808,8 +905,12 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
                             ),
                             const SizedBox(height: 16),
                             TextFormField(
+                              focusNode: confirmPassFocus,
                               controller: confirmPassCtrl,
                               obscureText: obscureConfirm,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) =>
+                                  isProcessing ? null : submitReset(),
                               decoration: InputDecoration(
                                 labelText: 'Confirm Password *',
                                 border: const OutlineInputBorder(),
@@ -833,39 +934,53 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
               actionsPadding:
                   const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
               actions: [
-                currentStep == 1
-                    ? TextButton(
-                        onPressed: isProcessing
-                            ? null
-                            : () => Navigator.pop(dialogContext),
-                        child: const Text('Cancel'),
-                      )
-                    : TextButton.icon(
+                // FIX 1: The Cancel button is now ALWAYS available so the user is never trapped
+                TextButton(
+                  onPressed:
+                      isProcessing ? null : () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+
+                // Group the progression buttons on the right side
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (currentStep == 2) ...[
+                      TextButton.icon(
                         onPressed: isProcessing
                             ? null
                             : () => requestOtp(isResend: true),
                         icon: const Icon(Icons.refresh, size: 18),
                         label: const Text('Resend OTP'),
                       ),
-                FilledButton(
-                  onPressed: isProcessing
-                      ? null
-                      : () => currentStep == 1 ? requestOtp() : submitReset(),
-                  child: isProcessing
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                              color: Colors.white, strokeWidth: 2))
-                      : Text(currentStep == 1
-                          ? 'Send Recovery Email'
-                          : 'Verify & Reset'),
+                      const SizedBox(width: 8),
+                    ],
+                    FilledButton(
+                      onPressed: isProcessing
+                          ? null
+                          : () =>
+                              currentStep == 1 ? requestOtp() : submitReset(),
+                      child: isProcessing
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                  color: Colors.white, strokeWidth: 2))
+                          : Text(currentStep == 1
+                              ? 'Send Recovery Email'
+                              : 'Verify & Reset'),
+                    ),
+                  ],
                 ),
               ],
             );
           },
         );
       },
-    );
+    ).then((_) {
+      otpFocus.dispose();
+      newPassFocus.dispose();
+      confirmPassFocus.dispose();
+    });
   }
 }

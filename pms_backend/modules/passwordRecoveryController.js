@@ -35,7 +35,10 @@ exports.requestPasswordResetOtp = async (req, res) => {
         });
 
         if (!outlet) {
-            return res.status(404).json({ success: false, message: "Invalid or inactive Outlet Code." });
+            return res.status(404).json({
+                success: false,
+                message: "Invalid or inactive Outlet Code."
+            });
         }
 
         if (!outlet.contact_email) {
@@ -50,11 +53,11 @@ exports.requestPasswordResetOtp = async (req, res) => {
             where: { username: username, outlet_id: outlet.id, is_active: true }
         });
 
+        // Explicitly return an error if the username is wrong or inactive
         if (!user) {
-            // Security fallback: don't reveal if user exists or not
-            return res.json({
-                success: true,
-                message: "If the account exists, an OTP has been sent to the registered email."
+            return res.status(404).json({
+                success: false,
+                message: "Wrong username. The provided username does not exist or is inactive."
             });
         }
 
@@ -197,7 +200,7 @@ exports.recoverUsername = async (req, res) => {
             });
         }
 
-        // 1. Verify the Outlet and Email match exactly in your local DB
+        // 1. Verify the Outlet exists and is active
         const outlet = await req.propertyDb.models.outlets.findOne({
             where: {
                 outlet_code: outletCode,
@@ -205,11 +208,18 @@ exports.recoverUsername = async (req, res) => {
             }
         });
 
-        // 2. Security Check: Prevent revealing if the email/outlet is valid to attackers
-        if (!outlet || !outlet.contact_email || outlet.contact_email.toLowerCase() !== email.toLowerCase().trim()) {
-            return res.json({
-                success: true,
-                message: "If that Outlet Code and Email match our records, your usernames have been sent."
+        if (!outlet) {
+            return res.status(404).json({
+                success: false,
+                message: "Outlet Code not found."
+            });
+        }
+
+        // 2. Explicitly verify the email matches the registered outlet email
+        if (!outlet.contact_email || outlet.contact_email.toLowerCase() !== email.toLowerCase().trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "Wrong email address. The email provided does not match our records."
             });
         }
 
@@ -219,13 +229,13 @@ exports.recoverUsername = async (req, res) => {
                 outlet_id: outlet.id,
                 is_active: true
             },
-            attributes: ['username'] // Only grab the usernames to save memory
+            attributes: ['username']
         });
 
         if (users.length === 0) {
-            return res.json({
-                success: true,
-                message: "If that Outlet Code and Email match our records, your usernames have been sent."
+            return res.status(404).json({
+                success: false,
+                message: "No active users found for this outlet."
             });
         }
 
@@ -239,7 +249,7 @@ exports.recoverUsername = async (req, res) => {
 
         res.json({
             success: true,
-            message: `If that Outlet Code and Email match our records, your usernames have been sent to ${maskedEmail}.`
+            message: `Success! Your usernames have been sent to ${maskedEmail}.`
         });
 
     } catch (error) {

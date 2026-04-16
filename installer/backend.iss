@@ -23,17 +23,16 @@ Source: "D:\inventory\installer\postgresql-18.1-2-windows-x64.exe"; DestDir: "{t
 Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing Visual C++ Runtime..."; Flags: waituntilterminated runhidden
 
 [Registry]
-; ✅ 1. AUTOMATICALLY WIPE THE REGISTRY ON UNINSTALL
-; This tells the uninstaller to delete the DbToken and the entire Inventory key
 Root: HKLM; Subkey: "SOFTWARE\Webline\Inventory"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "SOFTWARE\Webline"; Flags: uninsdeletekeyifempty
 
-
 [UninstallDelete]
-; ✅ 3. AUTOMATICALLY DELETE THE HIDDEN FILES AND OLD DATABASE
-; This wipes the double-lock backup file
 Type: files; Name: "{commonappdata}\Webline\security.dat"
 Type: dirifempty; Name: "{commonappdata}\Webline"
+
+[UninstallRun]
+; REMOVE WINDOWS DEFENDER EXCLUSION ON UNINSTALL
+Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -WindowStyle Hidden -Command ""Remove-MpPreference -ExclusionPath '{app}'"""; Flags: runhidden
 
 [Code]
 function GenerateJWTSecret(): String;
@@ -47,18 +46,15 @@ begin
     Result := Result + chars[Random(Length(chars)) + 1];
 end;
 
-{ 🛡️ SCRAMBLE THE PASSWORD BEFORE SAVING TO REGISTRY }
 function ScramblePassword(P: String): String;
 var
   i: Integer;
 begin
   Result := '';
   for i := 1 to Length(P) do
-    { Scrambles the letter and converts it to a Hex code }
     Result := Result + Format('%.2x', [Ord(P[i]) xor 115]); 
 end;
 
-{ 🛡️ UNSCRAMBLE THE PASSWORD WHEN THE INSTALLER NEEDS IT }
 function UnscramblePassword(H: String): String;
 var
   i, Code: Integer;
@@ -67,14 +63,12 @@ begin
   i := 1;
   while i < Length(H) do
   begin
-    { Reads the Hex code and turns it back into the letter in memory }
     Code := StrToIntDef('$' + Copy(H, i, 2), 0);
     Result := Result + Chr(Code xor 115);
     i := i + 2;
   end;
 end;
 
-{ ✅ GENERATE A SECURE CMD-SAFE PASSWORD FOR THE APP }
 function GenerateSecurePassword(): String;
 var
   i: Integer;
@@ -127,21 +121,17 @@ begin
   );
 end;
 
-{ ✅ 100% AUTOMATED, SAFE DATABASE SETUP VIA BATCH SCRIPT WITH LOGGING }
 procedure SetupDedicatedDatabase(MasterPassword, DbName, AppUser, AppPassword: String);
 var
   ResultCode: Integer;
   PgBin, BatPath, BatContent, LogPath: String;
 begin
-  { Bulletproof 64-bit path directly to the system drive }
   PgBin := ExpandConstant('{sd}\Program Files\PostgreSQL\18\bin\');
   BatPath := ExpandConstant('{tmp}\setup_db.bat');
   LogPath := ExpandConstant('{app}\db_setup_log.txt');
 
-  { Wait for Postgres service to be fully online }
   Exec('cmd.exe', '/c timeout /t 15', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 
-  { Write a clean Batch script to eliminate Windows quoting bugs & capture logs }
   BatContent := 
     '@echo off' + #13#10 +
     'set "PGPASSWORD=' + MasterPassword + '"' + #13#10 +
@@ -165,10 +155,8 @@ begin
 
   SaveStringToFile(BatPath, BatContent, False);
   
-  { Execute the batch script invisibly }
   Exec(BatPath, '', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   
-  { Clean up }
   DeleteFile(BatPath);
 end;
 
@@ -178,62 +166,54 @@ var
   DbName, MasterPassword, AppUser, AppPassword, TokenFile: String;
   FileString: AnsiString;
 begin
+  { --- ADD WINDOWS DEFENDER EXCLUSION BEFORE EXTRACTING FILES --- }
+  if CurStep = ssInstall then
+  begin
+    WizardForm.StatusLabel.Caption := 'Configuring Security Exclusions...';
+    WizardForm.Refresh;
+    
+    { Create target directory early to ensure the exclusion path exists }
+    ForceDirectories(ExpandConstant('{app}'));
+    
+    { Call PowerShell to add Defender Exclusion }
+    Exec('powershell.exe', 
+         '-ExecutionPolicy Bypass -WindowStyle Hidden -Command "Add-MpPreference -ExclusionPath ''' + ExpandConstant('{app}') + '''"', 
+         '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+
   if CurStep = ssPostInstall then
   begin
-    { ✅ HARDCODED CONFIGURATION NAMES - SAFE TO HARDCODE }
     DbName := 'POSINV';
     AppUser := 'inv_admin';
     
-    { --------------------------------------------------------- }
-    { 🛡️ THE SECURITY UPGRADE: REGISTRY-BASED MASTER PASSWORD }
-    { --------------------------------------------------------- }
-    
-   { --------------------------------------------------------- }
-    { 🛡️ DOUBLE-LOCK SECURE STORAGE (REGISTRY + HIDDEN FILE) }
-    { --------------------------------------------------------- }
-    
     TokenFile := ExpandConstant('{commonappdata}\Webline\security.dat');
 
-    { Step 1: Try to read the SCRAMBLED password from the Registry }
     if not RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\Webline\Inventory', 'DbToken', MasterPassword) then
     begin
-      { Step 2: The Registry key is missing! Let's check the hidden backup file. }
       if LoadStringFromFile(TokenFile, FileString) then
       begin
-        { Backup found! Restore the password and quietly fix the Registry }
         MasterPassword := String(FileString);
         RegWriteStringValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\Webline\Inventory', 'DbToken', MasterPassword);
         MasterPassword := UnscramblePassword(MasterPassword);
       end
       else
       begin
-        { Step 3: Both are missing. This is a TRUE fresh install. }
         MasterPassword := GenerateSecurePassword();
-        
-        { Scramble it once }
         MasterPassword := ScramblePassword(MasterPassword);
-        
-        { Save it to the Registry }
         RegWriteStringValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\Webline\Inventory', 'DbToken', MasterPassword);
         
-        { Save it to the hidden Backup File }
         ForceDirectories(ExpandConstant('{commonappdata}\Webline'));
         SaveStringToFile(TokenFile, MasterPassword, False);
         
-        { Unscramble it into memory for the installer to use right now }
         MasterPassword := UnscramblePassword(MasterPassword);
       end;
     end
     else
     begin
-      { The Registry worked perfectly. Unscramble it into memory. }
       MasterPassword := UnscramblePassword(MasterPassword);
     end;
     
-    { The App Password remains random every single time for maximum security }
     AppPassword := GenerateSecurePassword();
-    { --------------------------------------------------------- }
-    { --- UI UPDATES FOR NON-TECHNICAL USERS --- }
     
     if not IsPostgresInstalled() then
     begin
@@ -255,7 +235,6 @@ begin
     WizardForm.Refresh;
     CreateConfigFile(DbName, AppUser, AppPassword);
 
-    { Encrypt config.json into sysConfig.enc safely }
     Exec(
       ExpandConstant('{app}\encrypt.exe'),
       '',

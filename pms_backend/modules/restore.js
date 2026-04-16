@@ -6,10 +6,12 @@ const { decryptAndUnzip } = require("../utils/decrypt");
 const loadConfig = require("../utils/decryptConfig");
 
 const psqlPath = "C:\\Program Files\\PostgreSQL\\18\\bin\\psql.exe";
-
+const isCompiled = typeof process.pkg !== 'undefined';
+const baseDir = isCompiled ? path.dirname(process.execPath) : path.join(__dirname, '..');
 /**
  * Executes the PostgreSQL restore using the plain SQL file
  */
+
 function executeDatabaseRestore(sqlFilePath, db_name, db_user, db_pass) {
     return new Promise((resolve, reject) => {
         const env = { ...process.env, PGPASSWORD: db_pass };
@@ -36,9 +38,9 @@ function executeDatabaseRestore(sqlFilePath, db_name, db_user, db_pass) {
 async function autoRestoreLatest(folderId) {
     const config = loadConfig();
 
-    const encFile = path.join(process.cwd(), "restore.enc");
-    const zipFile = path.join(process.cwd(), "restore.zip");
-    const sqlFile = path.join(process.cwd(), "backup.sql");
+    const encFile = path.join(baseDir, "../restore.enc");
+    const zipFile = path.join(baseDir, "../restore.zip");
+    const sqlFile = path.join(baseDir, "../backup.sql");
 
     try {
         console.log("[RESTORE] Locating latest backup in Google Drive...");

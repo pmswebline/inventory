@@ -1,5 +1,7 @@
 const audit = require('../../services/audit.service');
 const { insertLedger } = require('../../services/stockLedger.service');
+const { Op } = require('sequelize');
+
 
 const normalizeItemStatus = (status, fallback = 'CLOSED') => {
     const value = String(status || fallback).toUpperCase();
@@ -522,31 +524,57 @@ exports.getIssue = async (req, res) => {
 };
 
 exports.getNextIssueNo = async (req, res) => {
-    const outlet_id = req.user.outlet_id;
-    const { date } = req.query;
+    try {
+        const outlet_id = req.user.outlet_id;
 
-    const setting = await req.propertyDb.models.numbering_settings.findOne({
-        where: { outlet_id, module: 'INDENT' }
-    });
 
-    if (!setting) {
-        return res.status(400).json({ success: false, message: 'Numbering not set' });
+        const targetDate = req.query.date ? new Date(req.query.date) : new Date();
+        targetDate.setHours(0, 0, 0, 0);
+
+        const setting = await req.propertyDb.models.numbering_settings.findOne({
+            where: {
+                outlet_id,
+                module: 'INDENT',
+                start_date: {
+                    [Op.lte]: targetDate
+                }
+            },
+            order: [['start_date', 'DESC']]
+        });
+
+        if (!setting) {
+            return res.status(400).json({
+                success: false,
+                message: 'Numbering settings not configured for this date.'
+            });
+        }
+
+        const countSinceReset = await req.propertyDb.models.issue_headers.count({
+            where: {
+                outlet_id,
+                issue_date: {
+                    [Op.gte]: setting.start_date
+                }
+            },
+
+        });
+
+        const nextNo = setting.start_no + countSinceReset;
+
+        const prefix = setting.prefix ? setting.prefix.trim() : '';
+        const postfix = setting.postfix ? setting.postfix.trim() : '';
+
+        const number = `${prefix}${nextNo}${postfix}`;
+
+        res.json({
+            success: true,
+            data: {
+                next_no: nextNo,
+                number: number
+            }
+        });
+
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
     }
-
-    const last = await req.propertyDb.models.issue_headers.findOne({
-        where: { outlet_id },
-        order: [['id', 'DESC']]
-    });
-
-    const nextNo = last
-        ? setting.start_no + last.id
-        : setting.start_no;
-
-    const number = `${setting.prefix}${nextNo}${setting.postfix ?? ''}`;
-
-    res.json({
-        success: true,
-        data: { number }
-    });
 };
-

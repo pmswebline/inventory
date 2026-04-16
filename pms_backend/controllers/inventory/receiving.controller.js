@@ -1,5 +1,6 @@
 const audit = require('../../services/audit.service');
 const { insertLedger } = require('../../services/stockLedger.service');
+const { Op } = require('sequelize');
 
 const normalizeItemStatus = (status, fallback = 'CLOSED') => {
     const value = String(status || fallback).toUpperCase();
@@ -651,67 +652,49 @@ exports.getReceiving = async (req, res) => {
 };
 
 
+
+
 exports.getNextGrnNo = async (req, res) => {
     try {
         const outlet_id = req.user.outlet_id;
         const { date } = req.query;
 
-        if (!date) {
-            return res.status(400).json({
-                success: false,
-                message: 'Date is required'
-            });
-        }
-
-        // 1️⃣ Load numbering setting
+        const targetDate = date ? new Date(date) : new Date();
+        targetDate.setHours(0, 0, 0, 0);
         const setting = await req.propertyDb.models.numbering_settings.findOne({
             where: {
                 outlet_id,
-                module: 'RECEIVING'
-            }
+                module: 'RECEIVING',
+                start_date: {
+                    [Op.lte]: targetDate
+                }
+            },
+            order: [['start_date', 'DESC']]
         });
 
         if (!setting) {
             return res.status(400).json({
                 success: false,
-                message: 'GRN numbering not configured'
+                message: 'GRN numbering setting not configured for this date.'
             });
         }
 
-        const docDate = new Date(date);
-        const startDate = new Date(setting.start_date);
-
-        if (docDate < startDate) {
-            return res.status(400).json({
-                success: false,
-                message: 'Date is before GRN start date'
-            });
-        }
-
-        // 2️⃣ Get last GRN for this outlet
-        const last = await req.propertyDb.models.goods_receipts.findOne({
-            where: { outlet_id },
-            order: [['id', 'DESC']]
+        const countSinceReset = await req.propertyDb.models.goods_receipts.count({
+            where: {
+                outlet_id,
+                receipt_date: {
+                    [Op.gte]: setting.start_date
+                }
+            }
         });
 
-        let nextNo;
+        // 4. Generate Mathematically Perfect Number
+        const nextNo = setting.start_no + countSinceReset;
 
-        if (!last) {
-            // First GRN
-            nextNo = setting.start_no;
-        } else {
-            // Extract number from GRN (example: GRN-12)
-            const regex = new RegExp(`${setting.prefix}(\\d+)`);
-            const match = last.grn_no.match(regex);
+        const prefix = setting.prefix ? setting.prefix.trim() : '';
+        const postfix = setting.postfix ? setting.postfix.trim() : '';
 
-            if (match && match[1]) {
-                nextNo = parseInt(match[1], 10) + 1;
-            } else {
-                nextNo = setting.start_no;
-            }
-        }
-
-        const number = `${setting.prefix}${nextNo}${setting.postfix ?? ''}`;
+        const number = `${prefix}${nextNo}${postfix}`;
 
         res.json({
             success: true,
@@ -722,6 +705,7 @@ exports.getNextGrnNo = async (req, res) => {
         });
 
     } catch (err) {
+        console.error(`[GRN_NUMBERING_ERROR] ${err.message}`);
         res.status(500).json({
             success: false,
             error: err.message

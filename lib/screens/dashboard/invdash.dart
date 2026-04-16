@@ -21,6 +21,7 @@ import '../../models/auth/permission_service.dart';
 import '../../models/common/property_info_model.dart';
 import '../auth/inventorylogin.dart' show InventoryLoginScreen;
 import '../auth/usermanagementinv.dart';
+import '../inventory/approval_screen.dart';
 import '../inventory/damageiteminv.dart';
 import '../inventory/issuescreen.dart';
 import '../inventory/itemmasterinv.dart';
@@ -28,9 +29,8 @@ import '../inventory/purchaseorderinv.dart';
 import '../inventory/receiving.dart';
 import '../inventory/requestiteminv.dart';
 import '../inventory/returnissueitem.dart';
-import '../inventory/supplierreturn.dart';
-import '../inventory/approval_screen.dart';
 import '../inventory/suppliermaster.dart';
+import '../inventory/supplierreturn.dart';
 import '../modify/purchase_modify.dart';
 import '../modify/receiving_modify.dart';
 import '../modify/request_modify.dart';
@@ -44,8 +44,8 @@ import '../reports/request_report_screen.dart';
 import '../reports/stockbalance.dart';
 import '../reports/stockinreport.dart';
 import '../reports/stockoutreportfo.dart';
-import '../reports/supplierpayment.dart';
 import '../reports/supplier_return_report_screen.dart';
+import '../reports/supplierpayment.dart';
 import '../settings/helpinv.dart';
 import '../settings/numberingfo.dart';
 import '../settings/propertyinfoinv.dart';
@@ -161,6 +161,7 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
 
   Future<void> loadUser() async {
     PackageInfo packageInfo = await PackageInfo.fromPlatform();
+    const notification = true;
     currentVersion = packageInfo.version;
     final u = await UserProfiledata.load();
     try {
@@ -178,29 +179,31 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
 
       _notificationTimer?.cancel(); // prevent duplicate timers
 
-      _notificationTimer =
-          Timer.periodic(const Duration(minutes: 1), (timer) async {
-        final bool isTokenValid = !TokenStorage.isExpired(token);
-        if (!isTokenValid) {
-          await TokenStorage.clear();
-          _notificationTimer?.cancel();
-          Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (context) => const InventoryLoginScreen()));
-          return;
-        }
-        try {
-          final res = await ApiClient.get('/api/notifications');
-          for (final n in res['data']) {
-            if (n['is_read'] == false) {
-              NotificationService.show(n['id'], n['title'], n['message']);
-            }
+      if (notification == true) {
+        _notificationTimer =
+            Timer.periodic(const Duration(minutes: 1), (timer) async {
+          final bool isTokenValid = !TokenStorage.isExpired(token);
+          if (!isTokenValid) {
+            await TokenStorage.clear();
+            _notificationTimer?.cancel();
+            Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (context) => const InventoryLoginScreen()));
+            return;
           }
-        } catch (e) {
-          _notificationTimer?.cancel();
-        }
-      });
+          try {
+            final res = await ApiClient.get('/api/notifications');
+            for (final n in res['data']) {
+              if (n['is_read'] == false) {
+                NotificationService.show(n['id'], n['title'], n['message']);
+              }
+            }
+          } catch (e) {
+            _notificationTimer?.cancel();
+          }
+        });
+      }
     } catch (e) {
       _notificationTimer?.cancel();
     }

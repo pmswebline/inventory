@@ -223,7 +223,7 @@ CREATE TABLE IF NOT EXISTS numbering_settings (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
-  UNIQUE (outlet_id, module)
+  UNIQUE (outlet_id, module, start_date)
 );
 
 -- ===============================
@@ -742,6 +742,22 @@ ALTER TABLE request_items ADD COLUMN tax INT;
           remarks TEXT
         );
 
+        COMMIT;
+      `);
+    }
+  },
+
+  {
+    version: 12,
+    description: "Add numbering_settings Index",
+    up: async (db) => {
+      await db.query(`
+        BEGIN;
+ALTER TABLE numbering_settings 
+DROP CONSTRAINT numbering_settings_outlet_id_module_key;
+
+ALTER TABLE numbering_settings 
+ADD CONSTRAINT numbering_settings_outlet_module_date_key UNIQUE (outlet_id, module, start_date);
         COMMIT;
       `);
     }
