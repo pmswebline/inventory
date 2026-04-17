@@ -748,18 +748,19 @@ ALTER TABLE request_items ADD COLUMN tax INT;
   },
 
   {
-    version: 12,
+    version: 10,
     description: "Add numbering_settings Index",
     up: async (db) => {
       await db.query(`
-        BEGIN;
-ALTER TABLE numbering_settings 
-DROP CONSTRAINT numbering_settings_outlet_id_module_key;
+      BEGIN;
+        -- Use IF EXISTS to prevent crashing on fresh installations
+        ALTER TABLE numbering_settings 
+        DROP CONSTRAINT IF EXISTS numbering_settings_outlet_id_module_key;
 
-ALTER TABLE numbering_settings 
-ADD CONSTRAINT numbering_settings_outlet_module_date_key UNIQUE (outlet_id, module, start_date);
-        COMMIT;
-      `);
+        ALTER TABLE numbering_settings 
+        ADD CONSTRAINT numbering_settings_outlet_module_date_key UNIQUE (outlet_id, module, start_date);
+      COMMIT;
+    `);
     }
   }
 
