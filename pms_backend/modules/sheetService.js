@@ -29,7 +29,7 @@ async function touchClient(outletCode) {
         const targetClient = clients.find(c => c && c.outlet_code === outletCode);
 
         if (targetClient) {
-            startBackupJob(targetClient, config);
+            //  startBackupJob(targetClient, config);
             await upsertClient(targetClient);
         } else {
             console.warn(`[TOUCH] Outlet configuration for ${outletCode} not found.`);

@@ -9,8 +9,9 @@ require('pg');
 const waitForPostgres = require('./utils/waitForPostgres');
 const { Sequelize } = require('sequelize');
 const propertyDb = require('./db/models');
-
-
+const CLIENT_FILE = path.join(process.cwd(), "client.json");
+const { getBackupStatus } = require("./utils/backupTracker");
+const { startBackupJob } = require("./jobs/backupJob");
 // body limits
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
@@ -139,7 +140,7 @@ if (!fs.existsSync(licensePath)) {
         console.log('✅ Database migrations complete');
         await propertyDb.sync({ alter: false });
         console.log('✅ Models synced');
-
+        await initializeAllBackups();
     } catch (err) {
         console.error('❌ Database connection failed', err);
         process.exit(1);
@@ -178,3 +179,43 @@ const HOST = license.allowed_mode === 'ONLINE' ? '0.0.0.0' : '0.0.0.0';
 app.listen(PORT, HOST, () => {
     console.log(`PMS API running on http://${HOST}:${PORT}`);
 });
+
+
+
+function initializeAllBackups() {
+    console.log("🔄 Initializing background backups for all registered outlets...");
+
+    if (!fs.existsSync(CLIENT_FILE)) {
+        console.log("⚠️ Client file not found. Bypassing backup initialization.");
+        return;
+    }
+
+    const config = loadConfig();
+
+    try {
+        const fileData = fs.readFileSync(CLIENT_FILE, "utf8");
+        let clients = JSON.parse(fileData);
+
+        if (!Array.isArray(clients)) {
+            clients = [clients];
+        }
+
+        if (clients.length === 0) {
+            console.log("⚠️ No outlets found in client file. Bypassing backups.");
+            return;
+        }
+
+        clients.forEach(client => {
+            if (client && client.outlet_code) {
+                const status = getBackupStatus(client.outlet_code);
+
+                console.log(`▶️ Scheduling backups for outlet: [${client.outlet_code}] | Cloud Sync: ${status.isCloudEnabled ? 'ON' : 'OFF'}`);
+
+                startBackupJob(client, config);
+            }
+        });
+
+    } catch (error) {
+        console.error(`❌ Failed to initialize backups: ${error.message}`);
+    }
+}

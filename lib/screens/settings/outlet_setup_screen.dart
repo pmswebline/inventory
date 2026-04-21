@@ -477,7 +477,7 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
                 hint: "admin@example.com",
                 icon: Icons.email_outlined,
                 required: true,
-                readOnly: _isEmailVerified,
+                readOnly: _isEmailVerified || _isOtpSentForSetup,
               ),
             ),
             const SizedBox(width: 12),
@@ -486,11 +486,23 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
                 flex: 1,
                 child: Padding(
                   padding: const EdgeInsets.only(top: 4.0),
-                  child: FilledButton.tonal(
-                    onPressed:
-                        _isOtpSentForSetup || _isLoading ? null : _sendSetupOtp,
-                    child: Text(_isOtpSentForSetup ? 'Sent' : 'Send Code'),
-                  ),
+                  child: _isOtpSentForSetup
+                      ? FilledButton.tonal(
+                          onPressed: _isLoading
+                              ? null
+                              : () {
+                                  // Change Email Action
+                                  setState(() {
+                                    _isOtpSentForSetup = false;
+                                    _setupOtpCode.clear();
+                                  });
+                                },
+                          child: const Text('Change'),
+                        )
+                      : FilledButton.tonal(
+                          onPressed: _isLoading ? null : _sendSetupOtp,
+                          child: const Text('Send Code'),
+                        ),
                 ),
               )
             else
@@ -521,11 +533,28 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
                 flex: 1,
                 child: Padding(
                   padding: const EdgeInsets.only(top: 4.0),
-                  child: FilledButton(
-                    onPressed: _isLoading ? null : _verifySetupOtp,
-                    style:
-                        FilledButton.styleFrom(backgroundColor: Colors.green),
-                    child: const Text('Verify'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FilledButton(
+                        onPressed: _isLoading ? null : _verifySetupOtp,
+                        style: FilledButton.styleFrom(
+                            backgroundColor: Colors.green),
+                        child: const Text('Verify'),
+                      ),
+                      TextButton(
+                        onPressed: _isLoading ? null : _sendSetupOtp,
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 30),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: const Text(
+                          'Resend Code',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

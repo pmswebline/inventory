@@ -5,3 +5,4 @@
 2026-04-15T11:51:37.505Z [INFO] Cloud upload sequence completed successfully.
 2026-04-15T11:51:37.527Z [INFO] Cleaned 1 old local backups. Retention limit: 5.
 2026-04-15T11:51:37.534Z [INFO] Hourly backup job execution finished.
+2026-04-21T06:38:40.109Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
