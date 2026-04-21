@@ -38,9 +38,9 @@ function executeDatabaseRestore(sqlFilePath, db_name, db_user, db_pass) {
 async function autoRestoreLatest(folderId) {
     const config = loadConfig();
 
-    const encFile = path.join(baseDir, "../restore.enc");
-    const zipFile = path.join(baseDir, "../restore.zip");
-    const sqlFile = path.join(baseDir, "../backup.sql");
+    const encFile = path.join(baseDir, "/backups/restore.enc");
+    const zipFile = path.join(baseDir, "/backups/restore.zip");
+    const sqlFile = path.join(baseDir, "/backups/backup.sql");
 
     try {
         console.log("[RESTORE] Locating latest backup in Google Drive...");

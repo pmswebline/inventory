@@ -17,8 +17,8 @@ function getKey() {
 function zipAndEncrypt(inputFile) {
     return new Promise((resolve, reject) => {
         try {
-            const zipFile = path.join(baseDir, "../backup.zip");
-            const encFile = path.join(baseDir, "../backup.enc");
+            const zipFile = path.join(baseDir, "/backups/backup.zip");
+            const encFile = path.join(baseDir, "/backups/backup.enc");
 
             // ---------------- ZIP ----------------
             const output = fs.createWriteStream(zipFile);

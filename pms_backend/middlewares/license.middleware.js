@@ -1,7 +1,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const LICENSE_PATH = path.join(process.cwd(), 'license.key');
+const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
+
+const LICENSE_PATH = path.join(rootDir, 'license.key');
 
 function loadLicense() {
     if (!fs.existsSync(LICENSE_PATH)) {

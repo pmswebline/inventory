@@ -3,6 +3,7 @@ const fs = require("fs");
 const path = require("path");
 
 const SECRET = "PMS_INTERNAL_SECRET";
+const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
 
 function encryptConfig(inputFile, outputFile) {
 
@@ -21,7 +22,7 @@ function encryptConfig(inputFile, outputFile) {
     console.log("Config encrypted successfully.");
 }
 
-const input = path.join(process.cwd(), "config.json");
-const output = path.join(process.cwd(), "config.enc");
+const input = path.join(rootDir, "config.json");
+const output = path.join(rootDir, "config.enc");
 
 encryptConfig(input, output);

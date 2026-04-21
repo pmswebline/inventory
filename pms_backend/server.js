@@ -9,7 +9,7 @@ require('pg');
 const waitForPostgres = require('./utils/waitForPostgres');
 const { Sequelize } = require('sequelize');
 const propertyDb = require('./db/models');
-const CLIENT_FILE = path.join(process.cwd(), "client.json");
+
 const { getBackupStatus } = require("./utils/backupTracker");
 const { startBackupJob } = require("./jobs/backupJob");
 // body limits
@@ -18,10 +18,13 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 const dbMiddleware = require('./middlewares/db.middleware');
 const ensureDatabase = require("./utils/ensureDatabase");
 const runMigrations = require('./utils/migrationRunner');
+const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
 
+
+const CLIENT_FILE = path.join(rootDir, "client.json");
 
 require('dotenv').config({
-    path: require('path').join(process.cwd(), '.env')
+    path: require('path').join(rootDir, '.env')
 });
 // cors (local + optional online)
 // app.use(cors({
@@ -41,7 +44,6 @@ app.use(cors({
 // health
 app.get('/health', async (req, res) => {
     try {
-        const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
 
         const licensePath = path.join(rootDir, 'license.key');
         if (!fs.existsSync(licensePath)) {
@@ -97,7 +99,7 @@ app.use(dbMiddleware);
 app.use('/api', apiLimiter);
 
 // license boot check
-const licensePath = path.join(process.cwd(), 'license.key');
+const licensePath = path.join(rootDir, 'license.key');
 let license = { allowed_mode: 'OFFLINE' }; // Fallback dummy license to keep server alive
 
 if (!fs.existsSync(licensePath)) {
@@ -117,7 +119,6 @@ if (!fs.existsSync(licensePath)) {
 
 (async () => {
     try {
-        const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
         const configPath = path.join(rootDir, 'config.enc');
 
         if (!fs.existsSync(configPath)) {

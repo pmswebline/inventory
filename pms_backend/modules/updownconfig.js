@@ -1,8 +1,10 @@
 const fs = require("fs");
 const path = require("path");
 const { sendToGoogleScript } = require("./driveService");
-const CONFIG_ENC_PATH = path.join(process.cwd(), "config.enc");
-const CLIENT_JSON_PATH = path.join(process.cwd(), "client.json");
+const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
+
+const CONFIG_ENC_PATH = path.join(rootDir, "config.enc");
+const CLIENT_JSON_PATH = path.join(rootDir, "client.json");
 
 /**
  * Uploads both config.enc and client.json to Google Drive.

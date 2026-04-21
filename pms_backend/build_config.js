@@ -2,10 +2,8 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-
-
+const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
 const SECRET_PASSPHRASE = 'my-enterprise-inventory-secret-2026';
-
 const SECRET_KEY = crypto.scryptSync(SECRET_PASSPHRASE, 'salt', 32);
 const ALGORITHM = 'aes-256-cbc';
 
@@ -34,7 +32,7 @@ function encrypt(data) {
 
 try {
     const encryptedPayload = encrypt(rawConfig);
-    const outputPath = path.join(process.cwd(), 'sysConfig.enc');
+    const outputPath = path.join(rootDir, 'sysConfig.enc');
 
     fs.writeFileSync(outputPath, JSON.stringify(encryptedPayload, null, 2));
     console.log(`✅ Success! Encrypted config generated at: ${outputPath}`);

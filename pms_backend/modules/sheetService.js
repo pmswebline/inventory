@@ -1,11 +1,12 @@
 const fs = require("fs");
 const path = require("path");
-const CLIENT_FILE = path.join(process.cwd(), "client.json");
 const { upsertClient } = require("./driveService");
 const loadConfig = require("../utils/decryptConfig");
 const { startBackupJob } = require("../jobs/backupJob");
 const { autoRestoreLatest } = require("./restore");
+const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
 
+const CLIENT_FILE = path.join(rootDir, "client.json");
 
 async function touchClient(outletCode) {
     if (!outletCode) {
@@ -29,7 +30,7 @@ async function touchClient(outletCode) {
         const targetClient = clients.find(c => c && c.outlet_code === outletCode);
 
         if (targetClient) {
-            //  startBackupJob(targetClient, config);
+            startBackupJob(targetClient, config);
             await upsertClient(targetClient);
         } else {
             console.warn(`[TOUCH] Outlet configuration for ${outletCode} not found.`);

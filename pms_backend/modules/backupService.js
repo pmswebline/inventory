@@ -11,7 +11,7 @@ const baseDir = isCompiled ? path.dirname(process.execPath) : path.join(__dirnam
 function createBackup(db_name) {
     const config = loadConfig();
     return new Promise((resolve, reject) => {
-        const file = path.join(baseDir, "../backup.sql");
+        const file = path.join(baseDir, "/backups/backup.sql");
 
         const env = {
             ...process.env,

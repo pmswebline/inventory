@@ -8,8 +8,9 @@ const { upsertClient, createClientFolder } = require("./driveService");
 const { uploadSystemConfigs } = require("./updownconfig");
 const { getSyncState, updateSyncState } = require("../utils/syncTracker");
 const { getBackupStatus } = require("../utils/backupTracker");
+const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
 
-const CLIENT_FILE = path.join(process.cwd(), "client.json");
+const CLIENT_FILE = path.join(rootDir, "client.json");
 const DATA_DIR = path.dirname(CLIENT_FILE);
 
 // Use a Set to track running backup jobs per outlet to prevent duplicate executions

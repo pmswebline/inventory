@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
-
-const SYNC_FILE = path.join(process.cwd(), "sync_status.json");
+const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
+const SYNC_FILE = path.join(rootDir, "sync_status.json");
 
 const DEFAULT_STATE = {
     folder_created: false,

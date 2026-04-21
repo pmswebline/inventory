@@ -7,12 +7,12 @@ const { autoRestoreLatest } = require("../../modules/restore");
 const sysConfig = require('../../utils/configManager');
 const https = require('https');
 const { spawn } = require('child_process');
-
+const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
 
 const SHEET_ID = sysConfig ? sysConfig.sheetId : null;
 const ROOT_FOLDER_ID = sysConfig ? sysConfig.rootFolderId : null;
 
-const CLIENT_FILE = path.join(process.cwd(), "client.json");
+const CLIENT_FILE = path.join(rootDir, "client.json");
 const { sendOtpEmail } = require("../../modules/emailService");
 const { sendOutletRecoveryEmail } = require("../../modules/emailService");
 
@@ -294,8 +294,6 @@ async function verifyAndRecoverConfig(req, res) {
             throw new Error("config.enc file is missing in the cloud backup.");
         }
 
-
-        const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
         const configPath = path.join(rootDir, 'config.enc');
 
         fs.writeFileSync(configPath, Buffer.from(resEnc.base64, 'base64'));
@@ -408,7 +406,6 @@ async function verifyRecoveryOtp(req, res) {
 
 
 async function triggerAutoReinstall(req, res) {
-    const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
     const localInstallerPath = path.join(rootDir, 'Inventory_Installer.exe');
     const onlineUrl = "https://wipl.net.in/hms/utility/Inventory_Installer.exe";
     const downloadDest = path.join(rootDir, 'Inventory_Installer_Downloaded.exe');

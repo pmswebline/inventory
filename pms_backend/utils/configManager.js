@@ -2,7 +2,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-
+const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
 // This must match EXACTLY what you used in the encrypter
 const SECRET_PASSPHRASE = 'my-enterprise-inventory-secret-2026';
 const SECRET_KEY = crypto.scryptSync(SECRET_PASSPHRASE, 'salt', 32);
@@ -10,7 +10,7 @@ const ALGORITHM = 'aes-256-cbc';
 
 function loadSecureConfig() {
     try {
-        const configPath = path.join(process.cwd(), 'sysConfig.enc');
+        const configPath = path.join(rootDir, 'sysConfig.enc');
 
         if (!fs.existsSync(configPath)) {
             throw new Error("CRITICAL: sysConfig.enc file is missing from the installation directory.");

@@ -23,7 +23,7 @@ Name: "backend"; Description: "Local Backend Server Services"; Types: server
 [Files]
 ; UI Files (Installed on both Server and Client)
 Source: "D:\inventory\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: ui
-Source: "D:\inventory\windows\runner\resources\play_store_512.ico"; DestDir: "{app}\resources"; Flags: ignoreversion; Components: ui
+Source: "D:\inventory\windows\runner\resources\app_icon.ico"; DestDir: "{app}\resources"; Flags: ignoreversion; Components: ui
 Source: "D:\inventory\installer\vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 ; Backend Files (Installed ONLY on the Server)
@@ -37,8 +37,8 @@ Type: files; Name: "{app}\sync_status.json"
 Type: files; Name: "{app}\client.json"
 
 [Icons]
-Name: "{group}\inventory"; Filename: "{app}\inventory.exe"; IconFilename: "{app}\resources\play_store_512.ico"
-Name: "{commondesktop}\inventory"; Filename: "{app}\inventory.exe"; IconFilename: "{app}\resources\play_store_512.ico"; Tasks: desktopicon
+Name: "{group}\inventory"; Filename: "{app}\inventory.exe"; IconFilename: "{app}\resources\app_icon.ico"
+Name: "{commondesktop}\inventory"; Filename: "{app}\inventory.exe"; IconFilename: "{app}\resources\app_icon.ico"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional icons:"

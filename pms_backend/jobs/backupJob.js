@@ -121,7 +121,7 @@ async function startBackupJob(client, config) {
                 logMessage(`Cloud Sync disabled for outlet [${currentOutlet}]. Bypassing upload.`);
             }
 
-            cleanOldLocalBackups(BACKUP_DIR, 5);
+            cleanOldLocalBackups(BACKUP_DIR, 500);
 
             logMessage("Hourly backup job execution finished.");
 
