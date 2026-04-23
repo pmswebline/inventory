@@ -8,7 +8,7 @@ OutputBaseFilename=Inventory_Installer
 Compression=lzma
 SolidCompression=yes
 DisableProgramGroupPage=yes
-PrivilegesRequired=admin
+PrivilegesRequired=admin 
 CloseApplications=no
 RestartApplications=no
 

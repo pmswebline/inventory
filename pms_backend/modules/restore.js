@@ -38,11 +38,13 @@ function executeDatabaseRestore(sqlFilePath, db_name, db_user, db_pass) {
 async function autoRestoreLatest(folderId) {
     const config = loadConfig();
 
-    const encFile = path.join(baseDir, "/backups/restore.enc");
-    const zipFile = path.join(baseDir, "/backups/restore.zip");
-    const sqlFile = path.join(baseDir, "/backups/backup.sql");
+    const restoreDir = path.join(baseDir, "backups", `restore-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+    const encFile = path.join(restoreDir, "restore.enc");
+    const zipFile = path.join(restoreDir, "restore.zip");
+    const sqlFile = path.join(restoreDir, "backup.sql");
 
     try {
+        fs.mkdirSync(restoreDir, { recursive: true });
         console.log("[RESTORE] Locating latest backup in Google Drive...");
 
         // 1. Request Download
@@ -66,16 +68,16 @@ async function autoRestoreLatest(folderId) {
 
         // 2. Decrypt & Unzip
         console.log("[RESTORE] Decrypting and extracting backup archive...");
-        await decryptAndUnzip(encFile, zipFile);
+        const extractedSqlFile = await decryptAndUnzip(encFile, zipFile, restoreDir);
 
         // Validation: Ensure the SQL file was successfully extracted from the ZIP
-        if (!fs.existsSync(sqlFile)) {
+        if (!fs.existsSync(extractedSqlFile)) {
             throw new Error("Extraction corrupted: 'backup.sql' was not found in the archive.");
         }
 
         // 3. Restore Database
         console.log("[RESTORE] Applying database payload...");
-        await executeDatabaseRestore(sqlFile, config.db_database, config.db_user, config.db_password);
+        await executeDatabaseRestore(extractedSqlFile, config.db_database, config.db_user, config.db_password);
 
         // 4. Cleanup temporary files
         console.log("[RESTORE] Scrubbing temporary files...");
@@ -84,6 +86,9 @@ async function autoRestoreLatest(folderId) {
                 fs.unlinkSync(file);
             }
         });
+        if (fs.existsSync(restoreDir)) {
+            fs.rmSync(restoreDir, { recursive: true, force: true });
+        }
 
         console.log("[RESTORE] Database recovery sequence completed successfully.");
 
@@ -96,6 +101,9 @@ async function autoRestoreLatest(folderId) {
                 try { fs.unlinkSync(file); } catch (e) { }
             }
         });
+        if (fs.existsSync(restoreDir)) {
+            try { fs.rmSync(restoreDir, { recursive: true, force: true }); } catch (e) { }
+        }
 
         throw error;
     }

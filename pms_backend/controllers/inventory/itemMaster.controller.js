@@ -101,6 +101,10 @@ exports.bulkImportItems = async (req, res) => {
             });
         }
 
+        await req.propertyDb.models.item_master.destroy({
+            where: { outlet_id },
+            transaction: t
+        });
         // Local caches to prevent duplicate database queries and errors within the same import payload
         const groupCache = {};
         const brandCache = {};

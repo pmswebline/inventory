@@ -16,7 +16,64 @@ const CLIENT_FILE = path.join(rootDir, "client.json");
 const { sendOtpEmail } = require("../../modules/emailService");
 const { sendOutletRecoveryEmail } = require("../../modules/emailService");
 
-const otpStore = new Map();
+const OTP_STORE_FILE = path.join(rootDir, "data", "otp_store.json");
+
+function normalizeValue(value) {
+    return value ? value.toString().trim().toLowerCase() : "";
+}
+
+function readOtpStore() {
+    try {
+        if (!fs.existsSync(OTP_STORE_FILE)) {
+            return {};
+        }
+
+        const raw = fs.readFileSync(OTP_STORE_FILE, "utf8");
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch (error) {
+        console.error(`[RECOVERY] OTP store read failed: ${error.message}`);
+        return {};
+    }
+}
+
+function writeOtpStore(store) {
+    fs.mkdirSync(path.dirname(OTP_STORE_FILE), { recursive: true });
+    fs.writeFileSync(OTP_STORE_FILE, JSON.stringify(store, null, 2));
+}
+
+function pruneExpiredOtps(store) {
+    const now = Date.now();
+    for (const [key, record] of Object.entries(store)) {
+        if (!record || !record.expiresAt || now > record.expiresAt) {
+            delete store[key];
+        }
+    }
+}
+
+function findStoredOtp(store, outletCode, contactStr) {
+    const normalizedOutletCode = normalizeValue(outletCode);
+    const normalizedContactStr = normalizeValue(contactStr);
+
+    for (const [emailKey, record] of Object.entries(store)) {
+        const recordOutletCode = normalizeValue(record && record.outletCode);
+        const recordContactStr = normalizeValue(record && record.contactStr);
+        const recordEmail = normalizeValue(record && (record.targetEmail || emailKey));
+
+        if (
+            (normalizedOutletCode && recordOutletCode === normalizedOutletCode) ||
+            (normalizedContactStr && (
+                recordContactStr === normalizedContactStr ||
+                recordEmail === normalizedContactStr ||
+                normalizeValue(emailKey) === normalizedContactStr
+            ))
+        ) {
+            return { emailKey, record };
+        }
+    }
+
+    return { emailKey: "", record: null };
+}
 /**
  * STEP 1: Verifies the Outlet Code AND the Recovery PIN
  */
@@ -152,9 +209,13 @@ async function requestRecoveryOtp(req, res) {
     const { outletCode, contactStr, isResend } = req.body;
 
     try {
+        const otpStore = readOtpStore();
+        pruneExpiredOtps(otpStore);
+
         let targetEmail = "";
         let targetOutletCode = outletCode || "";
         let matchedOutlets = [];
+        let targetContact = contactStr || "";
         // Scenario A: User knows Outlet Code, forgot PIN
         if (outletCode) {
             const response = await sendToGoogleScript({
@@ -175,6 +236,7 @@ async function requestRecoveryOtp(req, res) {
             });
             matchedOutlets = response.outlets;
             targetEmail = matchedOutlets[0].contact_email;
+            targetOutletCode = "";
         } else {
             throw new Error("Must provide either Outlet Code or Contact details.");
         }
@@ -184,7 +246,7 @@ async function requestRecoveryOtp(req, res) {
         // ---------------------------------------------------------
         // SPAM PREVENTION: 3-Minute Cooldown Check
         // ---------------------------------------------------------
-        const existingRecord = otpStore.get(emailKey);
+        const existingRecord = otpStore[emailKey];
         if (existingRecord && isResend) {
             const timeSinceLastSent = Date.now() - existingRecord.lastSentAt;
             const cooldownMs = 3 * 60 * 1000; // 3 minutes in milliseconds
@@ -199,12 +261,17 @@ async function requestRecoveryOtp(req, res) {
         const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
 
         // 2. Save OTP to memory
-        otpStore.set(emailKey, {
+        otpStore[emailKey] = {
             otp: otpCode,
+            outletCode: targetOutletCode,
+            contactStr: targetContact,
+            targetEmail,
             outlets: matchedOutlets,
             expiresAt: Date.now() + 600000, // Valid for 10 minutes
             lastSentAt: Date.now()          // Tracked for 3-minute cooldown
-        });
+        };
+
+        writeOtpStore(otpStore);
 
         // 3. Send Email
         await sendOtpEmail(targetEmail, otpCode, "System Recovery Verification");
@@ -253,10 +320,12 @@ async function verifyAndRecoverConfig(req, res) {
             });
         }
 
+        const otpStore = readOtpStore();
+        pruneExpiredOtps(otpStore);
         const emailKey = targetEmail.toLowerCase();
 
-        // 2. Verify the OTP from the in-memory store
-        const storedRecord = otpStore.get(emailKey);
+        // 2. Verify the OTP from the persistent store
+        const storedRecord = otpStore[emailKey];
 
         if (!storedRecord) {
             return res.status(401).json({
@@ -266,7 +335,8 @@ async function verifyAndRecoverConfig(req, res) {
         }
 
         if (Date.now() > storedRecord.expiresAt) {
-            otpStore.delete(emailKey); // Clean up expired OTP immediately
+            delete otpStore[emailKey]; // Clean up expired OTP immediately
+            writeOtpStore(otpStore);
             return res.status(401).json({
                 success: false,
                 message: "OTP has expired. Please request a new one."
@@ -281,7 +351,8 @@ async function verifyAndRecoverConfig(req, res) {
         }
 
 
-        otpStore.delete(emailKey);
+        delete otpStore[emailKey];
+        writeOtpStore(otpStore);
         console.log(`✅ [RECOVERY] OTP Verified! Downloading config.enc from Folder: ${folderId}`);
 
         const resEnc = await sendToGoogleScript({
@@ -323,17 +394,13 @@ async function verifyRecoveryOtp(req, res) {
     try {
         if (!otp) throw new Error("OTP code is required.");
 
-        let storedRecord = null;
-        let storedEmailKey = "";
-
-        for (const [email, record] of otpStore.entries()) {
-            if ((contactStr && email === contactStr.toLowerCase()) ||
-                (outletCode && record.outletCode === outletCode)) {
-                storedRecord = record;
-                storedEmailKey = email;
-                break;
-            }
-        }
+        const otpStore = readOtpStore();
+        pruneExpiredOtps(otpStore);
+        const { emailKey: storedEmailKey, record: storedRecord } = findStoredOtp(
+            otpStore,
+            outletCode,
+            contactStr
+        );
 
         if (!storedRecord) {
             throw new Error("No active OTP request found. Please request a new code.");
@@ -341,7 +408,8 @@ async function verifyRecoveryOtp(req, res) {
 
         // 1. Check if expired (past 10 minutes)
         if (Date.now() > storedRecord.expiresAt) {
-            otpStore.delete(storedEmailKey);
+            delete otpStore[storedEmailKey];
+            writeOtpStore(otpStore);
             throw new Error("This OTP has expired. Please request a new one.");
         }
 
@@ -351,7 +419,8 @@ async function verifyRecoveryOtp(req, res) {
         }
 
         // 3. Success! Delete it so it cannot be reused.
-        otpStore.delete(storedEmailKey);
+        delete otpStore[storedEmailKey];
+        writeOtpStore(otpStore);
 
         if (storedRecord.outlets && storedRecord.outlets.length > 0) {
 
@@ -372,13 +441,13 @@ async function verifyRecoveryOtp(req, res) {
         // ====================================================================
         // 4. CRITICAL FIX: Fetch the Folder ID from Google Drive!
         // ====================================================================
-        console.log(`[OTP VERIFIED] Fetching cloud folder ID for ${storedRecord.outletCode}...`);
+        console.log(`[OTP VERIFIED] Fetching cloud folder ID for ${storedRecord.outletCode || outletCode}...`);
 
         const response = await sendToGoogleScript({
             action: 'verify_and_get_client',
             rootFolderId: ROOT_FOLDER_ID,
             sheetId: SHEET_ID,
-            outletCode: storedRecord.outletCode
+            outletCode: storedRecord.outletCode || outletCode
         });
 
         // Strip the pin hash before sending data back to the Flutter UI

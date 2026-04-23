@@ -1,15 +1,48 @@
 const audit = require('../../services/audit.service');
 const { Op } = require('sequelize');
+const {
+    MODULE_CONFIG,
+    getFixedOutletPrefix,
+    normalizeModule,
+    buildDocumentNumber
+} = require('../../services/numbering.service');
+
+const SUPPORTED_MODULES = Object.keys(MODULE_CONFIG);
+
+function getOutletPrefix(req) {
+    return getFixedOutletPrefix(req.outlet_code || req.user?.outlet_code);
+}
+
+function normalizeSettingRow(setting, outletCode) {
+    if (!setting) return setting;
+    const row = typeof setting.toJSON === 'function' ? setting.toJSON() : { ...setting };
+    row.module = normalizeModule(row.module);
+    row.prefix = String(row.prefix || '').trim() || getFixedOutletPrefix(outletCode);
+    return row;
+}
 
 exports.getSettings = async (req, res) => {
     try {
         const outlet_id = req.user.outlet_id;
+        const outletCode = req.outlet_code || req.user?.outlet_code;
 
         const settings = await req.propertyDb.models.numbering_settings.findAll({
-            where: { outlet_id }
+            where: {
+                outlet_id,
+                module: {
+                    [Op.in]: [...SUPPORTED_MODULES, 'INDENT']
+                }
+            },
+            order: [
+                ['module', 'ASC'],
+                ['start_date', 'DESC']
+            ]
         });
 
-        res.json({ success: true, data: settings });
+        res.json({
+            success: true,
+            data: settings.map((setting) => normalizeSettingRow(setting, outletCode))
+        });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
@@ -24,10 +57,36 @@ exports.saveSettings = async (req, res) => {
         const Model = req.propertyDb.models.numbering_settings;
 
         for (const s of settings) {
+            const normalizedModule = normalizeModule(s.module);
+            const prefixValue = String(s.prefix || '').trim() || getOutletPrefix(req);
+            const candidates = normalizedModule === 'ISSUE'
+                ? ['ISSUE', 'INDENT']
+                : [normalizedModule];
+
+            if (!SUPPORTED_MODULES.includes(normalizedModule)) {
+                throw new Error(`Invalid module: ${s.module}`);
+            }
+
+            const duplicatePrefix = await Model.findOne({
+                where: {
+                    outlet_id: {
+                        [Op.ne]: outlet_id
+                    },
+                    prefix: prefixValue
+                },
+                transaction: t
+            });
+
+            if (duplicatePrefix) {
+                throw new Error(`Prefix "${prefixValue}" is already used by another outlet.`);
+            }
+
             const existing = await Model.findOne({
                 where: {
                     outlet_id,
-                    module: s.module,
+                    module: {
+                        [Op.in]: candidates
+                    },
                     start_date: s.start_date
                 },
                 transaction: t
@@ -38,17 +97,18 @@ exports.saveSettings = async (req, res) => {
 
             if (existing) {
                 record = await existing.update({
+                    module: normalizedModule,
                     start_no: s.start_no,
-                    prefix: s.prefix,
+                    prefix: prefixValue,
                     postfix: s.postfix
                 }, { transaction: t });
             } else {
                 record = await Model.create({
                     outlet_id,
-                    module: s.module,
+                    module: normalizedModule,
                     start_date: s.start_date,
                     start_no: s.start_no,
-                    prefix: s.prefix,
+                    prefix: prefixValue,
                     postfix: s.postfix
                 }, { transaction: t });
             }
@@ -99,68 +159,24 @@ exports.saveSettings = async (req, res) => {
 exports.getNextNumber = async (req, res) => {
     try {
         const outlet_id = req.user.outlet_id;
+        const outletCode = req.outlet_code || req.user?.outlet_code;
         const { module, date } = req.query;
 
         if (!module) {
             return res.status(400).json({ success: false, message: 'Module is required' });
         }
-        const moduleMap = {
-            'PO': { model: 'purchase_orders', dateCol: 'po_date' },
-            'ISSUE': { model: 'issue_headers', dateCol: 'issue_date' },
-            'REQUEST': { model: 'request_headers', dateCol: 'request_date' },
-            'DAMAGE': { model: 'damage_headers', dateCol: 'damage_date' },
-            'INDENT': { model: 'issue_headers', dateCol: 'issue_date' }
-        };
-
-        const config = moduleMap[module.toUpperCase()];
-
-        if (!config) {
-            return res.status(400).json({ success: false, message: `Invalid module: ${module}` });
-        }
-
-        const targetDate = date ? new Date(date) : new Date();
-        targetDate.setHours(0, 0, 0, 0);
-
-        const setting = await req.propertyDb.models.numbering_settings.findOne({
-            where: {
-                outlet_id,
-                module: module.toUpperCase(),
-                start_date: {
-                    [Op.lte]: targetDate
-                }
-            },
-            order: [['start_date', 'DESC']]
+        const preview = await buildDocumentNumber(req.propertyDb, {
+            outlet_id,
+            outletCode,
+            module,
+            date
         });
-
-        if (!setting) {
-            return res.status(400).json({
-                success: false,
-                message: `Numbering setting not configured for ${module} on this date.`
-            });
-        }
-
-        const countSinceReset = await req.propertyDb.models[config.model].count({
-            where: {
-                outlet_id,
-                [config.dateCol]: {
-                    [Op.gte]: setting.start_date
-                }
-            }
-        });
-
-
-        const nextNo = setting.start_no + countSinceReset;
-
-        const prefix = setting.prefix ? setting.prefix.trim() : '';
-        const postfix = setting.postfix ? setting.postfix.trim() : '';
-
-        const number = `${prefix}${nextNo}${postfix}`;
 
         res.json({
             success: true,
             data: {
-                number,
-                next_no: nextNo
+                number: preview.number,
+                next_no: preview.next_no
             }
         });
 

@@ -1,5 +1,6 @@
 const audit = require('../../services/audit.service');
 const { Op } = require('sequelize');
+const { buildDocumentNumber } = require('../../services/numbering.service');
 
 const normalizeItemStatus = (status, fallback = 'OPEN') => {
     const value = String(status || fallback).toUpperCase();
@@ -12,20 +13,26 @@ exports.createRequest = async (req, res) => {
         const {
             department,
             request_date,
-            open_request_no,
             status,
             items
         } = req.body;
 
         const outlet_id = req.user.outlet_id;
         const user_id = req.user.id;
+        const requestNumber = await buildDocumentNumber(req.propertyDb, {
+            outlet_id,
+            outletCode: req.outlet_code || req.user?.outlet_code,
+            module: 'REQUEST',
+            date: request_date,
+            transaction: t
+        });
 
         // 1️⃣ Create header
         const header = await req.propertyDb.models.request_headers.create({
-            request_no: open_request_no,
+            request_no: requestNumber.number,
             department,
             request_date,
-            open_request_no,
+            open_request_no: requestNumber.number,
             status,
             approval_status: 'PENDING',
             outlet_id,
@@ -65,7 +72,13 @@ exports.createRequest = async (req, res) => {
 
 
         await t.commit();
-        res.json({ success: true, message: 'Request saved successfully' });
+        res.json({
+            success: true,
+            message: 'Request saved successfully',
+            data: {
+                request_no: requestNumber.number
+            }
+        });
 
     } catch (err) {
         await t.rollback();
@@ -76,17 +89,15 @@ exports.createRequest = async (req, res) => {
 exports.getNextRequestNo = async (req, res) => {
     try {
         const outlet_id = req.user.outlet_id;
-
-        const last = await req.propertyDb.models.request_headers.findOne({
-            where: { outlet_id },
-            order: [['id', 'DESC']]
+        const preview = await buildDocumentNumber(req.propertyDb, {
+            outlet_id,
+            outletCode: req.outlet_code || req.user?.outlet_code,
+            module: 'REQUEST'
         });
-
-        let nextNo = last ? last.id + 1 : 1;
 
         res.json({
             success: true,
-            data: `REQ-${nextNo}`
+            data: preview.number
         });
 
     } catch (err) {

@@ -341,11 +341,11 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
           "brand": row[4]?.value.toString(),
           "unit": row[5]?.value.toString(),
           "rate": double.parse(row[6]?.value.toString() ?? "0"),
-          "opening_balance": double.parse(row[7]?.value.toString() ?? "0"),
-          "min_level": int.parse(row[8]?.value.toString() ?? "0"),
-          "max_level": int.parse(row[9]?.value.toString() ?? "0"),
-          "stockable": row[10]?.value.toString() == 'YES',
-          "tax": int.parse(row[11]?.value.toString() ?? "0"),
+          "tax": int.parse(row[7]?.value.toString() ?? "0"),
+          "opening_balance": double.parse(row[8]?.value.toString() ?? "0"),
+          "min_level": int.parse(row[9]?.value.toString() ?? "0"),
+          "max_level": int.parse(row[10]?.value.toString() ?? "0"),
+          "stockable": bool.parse(row[11]?.value.toString() ?? "TRUE"),
         });
       }
     }

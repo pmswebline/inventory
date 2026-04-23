@@ -159,39 +159,10 @@ async function cleanOldBackups(folderId) {
 
 async function restoreLatestBackup(folderId, db_name) {
     try {
-        log("Asking cloud for the latest backup...");
-
-        const res = await sendToGoogleScript({
-            action: 'download_latest_backup',
-            folderId: folderId
-        });
-
-        log(`Downloading: ${res.filename}`);
-
-        // Convert Base64 back to binary file
-        const fileBuffer = Buffer.from(res.base64, 'base64');
-        fs.writeFileSync("restore.enc", fileBuffer);
-
-        log("File saved. Decrypting and restoring...");
-
-        // Note: crypto.createDecipher is deprecated in modern Node versions.
-        // It's highly recommended to use crypto.createDecipheriv instead for security.
-        const decipher = crypto.createDecipher("aes-256-cbc", "SECRET_KEY");
-
-        const extractProcess = exec(`tar -xf restore.zip`, (err) => {
-            if (err) return console.error("[DRIVE_SERVICE] Extract error:", err);
-            exec(`psql -U postgres ${db_name} < backup.sql`, (dbErr) => {
-                if (dbErr) return console.error("[DRIVE_SERVICE] Database restore failed:", dbErr);
-                log("Database successfully restored from the latest backup!");
-            });
-        });
-
-        fs.createReadStream("restore.enc")
-            .pipe(decipher)
-            .pipe(fs.createWriteStream("restore.zip"))
-            .on("finish", () => {
-                extractProcess;
-            });
+        const { autoRestoreLatest } = require("./restore");
+        log("Using safe restore pipeline for the latest backup...");
+        await autoRestoreLatest(folderId);
+        log("Database successfully restored from the latest backup!");
 
     } catch (error) {
         console.error("[DRIVE_SERVICE] Restore failed:", error.message);

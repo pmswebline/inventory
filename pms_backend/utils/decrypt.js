@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const fs = require("fs");
+const path = require("path");
 const { spawn } = require("child_process");
 
 const ALGORITHM = "aes-256-cbc";
@@ -12,11 +13,12 @@ function getKey() {
 /**
  * Reads the prepended IV, decrypts the file, and extracts the ZIP
  */
-function decryptAndUnzip(encFilePath, zipFilePath) {
+function decryptAndUnzip(encFilePath, zipFilePath, extractDir = path.dirname(zipFilePath)) {
     return new Promise((resolve, reject) => {
         console.log("[DECRYPT] Initiating backup decryption sequence...");
 
         const key = getKey();
+        fs.mkdirSync(extractDir, { recursive: true });
 
         // 1. Safely extract exactly 16 bytes for the IV before streaming
         let fd;
@@ -57,7 +59,7 @@ function decryptAndUnzip(encFilePath, zipFilePath) {
                 console.log("[DECRYPT] Extracting archive contents...");
 
                 // 5. Extract the ZIP using native tar
-                const extract = spawn("tar", ["-xf", zipFilePath]);
+                const extract = spawn("tar", ["-xf", zipFilePath, "-C", extractDir]);
                 let errorOutput = "";
 
                 // Capture standard error so we know exactly WHY tar failed
@@ -72,7 +74,7 @@ function decryptAndUnzip(encFilePath, zipFilePath) {
                 extract.on("close", (code) => {
                     if (code === 0) {
                         console.log("[DECRYPT] SQL payload extracted successfully.");
-                        resolve("backup.sql");
+                        resolve(path.join(extractDir, "backup.sql"));
                     } else {
                         reject(new Error(`Archive extraction failed (Exit Code ${code}). Details: ${errorOutput.trim()}`));
                     }

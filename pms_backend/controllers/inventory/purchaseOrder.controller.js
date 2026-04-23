@@ -1,5 +1,6 @@
 const audit = require('../../services/audit.service');
 const { Op, Sequelize } = require('sequelize');
+const { buildDocumentNumber } = require('../../services/numbering.service');
 
 const normalizeItemStatus = (status, fallback = 'OPEN') => {
     const value = String(status || fallback).toUpperCase();
@@ -13,13 +14,20 @@ exports.createPurchaseOrder = async (req, res) => {
         const user_id = req.user.user_id;
 
         const { po_no, manual_no, supplier_id, po_date, items } = req.body;
+        const poNumber = await buildDocumentNumber(req.propertyDb, {
+            outlet_id,
+            outletCode: req.outlet_code || req.user?.outlet_code,
+            module: 'PO',
+            date: po_date,
+            transaction: t
+        });
 
         let total = 0;
         items.forEach(i => total += i.qty * i.rate);
 
         const po = await req.propertyDb.models.purchase_orders.create({
             outlet_id,
-            po_no,
+            po_no: poNumber.number,
             manual_no,
             supplier_id,
             po_date,
@@ -67,7 +75,13 @@ exports.createPurchaseOrder = async (req, res) => {
 
 
         await t.commit();
-        res.json({ success: true, message: 'Purchase order created' });
+        res.json({
+            success: true,
+            message: 'Purchase order created',
+            data: {
+                po_no: poNumber.number
+            }
+        });
 
 
 

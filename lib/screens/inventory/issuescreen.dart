@@ -382,8 +382,8 @@ class _IssueScreenState extends State<IssueScreen> {
             ),
           ),
 
-          // Field Indent No is generated automatically, made readonly to match others
-          _field(_indentNo, 'Indent No', readOnly: true),
+          // Issue No is generated automatically and remains read-only
+          _field(_indentNo, 'Issue No', readOnly: true),
 
           _dropdown('Issue Type', issueTypes, _issueType, (v) {
             setState(() => _issueType = v);

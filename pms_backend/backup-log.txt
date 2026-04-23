@@ -31,3 +31,323 @@
 2026-04-21T11:05:59.577Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
 2026-04-21T11:06:05.854Z [INFO] Cloud upload sequence completed successfully.
 2026-04-21T11:06:05.860Z [INFO] Hourly backup job execution finished.
+2026-04-23T05:06:35.088Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T05:07:50.421Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T05:08:20.671Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T06:30:00.039Z [INFO] Hourly backup job started.
+2026-04-23T06:30:00.727Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T06:30:00.741Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T06:30:08.079Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T06:30:08.109Z [INFO] Hourly backup job execution finished.
+2026-04-23T06:30:14.302Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T06:45:41.884Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T07:30:24.950Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T07:33:10.265Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T07:33:19.605Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T07:33:28.858Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T07:33:28.900Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T07:33:48.409Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T07:34:54.829Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T07:34:54.831Z [INFO] Hourly backup job started.
+2026-04-23T07:34:55.288Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T07:34:55.292Z [INFO] Hourly backup job started.
+2026-04-23T07:34:55.885Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T07:34:55.887Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T07:34:55.962Z [ERROR] Backup job failed: Backup file missing at temporary path: D:\inventory\pms_backend\backups\backup.enc
+2026-04-23T07:35:02.280Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T07:35:02.286Z [INFO] Hourly backup job execution finished.
+2026-04-23T08:27:57.585Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T08:27:57.588Z [INFO] Hourly backup job started.
+2026-04-23T08:27:57.607Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T08:27:57.608Z [INFO] Hourly backup job started.
+2026-04-23T08:27:58.383Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T08:27:58.384Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T08:27:58.426Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T08:27:58.427Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T08:27:58.554Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T08:27:58.651Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T08:28:10.071Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T08:28:10.074Z [INFO] Hourly backup job execution finished.
+2026-04-23T08:28:10.175Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T08:28:10.176Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:52:44.485Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:52:44.529Z [INFO] Hourly backup job started.
+2026-04-23T09:52:44.612Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:52:44.623Z [INFO] Hourly backup job started.
+2026-04-23T09:52:45.273Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:52:45.276Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:52:45.293Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:52:45.298Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:52:45.406Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:52:45.652Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:52:52.854Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:52:52.858Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:52:54.681Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:52:54.684Z [INFO] Hourly backup job started.
+2026-04-23T09:52:54.697Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:52:54.700Z [INFO] Hourly backup job started.
+2026-04-23T09:52:55.265Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:52:55.282Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:52:55.377Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:52:55.383Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:52:55.438Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:52:55.521Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:53:02.332Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:53:02.355Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:53:04.210Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:04.213Z [INFO] Hourly backup job started.
+2026-04-23T09:53:04.229Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:04.232Z [INFO] Hourly backup job started.
+2026-04-23T09:53:05.450Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:53:05.466Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:53:05.539Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:53:05.544Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:53:05.710Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:53:05.838Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:53:12.391Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:53:12.456Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:53:12.768Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:53:12.929Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:53:17.476Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:17.480Z [INFO] Hourly backup job started.
+2026-04-23T09:53:17.497Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:17.504Z [INFO] Hourly backup job started.
+2026-04-23T09:53:18.271Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:53:18.282Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:53:18.335Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:53:18.345Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:53:18.471Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:53:18.636Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:53:25.169Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:53:25.180Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:53:27.552Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:27.554Z [INFO] Hourly backup job started.
+2026-04-23T09:53:27.572Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:27.573Z [INFO] Hourly backup job started.
+2026-04-23T09:53:28.318Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:53:28.332Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:53:28.381Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:53:28.387Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:53:28.488Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:53:28.635Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:53:35.213Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:53:35.220Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:53:37.636Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:37.637Z [INFO] Hourly backup job started.
+2026-04-23T09:53:37.652Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:37.653Z [INFO] Hourly backup job started.
+2026-04-23T09:53:40.443Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:40.445Z [INFO] Hourly backup job started.
+2026-04-23T09:53:40.455Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:40.456Z [INFO] Hourly backup job started.
+2026-04-23T09:53:40.990Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:53:40.996Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:53:41.234Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:53:41.235Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:53:41.297Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:53:41.636Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:53:48.731Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:48.733Z [INFO] Hourly backup job started.
+2026-04-23T09:53:48.751Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:48.763Z [INFO] Hourly backup job started.
+2026-04-23T09:53:49.368Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:53:49.380Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:53:49.475Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:53:49.479Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:53:49.624Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:53:49.881Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:53:53.849Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:53.859Z [INFO] Hourly backup job started.
+2026-04-23T09:53:53.885Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:53.914Z [INFO] Hourly backup job started.
+2026-04-23T09:53:54.576Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:53:54.596Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:53:54.696Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:53:54.697Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:53:54.763Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:53:54.867Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:53:57.853Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:57.856Z [INFO] Hourly backup job started.
+2026-04-23T09:53:57.867Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:53:57.868Z [INFO] Hourly backup job started.
+2026-04-23T09:53:59.128Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:53:59.151Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:53:59.203Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:53:59.215Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:53:59.522Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:53:59.662Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:54:02.971Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:54:02.975Z [INFO] Hourly backup job started.
+2026-04-23T09:54:02.985Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:54:02.986Z [INFO] Hourly backup job started.
+2026-04-23T09:54:03.449Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:54:03.450Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:54:03.941Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:54:03.949Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:54:04.062Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:54:04.357Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:54:11.464Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:54:11.479Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:54:11.626Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:54:11.635Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:54:14.400Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:54:14.402Z [INFO] Hourly backup job started.
+2026-04-23T09:54:14.411Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:54:14.419Z [INFO] Hourly backup job started.
+2026-04-23T09:54:14.812Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:54:14.820Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:54:14.980Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:54:15.129Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:54:15.134Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:54:15.201Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:54:21.076Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:54:21.081Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:54:24.747Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:54:24.748Z [INFO] Hourly backup job started.
+2026-04-23T09:54:24.769Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:54:24.770Z [INFO] Hourly backup job started.
+2026-04-23T09:54:25.232Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:54:25.252Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:54:25.483Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:54:25.486Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:54:26.156Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:54:26.400Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:54:32.302Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:54:32.316Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:54:32.392Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:54:32.394Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:54:34.554Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:54:34.556Z [INFO] Hourly backup job started.
+2026-04-23T09:54:34.567Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:54:34.568Z [INFO] Hourly backup job started.
+2026-04-23T09:54:35.063Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:54:35.065Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:54:35.084Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:54:35.084Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:54:35.139Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:54:35.251Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:54:41.436Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:54:41.480Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:54:46.958Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:54:46.960Z [INFO] Hourly backup job started.
+2026-04-23T09:54:46.971Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:54:46.972Z [INFO] Hourly backup job started.
+2026-04-23T09:54:48.681Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:54:48.999Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:54:50.135Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:54:50.173Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:54:50.607Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:54:51.230Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:54:57.781Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:54:57.853Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:54:57.888Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:54:57.895Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:55:07.950Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:55:08.051Z [INFO] Hourly backup job started.
+2026-04-23T09:55:08.154Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:55:08.170Z [INFO] Hourly backup job started.
+2026-04-23T09:55:08.760Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:55:08.773Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:55:08.908Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:55:08.908Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:55:09.031Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:55:09.697Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:55:16.751Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:55:16.754Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:55:16.807Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:55:16.810Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:55:31.766Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:55:32.050Z [INFO] Hourly backup job started.
+2026-04-23T09:55:32.080Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:55:32.081Z [INFO] Hourly backup job started.
+2026-04-23T09:55:33.546Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:55:33.551Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:55:33.633Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:55:33.635Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:55:33.987Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:55:34.391Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:55:40.369Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:55:40.373Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:55:51.997Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:55:52.156Z [INFO] Hourly backup job started.
+2026-04-23T09:55:52.234Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:55:52.263Z [INFO] Hourly backup job started.
+2026-04-23T09:55:52.998Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:55:53.025Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:55:53.468Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:55:53.470Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:55:53.499Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:55:55.242Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:56:00.926Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:56:00.936Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:56:09.950Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:56:09.953Z [INFO] Hourly backup job started.
+2026-04-23T09:56:10.009Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:56:10.018Z [INFO] Hourly backup job started.
+2026-04-23T09:56:12.824Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:56:12.833Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:56:12.884Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:56:12.889Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:56:13.477Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:56:14.164Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:56:19.643Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:56:19.646Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:56:25.056Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:56:25.059Z [INFO] Hourly backup job started.
+2026-04-23T09:56:25.068Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:56:25.070Z [INFO] Hourly backup job started.
+2026-04-23T09:56:25.499Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:56:25.501Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:56:26.014Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:56:26.028Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:56:26.100Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:56:26.230Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:56:33.189Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:56:33.204Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:56:33.556Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:56:33.561Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:56:39.555Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:56:39.565Z [INFO] Hourly backup job started.
+2026-04-23T09:56:39.586Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:56:39.591Z [INFO] Hourly backup job started.
+2026-04-23T09:56:40.555Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:56:40.587Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:56:40.713Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:56:40.721Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:56:41.589Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:56:41.679Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:56:53.575Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:56:53.602Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:56:56.335Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:56:56.338Z [INFO] Hourly backup job started.
+2026-04-23T09:56:56.359Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:56:56.365Z [INFO] Hourly backup job started.
+2026-04-23T09:56:56.881Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:56:56.896Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:56:56.965Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:56:56.990Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:56:57.027Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:56:57.179Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:57:06.327Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:57:06.330Z [INFO] Hourly backup job started.
+2026-04-23T09:57:06.343Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:57:06.345Z [INFO] Hourly backup job started.
+2026-04-23T09:57:06.852Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:57:06.854Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:57:06.875Z [INFO] Backup created. File size: 0.01 MB
+2026-04-23T09:57:06.880Z [INFO] Verifying backup integrity before local retention and upload.
+2026-04-23T09:57:06.917Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-04-23T09:57:07.160Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-04-23T09:57:21.211Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:57:21.216Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:57:30.330Z [INFO] Cloud upload sequence completed successfully.
+2026-04-23T09:57:30.334Z [INFO] Hourly backup job execution finished.
+2026-04-23T09:59:58.958Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T09:59:59.241Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T10:09:56.392Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T10:09:56.428Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T10:11:13.613Z [INFO] Backup job already running for outlet [OUTLET202604171159]. Skipping duplicate trigger.
+2026-04-23T10:45:28.953Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T10:45:29.249Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T11:05:49.848Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-04-23T11:05:49.891Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *

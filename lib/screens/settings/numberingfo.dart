@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/auth/token_storage.dart';
 import '../../controllers/inventory/numbering_settings_controller.dart';
 import '../../models/inventory/numbering_setting_model.dart';
 
@@ -16,8 +17,11 @@ class _NumberingSettingsScreenState extends State<NumberingSettingsScreen> {
   // ---------------- DATE ----------------
   DateTime poDate = DateTime(2026, 1, 1);
   DateTime recDate = DateTime(2026, 1, 1);
-  DateTime indentDate = DateTime(2026, 1, 1);
+  DateTime issueDate = DateTime(2026, 1, 1);
+  DateTime damageDate = DateTime(2026, 1, 1);
+  DateTime requestDate = DateTime(2026, 1, 1);
   final NumberingSettingsController ctrl = NumberingSettingsController();
+  String _fixedPrefix = '';
 
   // ---------------- CONTROLLERS ----------------
   final poStartNo = TextEditingController();
@@ -28,9 +32,17 @@ class _NumberingSettingsScreenState extends State<NumberingSettingsScreen> {
   final recPrefix = TextEditingController();
   final recPostfix = TextEditingController();
 
-  final indentStartNo = TextEditingController();
-  final indentPrefix = TextEditingController();
-  final indentPostfix = TextEditingController();
+  final issueStartNo = TextEditingController();
+  final issuePrefix = TextEditingController();
+  final issuePostfix = TextEditingController();
+
+  final damageStartNo = TextEditingController();
+  final damagePrefix = TextEditingController();
+  final damagePostfix = TextEditingController();
+
+  final requestStartNo = TextEditingController();
+  final requestPrefix = TextEditingController();
+  final requestPostfix = TextEditingController();
 
   @override
   void initState() {
@@ -39,34 +51,69 @@ class _NumberingSettingsScreenState extends State<NumberingSettingsScreen> {
   }
 
   Future<void> _loadSettings() async {
+    await _loadOutletPrefix();
     await ctrl.load();
 
     final po = ctrl.getByModule('PO');
     final rec = ctrl.getByModule('RECEIVING');
-    final ind = ctrl.getByModule('INDENT');
+    final issue = ctrl.getByModule('ISSUE') ?? ctrl.getByModule('INDENT');
+    final dmg = ctrl.getByModule('DAMAGE');
+    final req = ctrl.getByModule('REQUEST');
 
     if (po != null) {
       poDate = po.startDate;
       poStartNo.text = po.startNo.toString();
-      poPrefix.text = po.prefix;
+      poPrefix.text = po.prefix.isNotEmpty ? po.prefix : _fixedPrefix;
       poPostfix.text = po.postfix;
+    } else {
+      poPrefix.text = _fixedPrefix;
     }
 
     if (rec != null) {
       recDate = rec.startDate;
       recStartNo.text = rec.startNo.toString();
-      recPrefix.text = rec.prefix;
+      recPrefix.text = rec.prefix.isNotEmpty ? rec.prefix : _fixedPrefix;
       recPostfix.text = rec.postfix;
+    } else {
+      recPrefix.text = _fixedPrefix;
     }
 
-    if (ind != null) {
-      indentDate = ind.startDate;
-      indentStartNo.text = ind.startNo.toString();
-      indentPrefix.text = ind.prefix;
-      indentPostfix.text = ind.postfix;
+    if (issue != null) {
+      issueDate = issue.startDate;
+      issueStartNo.text = issue.startNo.toString();
+      issuePrefix.text = issue.prefix.isNotEmpty ? issue.prefix : _fixedPrefix;
+      issuePostfix.text = issue.postfix;
+    } else {
+      issuePrefix.text = _fixedPrefix;
+    }
+
+    if (dmg != null) {
+      damageDate = dmg.startDate;
+      damageStartNo.text = dmg.startNo.toString();
+      damagePrefix.text = dmg.prefix.isNotEmpty ? dmg.prefix : _fixedPrefix;
+      damagePostfix.text = dmg.postfix;
+    } else {
+      damagePrefix.text = _fixedPrefix;
+    }
+
+    if (req != null) {
+      requestDate = req.startDate;
+      requestStartNo.text = req.startNo.toString();
+      requestPrefix.text = req.prefix.isNotEmpty ? req.prefix : _fixedPrefix;
+      requestPostfix.text = req.postfix;
+    } else {
+      requestPrefix.text = _fixedPrefix;
     }
 
     setState(() {});
+  }
+
+  Future<void> _loadOutletPrefix() async {
+    final user = await TokenStorage.getUser();
+    final code = (user?['outlet_code'] ?? '').toString().trim();
+    setState(() {
+      _fixedPrefix = code.isNotEmpty ? '$code-' : '';
+    });
   }
 
   // ---------------- SAVE ----------------
@@ -87,19 +134,45 @@ class _NumberingSettingsScreenState extends State<NumberingSettingsScreen> {
         postfix: recPostfix.text,
       ),
       NumberingSetting(
-        module: 'INDENT',
-        startDate: indentDate,
-        startNo: int.parse(indentStartNo.text),
-        prefix: indentPrefix.text,
-        postfix: indentPostfix.text,
+        module: 'ISSUE',
+        startDate: issueDate,
+        startNo: int.parse(issueStartNo.text),
+        prefix: issuePrefix.text,
+        postfix: issuePostfix.text,
+      ),
+      NumberingSetting(
+        module: 'DAMAGE',
+        startDate: damageDate,
+        startNo: int.parse(damageStartNo.text),
+        prefix: damagePrefix.text,
+        postfix: damagePostfix.text,
+      ),
+      NumberingSetting(
+        module: 'REQUEST',
+        startDate: requestDate,
+        startNo: int.parse(requestStartNo.text),
+        prefix: requestPrefix.text,
+        postfix: requestPostfix.text,
       ),
     ];
 
-    await ctrl.save(settings);
+    try {
+      await ctrl.save(settings);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Numbering settings applied')),
-    );
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Numbering settings applied')),
+      );
+    } catch (e) {
+      final msg = e.toString().replaceFirst('Exception:', '').trim();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            msg.isNotEmpty ? msg : 'Duplicate prefix not allowed',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   // ================= UI =================
@@ -129,12 +202,28 @@ class _NumberingSettingsScreenState extends State<NumberingSettingsScreen> {
               recPostfix,
             ),
             _section(
-              'Indent No',
-              indentDate,
-              (d) => setState(() => indentDate = d),
-              indentStartNo,
-              indentPrefix,
-              indentPostfix,
+              'Issue No',
+              issueDate,
+              (d) => setState(() => issueDate = d),
+              issueStartNo,
+              issuePrefix,
+              issuePostfix,
+            ),
+            _section(
+              'Damage No',
+              damageDate,
+              (d) => setState(() => damageDate = d),
+              damageStartNo,
+              damagePrefix,
+              damagePostfix,
+            ),
+            _section(
+              'Request No',
+              requestDate,
+              (d) => setState(() => requestDate = d),
+              requestStartNo,
+              requestPrefix,
+              requestPostfix,
             ),
             const SizedBox(height: 20),
             Align(
@@ -190,11 +279,12 @@ class _NumberingSettingsScreenState extends State<NumberingSettingsScreen> {
   }
 
   // ================= COMMON =================
-  Widget _field(TextEditingController c, String label) {
+  Widget _field(TextEditingController c, String label, {bool readOnly = false}) {
     return SizedBox(
       width: 200,
       child: TextField(
         controller: c,
+        readOnly: readOnly,
         decoration: InputDecoration(labelText: label),
       ),
     );

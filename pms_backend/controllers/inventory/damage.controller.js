@@ -1,5 +1,6 @@
 const audit = require('../../services/audit.service');
 const { insertLedger } = require('../../services/stockLedger.service');
+const { buildDocumentNumber } = require('../../services/numbering.service');
 
 exports.createDamage = async (req, res) => {
     const t = await req.propertyDb.transaction();
@@ -7,9 +8,16 @@ exports.createDamage = async (req, res) => {
         const { header, items } = req.body;
 
         let total = 0;
+        const damageNumber = await buildDocumentNumber(req.propertyDb, {
+            outlet_id: req.user.outlet_id,
+            outletCode: req.outlet_code || req.user?.outlet_code,
+            module: 'DAMAGE',
+            date: header.damage_date,
+            transaction: t
+        });
 
         const damage = await req.propertyDb.models.damage_headers.create({
-            damage_no: header.damage_no,
+            damage_no: damageNumber.number,
             damage_date: header.damage_date,
             outlet_id: req.user.outlet_id,
             created_by: req.user.id,
@@ -52,7 +60,13 @@ exports.createDamage = async (req, res) => {
         });
 
         await t.commit();
-        res.json({ success: true, damage_id: damage.id });
+        res.json({
+            success: true,
+            damage_id: damage.id,
+            data: {
+                damage_no: damageNumber.number
+            }
+        });
     } catch (e) {
         await t.rollback();
         res.status(500).json({ success: false, error: e.message });
@@ -345,19 +359,17 @@ exports.deleteDamageItem = async (req, res) => {
 
 exports.getNextDamageNo = async (req, res) => {
     const outlet_id = req.user.outlet_id;
-
-    const last = await req.propertyDb.models.damage_headers.findOne({
-        where: { outlet_id },
-        order: [['id', 'DESC']]
+    const preview = await buildDocumentNumber(req.propertyDb, {
+        outlet_id,
+        outletCode: req.outlet_code || req.user?.outlet_code,
+        module: 'DAMAGE'
     });
-
-    const lastNo = last ? last.id : 0;
 
     res.json({
         success: true,
         data: {
-            next_no: lastNo + 1,
-            damage_no: `DMG-${String(lastNo + 1).padStart(4, '0')}`
+            next_no: preview.next_no,
+            damage_no: preview.number
         }
     });
 };

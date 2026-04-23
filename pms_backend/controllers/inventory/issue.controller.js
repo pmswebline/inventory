@@ -1,6 +1,7 @@
 const audit = require('../../services/audit.service');
 const { insertLedger } = require('../../services/stockLedger.service');
 const { Op } = require('sequelize');
+const { buildDocumentNumber } = require('../../services/numbering.service');
 
 
 const normalizeItemStatus = (status, fallback = 'CLOSED') => {
@@ -33,12 +34,19 @@ exports.createIssue = async (req, res) => {
         let total = 0;
         const outlet_id = req.user.outlet_id;
         const user_id = req.user.id;
+        const issueNumber = await buildDocumentNumber(req.propertyDb, {
+            outlet_id,
+            outletCode: req.outlet_code || req.user?.outlet_code,
+            module: 'ISSUE',
+            date: header.issue_date,
+            transaction: t
+        });
         const issueStatus = deriveHeaderStatus(items, 'CLOSED');
         const issue = await req.propertyDb.models.issue_headers.create({
-            issue_no: header.issue_no,
+            issue_no: issueNumber.number,
             issue_date: header.issue_date,
             department: header.department,
-            indent_no: header.indent_no,
+            indent_no: issueNumber.number,
             issue_type: header.issue_type,
             open_request_no: header.open_request_no,
             outlet_id: outlet_id,
@@ -129,7 +137,13 @@ exports.createIssue = async (req, res) => {
 
 
         await t.commit();
-        res.json({ success: true, issue_id: issue.id });
+        res.json({
+            success: true,
+            issue_id: issue.id,
+            data: {
+                issue_no: issueNumber.number
+            }
+        });
 
     } catch (e) {
         await t.rollback();
@@ -526,51 +540,18 @@ exports.getIssue = async (req, res) => {
 exports.getNextIssueNo = async (req, res) => {
     try {
         const outlet_id = req.user.outlet_id;
-
-
-        const targetDate = req.query.date ? new Date(req.query.date) : new Date();
-        targetDate.setHours(0, 0, 0, 0);
-
-        const setting = await req.propertyDb.models.numbering_settings.findOne({
-            where: {
-                outlet_id,
-                module: 'INDENT',
-                start_date: {
-                    [Op.lte]: targetDate
-                }
-            },
-            order: [['start_date', 'DESC']]
+        const preview = await buildDocumentNumber(req.propertyDb, {
+            outlet_id,
+            outletCode: req.outlet_code || req.user?.outlet_code,
+            module: 'ISSUE',
+            date: req.query.date
         });
-
-        if (!setting) {
-            return res.status(400).json({
-                success: false,
-                message: 'Numbering settings not configured for this date.'
-            });
-        }
-
-        const countSinceReset = await req.propertyDb.models.issue_headers.count({
-            where: {
-                outlet_id,
-                issue_date: {
-                    [Op.gte]: setting.start_date
-                }
-            },
-
-        });
-
-        const nextNo = setting.start_no + countSinceReset;
-
-        const prefix = setting.prefix ? setting.prefix.trim() : '';
-        const postfix = setting.postfix ? setting.postfix.trim() : '';
-
-        const number = `${prefix}${nextNo}${postfix}`;
 
         res.json({
             success: true,
             data: {
-                next_no: nextNo,
-                number: number
+                next_no: preview.next_no,
+                number: preview.number
             }
         });
 

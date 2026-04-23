@@ -127,7 +127,7 @@ async function initClient(config, outlet) {
     // 6. Task: Offsite Configuration Backup
     if (!syncState.config_synced && client.folderId) {
         try {
-            const status = getBackupStatus(currentOutlet);
+            const status = getBackupStatus(client.outlet_code);
 
             if (status.isCloudEnabled) {
                 console.log(`[INIT] Uploading system configurations for outlet: ${client.outlet_code}`);

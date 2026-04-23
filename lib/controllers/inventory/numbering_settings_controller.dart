@@ -11,27 +11,29 @@ class NumberingSettingsController extends ChangeNotifier {
   Future<void> load() async {
     loading = true;
     notifyListeners();
-
-    final res = await ApiClient.get(ApiEndpoints.numberingSettings);
-
-    list =
-        (res['data'] as List).map((e) => NumberingSetting.fromJson(e)).toList();
-
-    loading = false;
-    notifyListeners();
+    try {
+      final res = await ApiClient.get(ApiEndpoints.numberingSettings);
+      list = (res['data'] as List)
+          .map((e) => NumberingSetting.fromJson(e))
+          .toList();
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
   }
 
   Future<void> save(List<NumberingSetting> settings) async {
     loading = true;
     notifyListeners();
-
-    await ApiClient.post(
-      ApiEndpoints.numberingSettings,
-      settings.map((e) => e.toJson()).toList(), // ✅ List is allowed now
-    );
-
-    loading = false;
-    notifyListeners();
+    try {
+      await ApiClient.post(
+        ApiEndpoints.numberingSettings,
+        settings.map((e) => e.toJson()).toList(),
+      );
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
   }
 
   NumberingSetting? getByModule(String module) {

@@ -1,6 +1,7 @@
 const audit = require('../../services/audit.service');
 const { insertLedger } = require('../../services/stockLedger.service');
 const { Op } = require('sequelize');
+const { buildDocumentNumber } = require('../../services/numbering.service');
 
 const normalizeItemStatus = (status, fallback = 'CLOSED') => {
     const value = String(status || fallback).toUpperCase();
@@ -41,6 +42,14 @@ exports.createReceiving = async (req, res) => {
             items
         } = req.body;
 
+        const grnNumber = await buildDocumentNumber(req.propertyDb, {
+            outlet_id,
+            outletCode: req.outlet_code || req.user?.outlet_code,
+            module: 'RECEIVING',
+            date: receipt_date,
+            transaction: t
+        });
+
         const receiptStatus = deriveHeaderStatus(items, 'CLOSED');
 
         let total = 0, gst = 0;
@@ -55,7 +64,7 @@ exports.createReceiving = async (req, res) => {
         // 1️⃣ CREATE GRN
         const grn = await req.propertyDb.models.goods_receipts.create({
             outlet_id,
-            grn_no,
+            grn_no: grnNumber.number,
             manual_no,
             po_no,
             supplier_id,
@@ -92,7 +101,7 @@ exports.createReceiving = async (req, res) => {
                 item_code: i.code,
                 txn_date: receipt_date,
                 txn_type: 'IN',
-                ref_no: grn_no,
+                ref_no: grnNumber.number,
                 qty_in: i.qty,
                 transaction: t
             });
@@ -161,7 +170,10 @@ exports.createReceiving = async (req, res) => {
 
         res.json({
             success: true,
-            message: 'Stock received & supplier bill created'
+            message: 'Stock received & supplier bill created',
+            data: {
+                grn_no: grnNumber.number
+            }
         });
 
     } catch (err) {
@@ -657,50 +669,18 @@ exports.getReceiving = async (req, res) => {
 exports.getNextGrnNo = async (req, res) => {
     try {
         const outlet_id = req.user.outlet_id;
-        const { date } = req.query;
-
-        const targetDate = date ? new Date(date) : new Date();
-        targetDate.setHours(0, 0, 0, 0);
-        const setting = await req.propertyDb.models.numbering_settings.findOne({
-            where: {
-                outlet_id,
-                module: 'RECEIVING',
-                start_date: {
-                    [Op.lte]: targetDate
-                }
-            },
-            order: [['start_date', 'DESC']]
+        const preview = await buildDocumentNumber(req.propertyDb, {
+            outlet_id,
+            outletCode: req.outlet_code || req.user?.outlet_code,
+            module: 'RECEIVING',
+            date: req.query.date
         });
-
-        if (!setting) {
-            return res.status(400).json({
-                success: false,
-                message: 'GRN numbering setting not configured for this date.'
-            });
-        }
-
-        const countSinceReset = await req.propertyDb.models.goods_receipts.count({
-            where: {
-                outlet_id,
-                receipt_date: {
-                    [Op.gte]: setting.start_date
-                }
-            }
-        });
-
-        // 4. Generate Mathematically Perfect Number
-        const nextNo = setting.start_no + countSinceReset;
-
-        const prefix = setting.prefix ? setting.prefix.trim() : '';
-        const postfix = setting.postfix ? setting.postfix.trim() : '';
-
-        const number = `${prefix}${nextNo}${postfix}`;
 
         res.json({
             success: true,
             data: {
-                number,
-                next_no: nextNo
+                number: preview.number,
+                next_no: preview.next_no
             }
         });
 

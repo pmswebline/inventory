@@ -14,5 +14,17 @@
     "contact_phone": "",
     "tax_id": "",
     "pin": "$2b$10$eUX.25ZSP05VtvPMCHZiNuJvxRTIAh2p.Mh.pOS9Y1UK8b/45qioy"
+  },
+  {
+    "client_id": "",
+    "folderId": "1QE6ZmDibdQfWZpcyF4VUTtUjeiLP241q",
+    "outlet_code": "OUTLET202604171159",
+    "outlet_id": 1,
+    "property_name": "Hotel xyz",
+    "db_name": "",
+    "status": "ACTIVE",
+    "contact_email": "pmswebline@gmail.com",
+    "contact_phone": "",
+    "tax_id": ""
   }
 ]

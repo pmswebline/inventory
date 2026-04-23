@@ -1,18 +1,22 @@
-const { exec, spawn } = require("child_process");
+const { spawn } = require("child_process");
 const { zipAndEncrypt } = require("../utils/zip");
 const path = require("path");
-const fs = require("fs").promises; // Add fs.promises to delete the file
+const fs = require("fs").promises;
 const loadConfig = require("../utils/decryptConfig");
 
 const pgDumpPath = "C:\\Program Files\\PostgreSQL\\18\\bin\\pg_dump.exe";
-const isCompiled = typeof process.pkg !== 'undefined';
-const baseDir = isCompiled ? path.dirname(process.execPath) : path.join(__dirname, '..');
+const isCompiled = typeof process.pkg !== "undefined";
+const baseDir = isCompiled ? path.dirname(process.execPath) : path.join(__dirname, "..");
 
-function createBackup(db_name) {
+function makeBackupStem() {
+    return `backup_${new Date().toISOString().replace(/[:.]/g, "-")}_${process.pid}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function createBackup(dbName, backupStem) {
     const config = loadConfig();
-    return new Promise((resolve, reject) => {
-        const file = path.join(baseDir, "/backups/backup.sql");
 
+    return new Promise((resolve, reject) => {
+        const file = path.join(baseDir, "backups", `${backupStem}.sql`);
         const env = {
             ...process.env,
             PGPASSWORD: config.db_password
@@ -20,10 +24,10 @@ function createBackup(db_name) {
 
         const args = [
             "-U", config.db_user,
-            "-F", "p", // Plain text SQL format
-            "-c", //Clean Flag!
-            "-f", file, // Plain text SQL format
-            db_name
+            "-F", "p",
+            "-c",
+            "-f", file,
+            dbName
         ];
 
         const dump = spawn(pgDumpPath, args, { env });
@@ -49,22 +53,19 @@ function createBackup(db_name) {
     });
 }
 
-async function processBackup(db_name) {
-    // 1. Generate the raw SQL dump
-    const sql = await createBackup(db_name);
+async function processBackup(dbName) {
+    const backupStem = makeBackupStem();
+    const sql = await createBackup(dbName, backupStem);
 
     try {
-        // 2. Encrypt and zip the file
-        const enc = await zipAndEncrypt(sql);
+        const enc = await zipAndEncrypt(sql, backupStem);
         return enc;
-
     } finally {
-        // 3. THIS ALWAYS RUNS: Delete the raw .sql file securely
         try {
             await fs.unlink(sql);
-            console.log("🗑️ Raw backup.sql securely deleted.");
+            console.log(`🗑️ Raw backup deleted: ${sql}`);
         } catch (cleanupErr) {
-            console.error("⚠️ Warning: Failed to delete raw backup.sql:", cleanupErr.message);
+            console.error(`⚠️ Warning: Failed to delete raw backup file ${sql}:`, cleanupErr.message);
         }
     }
 }
