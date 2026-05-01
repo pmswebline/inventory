@@ -12,7 +12,7 @@ This repository contains:
 - [Backend Docs](./BACKEND.md)
 - Docs Portal source: `mkdocs.yml` + `/Docs`
 
-## Docs Portal (Discourse-Style Structure)
+## Docs Portal
 
 This repository now includes a documentation portal scaffold using MkDocs.
 
