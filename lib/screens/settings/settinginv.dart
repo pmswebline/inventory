@@ -71,6 +71,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 }
               },
             ),
+            _switchTile(
+              'Enable Notifications',
+              'Show app notifications and alerts',
+              s.enableNotifications,
+              (v) async {
+                final previous = s.enableNotifications;
+                setState(() => s.enableNotifications = v);
+
+                try {
+                  await ctrl.save(s);
+                } catch (e) {
+                  if (!mounted) return;
+                  setState(() => s.enableNotifications = previous);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        e.toString().replaceFirst('Exception:', '').trim(),
+                      ),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              },
+            ),
           ]),
           _section('Inventory Settings', [
             _switchTile(

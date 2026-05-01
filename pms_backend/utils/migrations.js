@@ -762,7 +762,18 @@ ALTER TABLE request_items ADD COLUMN tax INT;
       COMMIT;
     `);
     }
-  }
+  }, {
+    version: 11,
+    description: "Alter system_settings",
+    up: async (db) => {
+      await db.query(`
+        BEGIN;
+        ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS enable_notifications BOOLEAN DEFAULT TRUE;
+        UPDATE system_settings SET enable_notifications = COALESCE(enable_notifications, TRUE);
+        COMMIT;
+      `);
+    }
+  },
 
 ];
 

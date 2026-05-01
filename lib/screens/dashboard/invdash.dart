@@ -15,6 +15,7 @@ import '../../controllers/security/user_controller.dart';
 import '../../controllers/settings/backup_service.dart';
 import '../../controllers/settings/notification_services.dart';
 import '../../controllers/settings/property_info_controller.dart';
+import '../../controllers/settings/system_settings_controller.dart';
 import '../../core/api/api_client.dart';
 import '../../core/auth/token_storage.dart';
 import '../../models/auth/permission_service.dart';
@@ -87,9 +88,11 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
   final InventoryDashboardController dashboardCtrl =
       InventoryDashboardController();
   final propertyCtrl = PropertyInfoController();
+  final systemSettingsCtrl = SystemSettingsController();
   PropertyInfo? property;
   String _userRole = '';
   bool _isSyncing = false;
+  bool _notificationsEnabled = true;
 
   @override
   void initState() {
@@ -161,7 +164,6 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
 
   Future<void> loadUser() async {
     PackageInfo packageInfo = await PackageInfo.fromPlatform();
-    const notification = true;
     currentVersion = packageInfo.version;
     final u = await UserProfiledata.load();
     try {
@@ -177,102 +179,141 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
         return;
       }
 
+      await _loadNotificationPreference();
       _notificationTimer?.cancel(); // prevent duplicate timers
 
-      if (notification == true) {
-        _notificationTimer =
-            Timer.periodic(const Duration(minutes: 1), (timer) async {
-          final bool isTokenValid = !TokenStorage.isExpired(token);
-          if (!isTokenValid) {
-            await TokenStorage.clear();
-            _notificationTimer?.cancel();
-            Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (context) => const InventoryLoginScreen()));
-            return;
-          }
-          try {
-            final res = await ApiClient.get('/api/notifications');
-            for (final n in res['data']) {
-              if (n['is_read'] == false) {
-                NotificationService.show(n['id'], n['title'], n['message']);
-              }
+      _notificationTimer =
+          Timer.periodic(const Duration(minutes: 1), (timer) async {
+        final bool isTokenValid = !TokenStorage.isExpired(token);
+        if (!isTokenValid) {
+          await TokenStorage.clear();
+          _notificationTimer?.cancel();
+          Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (context) => const InventoryLoginScreen()));
+          return;
+        }
+
+        await _loadNotificationPreference();
+        if (!_notificationsEnabled) {
+          return;
+        }
+
+        try {
+          final res = await ApiClient.get('/api/notifications');
+          for (final n in res['data']) {
+            if (n['is_read'] == false) {
+              NotificationService.show(n['id'], n['title'], n['message']);
             }
-          } catch (e) {
-            _notificationTimer?.cancel();
           }
-        });
-      }
+        } catch (e) {
+          _notificationTimer?.cancel();
+        }
+      });
     } catch (e) {
       _notificationTimer?.cancel();
     }
   }
 
+  Future<void> _loadNotificationPreference() async {
+    try {
+      await systemSettingsCtrl.load();
+      _notificationsEnabled =
+          systemSettingsCtrl.settings?.enableNotifications ?? true;
+    } catch (_) {
+      _notificationsEnabled = true;
+    }
+  }
+
   Future<void> _loadDashboard() async {
-    Future.delayed(const Duration(seconds: 1));
-    final data = await dashboardCtrl.load();
+    try {
+      Future.delayed(const Duration(seconds: 1));
+      final data = await dashboardCtrl.load();
 
-    setState(() {
-      // KPI
-      todayIn = double.parse(data['kpis']['todayIn'].toString());
-      todayOut = double.parse(data['kpis']['todayOut'].toString());
-      lowStock = data['kpis']['lowStock'];
-      stockValue = data['kpis']['stockValue'].toDouble();
+      setState(() {
+        // KPI
+        todayIn = double.parse(data['kpis']['todayIn'].toString());
+        todayOut = double.parse(data['kpis']['todayOut'].toString());
+        lowStock = data['kpis']['lowStock'];
+        stockValue = data['kpis']['stockValue'].toDouble();
 
-      // Low stock list
-      lowStockItems = List<String>.from(data['lowStockItems']);
+        // Low stock list
+        lowStockItems = List<String>.from(data['lowStockItems']);
 
-      // Issue vs Receive
-      issueReceive7 = (data['issueReceive7Days'] as List)
-          .map((e) => _TxnDay(
-                e['day'],
-                double.parse(e['received']),
-                double.parse(e['issued']),
-              ))
-          .toList();
+        // Issue vs Receive
+        issueReceive7 = (data['issueReceive7Days'] as List)
+            .map((e) => _TxnDay(
+                  e['day'],
+                  double.parse(e['received']),
+                  double.parse(e['issued']),
+                ))
+            .toList();
 
-      // Department issue
-      deptIssue = (data['departmentIssue'] as List)
-          .map((e) => _DeptIssue(
-                e['dept'] ?? "HK",
-                double.parse(e['qty'].toString()),
-              ))
-          .toList();
+        // Department issue
+        deptIssue = (data['departmentIssue'] as List)
+            .map((e) => _DeptIssue(
+                  e['dept'] ?? "HK",
+                  double.parse(e['qty'].toString()),
+                ))
+            .toList();
 
-      // Damage trend
-      damage7 = (data['damageTrend7Days'] as List)
-          .map((e) => _DamageDay(
-                e['day'],
-                double.parse(e['qty'].toString()),
-              ))
-          .toList();
+        // Damage trend
+        damage7 = (data['damageTrend7Days'] as List)
+            .map((e) => _DamageDay(
+                  e['day'],
+                  double.parse(e['qty'].toString()),
+                ))
+            .toList();
 
-      // Category stock
-      categoryStock = (data['categoryStock'] as List)
-          .map((e) => _CategoryStock(
-                e['category'],
-                int.parse(e['percent'].toString()),
-              ))
-          .toList();
+        // Category stock
+        categoryStock = (data['categoryStock'] as List)
+            .map((e) => _CategoryStock(
+                  e['category'],
+                  int.parse(e['percent'].toString()),
+                ))
+            .toList();
 
-      // Supplier payments
-      supplierPayments = (data['supplierPayments'] as List)
-          .map((e) => _SupplierPayment(
-                e['supplier'],
-                double.parse(e['paid'].toString()),
-                double.parse(e['unpaid'].toString()),
-              ))
-          .toList();
+        // Supplier payments
+        supplierPayments = (data['supplierPayments'] as List)
+            .map((e) => _SupplierPayment(
+                  e['supplier'],
+                  double.parse(e['paid'].toString()),
+                  double.parse(e['unpaid'].toString()),
+                ))
+            .toList();
 
-      // Unpaid suppliers
-      unpaidSuppliers = (data['unpaidSuppliers'] as List)
-          .map((e) => _UnpaidSupplier(
-                e['supplier'],
-                double.parse(e['amount'].toString()),
-              ))
-          .toList();
-    });
+        // Unpaid suppliers
+        unpaidSuppliers = (data['unpaidSuppliers'] as List)
+            .map((e) => _UnpaidSupplier(
+                  e['supplier'],
+                  double.parse(e['amount'].toString()),
+                ))
+            .toList();
+      });
+    } catch (e) {
+      // Check if the server says the token is expired or invalid
+      if (e
+              .toString()
+              .toLowerCase()
+              .contains('SESSION_EXPIRED'.toLowerCase()) ||
+          e.toString().toLowerCase().contains('INVALID_TOKEN'.toLowerCase())) {
+        await TokenStorage.clear();
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(e.toString())),
+          );
+
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(
+                builder: (context) => const InventoryLoginScreen()),
+            (route) => false,
+          );
+        }
+      }
+    }
   }
 
   @override

@@ -17,13 +17,14 @@ exports.getSettings = async (req, res) => {
                     allow_negative_stock: false,
                     damage_approval_required: true,
                     enable_audit_log: true,
+                    enable_notifications: true,
                     auto_print_on_save: false,
                     is_cloud_enabled: false
                 }
             });
 
         }
-        console.log(settings);
+        // console.log(settings);
         res.json({ success: true, data: settings });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
@@ -52,6 +53,7 @@ exports.saveSettings = async (req, res) => {
             allow_negative_stock: req.body.allow_negative_stock,
             damage_approval_required: req.body.damage_approval_required,
             enable_audit_log: req.body.enable_audit_log,
+            enable_notifications: req.body.enable_notifications ?? true,
             auto_print_on_save: req.body.auto_print_on_save,
             is_cloud_enabled: req.body.is_cloud_enabled
         };

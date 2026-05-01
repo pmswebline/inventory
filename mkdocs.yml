@@ -1,0 +1,36 @@
+site_name: Inventory Management Docs
+site_description: User and developer documentation for the Inventory Management System
+site_author: Inventory Team
+repo_url: https://example.com/inventory
+docs_dir: Docs
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - User Docs:
+      - Getting Started: user/getting-started.md
+      - Daily Workflows: user/daily-workflows.md
+      - Troubleshooting: user/troubleshooting.md
+  - Developer Docs:
+      - Setup: developer/setup.md
+      - Frontend: developer/frontend.md
+      - Backend: developer/backend.md
+      - Contribution Workflow: developer/contributing.md

@@ -1,20 +1,40 @@
-# inventory
-<<<<<<< HEAD
+# Inventory Management System
 
-A new Flutter project.
+This repository contains:
+- Flutter frontend app (`/lib`, `/assets`, platform folders)
+- Node.js + Express backend API (`/pms_backend`)
 
-## Getting Started
+## Documentation
 
-This project is a starting point for a Flutter application.
+- [Developer Guide](./README_DEVELOPER.md)
+- [User Guide](./README_USER.md)
+- [Frontend Docs](./FRONTEND.md)
+- [Backend Docs](./BACKEND.md)
+- Docs Portal source: `mkdocs.yml` + `/Docs`
 
-A few resources to get you started if this is your first Flutter project:
+## Docs Portal (Discourse-Style Structure)
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+This repository now includes a documentation portal scaffold using MkDocs.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
-=======
-inventory
->>>>>>> 5cb7691d56861a9840b8d01bd962afa2aef610df
+1. Install docs tooling:
+- `pip install mkdocs mkdocs-material`
+2. Run locally from repo root:
+- `mkdocs serve`
+3. Open:
+- `http://127.0.0.1:8000`
+4. Build static site:
+- `mkdocs build`
+
+## Quick Start
+
+Frontend:
+1. Install Flutter SDK (Dart SDK included)
+2. Run `flutter pub get`
+3. Run `flutter run`
+
+Backend:
+1. Open `pms_backend`
+2. Run `npm install`
+3. Run `npm start`
+
+Default backend port is `3000` unless overridden by `PORT`.

@@ -30,6 +30,11 @@ module.exports = (sequelize, DataTypes) => {
             defaultValue: true
         },
 
+        enable_notifications: {
+            type: DataTypes.BOOLEAN,
+            defaultValue: true
+        },
+
         auto_print_on_save: {
             type: DataTypes.BOOLEAN,
             defaultValue: false

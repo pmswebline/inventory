@@ -12,26 +12,28 @@ class SystemSettingsController extends ChangeNotifier {
   Future<void> load() async {
     loading = true;
     notifyListeners();
-
-    final res = await ApiClient.get(ApiEndpoints.settings);
-    settings = SystemSettings.fromJson(res['data']);
-
-    loading = false;
-    notifyListeners();
+    try {
+      final res = await ApiClient.get(ApiEndpoints.settings);
+      settings = SystemSettings.fromJson(res['data']);
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
   }
 
   /// SAVE SETTINGS
   Future<void> save(SystemSettings payload) async {
     loading = true;
     notifyListeners();
-
-    await ApiClient.post(
-      ApiEndpoints.settings,
-      payload.toJson(),
-    );
-
-    settings = payload;
-    loading = false;
-    notifyListeners();
+    try {
+      await ApiClient.post(
+        ApiEndpoints.settings,
+        payload.toJson(),
+      );
+      settings = payload;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
   }
 }

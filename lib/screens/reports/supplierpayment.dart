@@ -429,7 +429,7 @@ class _SupplierPaymentScreenState extends State<SupplierPaymentScreen> {
                             paymentMode: paymentMode,
                           );
 
-                          //   Navigator.pop(context);
+                          Navigator.pop(context);
                         },
                   child: const Text('Pay'),
                 ),
