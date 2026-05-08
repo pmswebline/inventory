@@ -1,64 +1,70 @@
-# Developer Guide
+# Developer Setup and Architecture Guide
 
 ## Project Layout
 
-- Frontend: Flutter app in repo root (`lib`, `assets`, platform folders)
-- Backend: Node.js API in `pms_backend`
+- Flutter frontend in repo root (`lib`, `assets`, platform folders)
+- Node.js backend in `pms_backend`
+- Documentation portal in `Docs` using `mkdocs.yml`
 
 ## Prerequisites
 
 - Flutter SDK (with Dart)
 - Node.js LTS
 - PostgreSQL
+- Python (for MkDocs docs portal)
 - Git
 
-## Local Setup
+## Initial Setup
 
-1. Clone repository
-2. Frontend setup:
+1. Clone repository.
+2. Install frontend dependencies:
 - `flutter pub get`
-3. Backend setup:
+3. Install backend dependencies:
 - `cd pms_backend`
 - `npm install`
+4. Return to root:
+- `cd ..`
 
 ## Run in Development
 
 1. Start backend:
 - `cd pms_backend`
 - `npm start`
-2. Start frontend from repo root:
+2. Start frontend:
 - `flutter run`
 
-## Build
+## Validation Commands
+
+- Flutter analyze: `flutter analyze`
+- Flutter tests: `flutter test`
+- Backend smoke check: `GET /health`
+
+## Build Commands
 
 Frontend:
-- `flutter build apk --release`
-- `flutter build windows`
+- Android release: `flutter build apk --release`
+- Windows release: `flutter build windows`
 
 Backend:
-- `cd pms_backend`
-- Package/build process is project-specific (`server.exe`, `build_config*.js` exist for distribution workflows)
+- Runtime start: `npm start`
+- Project contains packaging/distribution artifacts (`server.exe`, `build_config*.js`)
 
-## Configuration Notes
+## Configuration and Runtime Notes
 
-- Backend health and recovery checks rely on files like `license.key`, `config.enc`, and `sysConfig.enc`.
-- Backend port defaults to `3000`.
-- Frontend endpoint configuration is managed under `lib/core/config` and `lib/core/api/endpoints.dart`.
-
-## Development Workflow
-
-1. Create a feature branch
-2. Implement changes in small slices
-3. Verify backend routes and frontend UI paths manually
-4. Run static checks:
-- Flutter: `flutter analyze`
-5. Raise PR with:
-- scope summary
-- test notes
-- migration/config impact notes (if any)
+- Backend startup and health depend on:
+- `license.key`
+- `config.enc`
+- `sysConfig.enc`
+- Default backend port is `3000` (override with `PORT`).
+- Frontend API endpoint wiring:
+- `lib/core/api/endpoints.dart`
+- API client:
+- `lib/core/api/api_client.dart`
 
 ## Documentation Index
 
-- [Frontend Docs](./FRONTEND.md)
+- [Complete API Docs](./API_DOCS.md)
+- [Complete Frontend Docs](./FRONTEND.md)
 - [Backend Docs](./BACKEND.md)
-- [User Guide](./README_USER.md)
+- [Contributor Guide](./CONTRIBUTOR_GUIDE.md)
+- [User Manual](./README_USER.md)

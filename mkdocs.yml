@@ -33,4 +33,5 @@ nav:
       - Setup: developer/setup.md
       - Frontend: developer/frontend.md
       - Backend: developer/backend.md
+      - API Reference: developer/api-reference.md
       - Contribution Workflow: developer/contributing.md

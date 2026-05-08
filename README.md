@@ -7,9 +7,11 @@ This repository contains:
 ## Documentation
 
 - [Developer Guide](./README_DEVELOPER.md)
+- [Contributor Guide](./CONTRIBUTOR_GUIDE.md)
 - [User Guide](./README_USER.md)
 - [Frontend Docs](./FRONTEND.md)
 - [Backend Docs](./BACKEND.md)
+- [Complete API Docs](./API_DOCS.md)
 - Docs Portal source: `mkdocs.yml` + `/Docs`
 
 ## Docs Portal
