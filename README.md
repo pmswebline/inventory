@@ -15,6 +15,7 @@ This repository contains:
 - [Windows Installer Guide](./WINDOWS_INSTALLER_GUIDE.md)
 - [Build Config and Encrypt Guide](./BUILD_CONFIG_ENCRYPT_GUIDE.md)
 - [Google Script Setup Guide](./GOOGLE_SCRIPT_SETUP_GUIDE.md)
+- [License and run_hidden.vbs Guide](./LICENSE_AND_RUN_HIDDEN_GUIDE.md)
 - Docs Portal source: `mkdocs.yml` + `/Docs`
 
 ## Docs Portal

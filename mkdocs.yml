@@ -27,7 +27,12 @@ nav:
   - Home: index.md
   - User Docs:
       - Getting Started: user/getting-started.md
+      - Software Installation: user/software-installation.md
       - Daily Workflows: user/daily-workflows.md
+      - Username Recovery: user/username-recovery.md
+      - Forgot Password: user/forgot-password.md
+      - Outlet Recovery: user/outlet-recovery.md
+      - Last Data Sync and Backups: user/last-data-sync-and-backups.md
       - Troubleshooting: user/troubleshooting.md
   - Developer Docs:
       - Setup: developer/setup.md
@@ -37,4 +42,5 @@ nav:
       - Windows Installer Guide: developer/windows-installer.md
       - Build Config and Encrypt: developer/build-config-encrypt.md
       - Google Script Setup: developer/google-script-setup.md
+      - License and run_hidden.vbs: developer/license-run-hidden.md
       - Contribution Workflow: developer/contributing.md

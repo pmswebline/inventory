@@ -35,6 +35,17 @@ const rawConfig = {
   - Found in folder URL:
   - `https://drive.google.com/drive/folders/<rootFolderId>`
 
+## Where the Google Script code is found in this project
+
+Primary script code file currently present:
+- `D:\inventory\installer\scriptgoogle.txt`
+
+Related backend config source where script values are wired:
+- `D:\inventory\pms_backend\build_config.js`
+- `D:\inventory\pms_backend\build_configmain.js`
+
+`rawConfig` fields (`sheetId`, `scriptUrl`, `emailId`, `emailPass`, `rootFolderId`) are set in those backend config files and then encrypted into `sysConfig.enc`.
+
 ## Step 1: Create Google Sheet
 
 1. Open Google Sheets and create a new sheet.

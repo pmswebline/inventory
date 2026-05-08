@@ -11,6 +11,12 @@
 - Missing report data:
   - Check date filters.
   - Confirm transactions were posted successfully.
+- Purchase order not visible to staff:
+  - Verify PO is approved by authorized approver.
+  - Check user role permission for PO/receiving modules.
+- Cannot issue to kitchen by request no:
+  - Confirm request is created and open.
+  - Confirm item stock is available in store.
 - Recovery or license warning:
   - Contact your administrator to validate configuration and license files.
 
