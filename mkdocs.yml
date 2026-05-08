@@ -28,10 +28,12 @@ nav:
   - User Docs:
       - Getting Started: user/getting-started.md
       - Software Installation: user/software-installation.md
+      - Feature Guide: user/feature-guide.md
       - Daily Workflows: user/daily-workflows.md
       - Username Recovery: user/username-recovery.md
       - Forgot Password: user/forgot-password.md
       - Outlet Recovery: user/outlet-recovery.md
+      - Settings Guide: user/settings-guide.md
       - Last Data Sync and Backups: user/last-data-sync-and-backups.md
       - Troubleshooting: user/troubleshooting.md
   - Developer Docs:
@@ -43,4 +45,5 @@ nav:
       - Build Config and Encrypt: developer/build-config-encrypt.md
       - Google Script Setup: developer/google-script-setup.md
       - License and run_hidden.vbs: developer/license-run-hidden.md
+      - Config and Status Files: developer/config-status-files.md
       - Contribution Workflow: developer/contributing.md

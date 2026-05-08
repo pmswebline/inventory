@@ -79,27 +79,52 @@ Only after the above setup is complete should daily transactions begin.
 Dashboard:
 - System status, notifications, quick operational summary
 
-Inventory:
-- Item master
-- Stock locations
-- Issue and returns
-- Damage entries
-- Purchase request approvals
+Stock Operations:
+- Purchase Order
+- Item Request
+- Approvals (Purchase Request and Damage only)
+- Stock In (Receive)
+- Stock Out (Issue)
+- Return Issued Items
+- Supplier Return
+- Damage Items
+- Supplier Payment
 
-Purchase and Receiving:
-- Purchase order creation
-- GRN/receiving entry and corrections
+Modify:
+- Modify Request
+- Modify Purchase Order
+- Modify Receiving (GRN)
+- Modify Issue
+
+Masters:
+- Item master
+- Supplier master
+- Numbering settings
+- Property information
+- Departments
+- User management
+
+Stock View:
+- Stock balance
+- Damage summary
 
 Reports:
-- Stock in/out
-- Stock balance
-- Request/return reports
-- Purchase reports
-- Expiry/damage/closing reports
+- Stock In Report
+- Stock Out Report
+- Closing Report
+- Purchase Report
+- Return Report
+- Request Report
+- Expiry Report
+- Damage Report
+- Supplier Return Report
 
 Settings:
-- Property/system settings (role-based)
-- Numbering setup
+- Help
+- Settings
+- Change Password
+- Logout
+- Check for Updates
 
 ## Permissions and Access
 
@@ -207,7 +232,9 @@ How to protect backup data:
 ## User Docs Index
 
 - [Software Installation](./Docs/user/software-installation.md)
+- [Feature Guide](./Docs/user/feature-guide.md)
 - [Username Recovery](./Docs/user/username-recovery.md)
 - [Forgot Password](./Docs/user/forgot-password.md)
 - [Outlet Recovery](./Docs/user/outlet-recovery.md)
+- [Settings Guide](./Docs/user/settings-guide.md)
 - [Last Data Sync and Backups](./Docs/user/last-data-sync-and-backups.md)
