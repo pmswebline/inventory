@@ -35,4 +35,6 @@ nav:
       - Backend: developer/backend.md
       - API Reference: developer/api-reference.md
       - Windows Installer Guide: developer/windows-installer.md
+      - Build Config and Encrypt: developer/build-config-encrypt.md
+      - Google Script Setup: developer/google-script-setup.md
       - Contribution Workflow: developer/contributing.md

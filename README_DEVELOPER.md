@@ -67,5 +67,7 @@ Backend:
 - [Complete Frontend Docs](./FRONTEND.md)
 - [Backend Docs](./BACKEND.md)
 - [Windows Installer Guide](./WINDOWS_INSTALLER_GUIDE.md)
+- [Build Config and Encrypt Guide](./BUILD_CONFIG_ENCRYPT_GUIDE.md)
+- [Google Script Setup Guide](./GOOGLE_SCRIPT_SETUP_GUIDE.md)
 - [Contributor Guide](./CONTRIBUTOR_GUIDE.md)
 - [User Manual](./README_USER.md)
