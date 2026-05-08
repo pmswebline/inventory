@@ -66,5 +66,6 @@ Backend:
 - [Complete API Docs](./API_DOCS.md)
 - [Complete Frontend Docs](./FRONTEND.md)
 - [Backend Docs](./BACKEND.md)
+- [Windows Installer Guide](./WINDOWS_INSTALLER_GUIDE.md)
 - [Contributor Guide](./CONTRIBUTOR_GUIDE.md)
 - [User Manual](./README_USER.md)

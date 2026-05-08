@@ -12,6 +12,7 @@ This repository contains:
 - [Frontend Docs](./FRONTEND.md)
 - [Backend Docs](./BACKEND.md)
 - [Complete API Docs](./API_DOCS.md)
+- [Windows Installer Guide](./WINDOWS_INSTALLER_GUIDE.md)
 - Docs Portal source: `mkdocs.yml` + `/Docs`
 
 ## Docs Portal

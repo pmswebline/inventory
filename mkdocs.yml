@@ -34,4 +34,5 @@ nav:
       - Frontend: developer/frontend.md
       - Backend: developer/backend.md
       - API Reference: developer/api-reference.md
+      - Windows Installer Guide: developer/windows-installer.md
       - Contribution Workflow: developer/contributing.md
