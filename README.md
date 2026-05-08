@@ -17,6 +17,7 @@ This repository contains:
 - [Google Script Setup Guide](./GOOGLE_SCRIPT_SETUP_GUIDE.md)
 - [License and run_hidden.vbs Guide](./LICENSE_AND_RUN_HIDDEN_GUIDE.md)
 - [Config and Status Files Guide](./CONFIG_STATUS_FILES_GUIDE.md)
+- [Global Online Deployment Guide](./GLOBAL_ONLINE_DEPLOYMENT_GUIDE.md)
 - Docs Portal source: `mkdocs.yml` + `/Docs`
 
 ## Docs Portal

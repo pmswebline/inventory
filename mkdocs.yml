@@ -46,4 +46,5 @@ nav:
       - Google Script Setup: developer/google-script-setup.md
       - License and run_hidden.vbs: developer/license-run-hidden.md
       - Config and Status Files: developer/config-status-files.md
+      - Global Online Deployment: developer/global-online-deployment.md
       - Contribution Workflow: developer/contributing.md
