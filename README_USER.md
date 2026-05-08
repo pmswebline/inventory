@@ -28,13 +28,11 @@ Only after the above setup is complete should daily transactions begin.
 
 1. Purchase Order Creation:
 - Store/Purchase user creates purchase order for supplier.
-- Purchase order must be approved by Admin/authorized approver.
-- Without approval, downstream staff should not process that order.
+- Purchase order is used to place order to supplier.
 
 2. Supplier to Store Receiving:
 - Supplier delivers goods to store.
-- Store Keeper receives items using approved purchase order reference.
-- Admin/authorized approver can approve receiving when approval workflow is enabled.
+- Store Keeper receives items using purchase order reference.
 
 3. Kitchen Request to Store:
 - Kitchen/Chef creates request to store.
@@ -47,14 +45,15 @@ Only after the above setup is complete should daily transactions begin.
 
 5. Damage and Controls:
 - Damage entry is captured by operations.
-- Damage and Purchase Order approvals are mandatory control points.
+- Damage approval is a mandatory control point.
+- Purchase Request approval is a mandatory control point.
 
 ## Role Responsibilities
 
 - Admin:
-- approves purchase orders
-- approves damage and other controlled approvals
-- can approve receiving/configure permissions
+- approves purchase requests
+- approves damage
+- configures permissions
 
 - Store Keeper:
 - receives items from supplier
@@ -70,7 +69,7 @@ Only after the above setup is complete should daily transactions begin.
 ## Why this flow is useful
 
 - Prevents unauthorized buying through approval gates.
-- Ensures supplier delivery is tied to approved purchase orders.
+- Ensures supplier delivery is tied to purchase order process.
 - Maintains clear audit path from request -> issue -> consumption/return.
 - Improves stock accuracy with separate return and damage tracking.
 - Reduces leakage by role-based responsibilities and approvals.
@@ -85,10 +84,10 @@ Inventory:
 - Stock locations
 - Issue and returns
 - Damage entries
-- Request approvals
+- Purchase request approvals
 
 Purchase and Receiving:
-- Purchase order creation/approval
+- Purchase order creation
 - GRN/receiving entry and corrections
 
 Reports:
