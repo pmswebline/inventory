@@ -57,8 +57,22 @@ async function autoRestoreLatest(folderId) {
         if (!res || !res.base64) {
             throw new Error("No backup files found in the cloud directory.");
         }
+        const remoteFilename = String(res.filename || "");
+        const isEncryptedBackup = /^backup_.*\.enc$/i.test(remoteFilename);
+        if (!isEncryptedBackup) {
+            throw new Error(
+                `Invalid restore payload '${remoteFilename}'. Expected encrypted backup file like backup_*.enc.`
+            );
+        }
 
-        fs.writeFileSync(encFile, Buffer.from(res.base64, 'base64'));
+        const payloadBuffer = Buffer.from(res.base64, 'base64');
+        if (!payloadBuffer || payloadBuffer.length < 32) {
+            throw new Error(
+                `Downloaded payload is too small/corrupt (${payloadBuffer ? payloadBuffer.length : 0} bytes).`
+            );
+        }
+
+        fs.writeFileSync(encFile, payloadBuffer);
         console.log(`[RESTORE] Successfully downloaded payload: ${res.filename}`);
 
         // Validation: Ensure the file was actually written to the local disk

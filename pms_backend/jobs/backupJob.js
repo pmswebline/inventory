@@ -104,8 +104,6 @@ async function startBackupJob(client, config) {
         return;
     }
 
-
-
     activeBackupJobs.add(outletCode);
     logMessage("Backup scheduler initialized. Running cron: 0 * * * *");
     cron.schedule("0 * * * *", async () => {

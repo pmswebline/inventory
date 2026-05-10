@@ -18,6 +18,7 @@ import '../../controllers/settings/property_info_controller.dart';
 import '../../controllers/settings/system_settings_controller.dart';
 import '../../core/api/api_client.dart';
 import '../../core/auth/token_storage.dart';
+import '../../core/config/app_config.dart';
 import '../../models/auth/permission_service.dart';
 import '../../models/common/property_info_model.dart';
 import '../auth/inventorylogin.dart' show InventoryLoginScreen;
@@ -62,6 +63,11 @@ class UserInventoryDashboard extends StatefulWidget {
 }
 
 class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
+  bool _isNetworkTerminal() {
+    return !AppConfig.baseUrl.contains('127.0.0.1') &&
+        !AppConfig.baseUrl.contains('localhost');
+  }
+
   // USER SESSION
 
   final DateTime _loginTime =
@@ -145,6 +151,8 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
   }
 
   Future<void> _verifyDataProtection() async {
+    if (_isNetworkTerminal()) return;
+
     final alertStatus = await BackupService.checkStatus();
 
     if (!mounted) return;
@@ -331,13 +339,14 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width > 1000;
+    final bool isNetworkTerminal = _isNetworkTerminal();
 
     return Scaffold(
       drawer: _buildInventoryDrawer(),
       appBar: AppBar(
         title: const Text('Inventory Dashboard'),
         actions: [
-          if (_userRole == 'ADMIN')
+          if (_userRole == 'ADMIN' && !isNetworkTerminal)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8.0),
               child: _isSyncing

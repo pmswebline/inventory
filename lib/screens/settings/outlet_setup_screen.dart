@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../controllers/public/outlet_controller.dart';
 import '../../controllers/public/recovery_controller.dart';
 import '../../core/config/app_config.dart';
+import '../../models/common/serverBoot.dart';
 
 enum SetupMode { newClient, existingClient, recoverId }
 
@@ -50,6 +51,9 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
 
   final outletCtrl = OutletController();
   final recoveryCtrl = RecoveryController();
+  bool get _isServerTerminal =>
+      AppConfig.baseUrl.contains('127.0.0.1') ||
+      AppConfig.baseUrl.contains('localhost');
 
   @override
   void initState() {
@@ -153,9 +157,13 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
 
   Future<void> _verifyExistingPin() async {
     if (!_formKey.currentState!.validate()) return;
+    final canReachServer = await ServerBootstrapper.ensureServerIsRunning();
+    if (!canReachServer) {
+      _showError("Server is not running. Please connect to the main terminal.");
+      return;
+    }
 
-    // Show non-dismissible loading dialog for the recovery process
-    _showRecoveryLoadingDialog();
+    _showRecoveryLoadingDialog(isRecovery: _isServerTerminal);
 
     try {
       final code = _outletCode.text.trim();
@@ -164,16 +172,18 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
       // 1. Verify PIN via Backend
       final verifyRes = await recoveryCtrl.verifyPin(code, pin);
 
-      // 2. Execute full system recovery (Downloads DB and Configs)
-      await recoveryCtrl.executeRecovery(
-          verifyRes['folderId'], verifyRes['clientData']);
+      // 2. Recover only on server terminal
+      if (_isServerTerminal) {
+        await recoveryCtrl.executeRecovery(
+            verifyRes['folderId'], verifyRes['clientData']);
+      }
 
-      // 3. Save locally
+      // 3. Save locally (link)
       await _addOutletToConfig(code);
 
       if (!mounted) return;
       Navigator.pop(context); // Close loading dialog
-      _showRecoveryCompleteDialog(); // Show Success Dialog
+      _showRecoveryCompleteDialog(isRecovery: _isServerTerminal);
     } catch (e) {
       if (!mounted) return;
       Navigator.pop(context); // Close loading dialog on error
@@ -184,6 +194,11 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
   Future<void> _requestOtpForExisting({bool isResend = false}) async {
     if (_outletCode.text.trim().isEmpty) {
       _showError("Outlet Code is required to send OTP.");
+      return;
+    }
+    final canReachServer = await ServerBootstrapper.ensureServerIsRunning();
+    if (!canReachServer) {
+      _showError("Server is not running. Please connect to the main terminal.");
       return;
     }
     setState(() => _isLoading = true);
@@ -212,28 +227,34 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
       _showError("OTP Code is required.");
       return;
     }
+    final canReachServer = await ServerBootstrapper.ensureServerIsRunning();
+    if (!canReachServer) {
+      _showError("Server is not running. Please connect to the main terminal.");
+      return;
+    }
 
-    // Show non-dismissible loading dialog for the recovery process
-    _showRecoveryLoadingDialog();
+    _showRecoveryLoadingDialog(isRecovery: _isServerTerminal);
 
     try {
       final code = _outletCode.text.trim();
       final otp = _otpCode.text.trim();
 
-      // 1. Verify the OTP (Backend returns folderId and clientData)
+      // 1. Verify the OTP with backend
       final verifyRes =
           await recoveryCtrl.verifyOtp(outletCode: code, otp: otp);
 
-      // 2. Execute full system recovery
-      await recoveryCtrl.executeRecovery(
-          verifyRes['folderId'], verifyRes['clientData']);
+      // 2. Recover only on server terminal
+      if (_isServerTerminal) {
+        await recoveryCtrl.executeRecovery(
+            verifyRes['folderId'], verifyRes['clientData']);
+      }
 
-      // 3. Save locally
+      // 3. Save link locally
       await _addOutletToConfig(code);
 
       if (!mounted) return;
       Navigator.pop(context); // Close loading dialog
-      _showRecoveryCompleteDialog(); // Show Success Dialog
+      _showRecoveryCompleteDialog(isRecovery: _isServerTerminal);
     } catch (e) {
       if (!mounted) return;
       Navigator.pop(context); // Close loading dialog on error
@@ -587,7 +608,9 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
   Widget _buildExistingClientForm() {
     if (_step == FlowStep.otpVerification) {
       return _buildOtpVerificationSection(
-        "Verify OTP to Link Device",
+        _isServerTerminal
+            ? "Verify OTP to Recover System"
+            : "Verify OTP to Link Device",
         _verifyOtpAndLink,
         () => _requestOtpForExisting(isResend: true),
       );
@@ -622,7 +645,11 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          _buildActionButton("Verify & Recover System", _verifyExistingPin),
+          _buildActionButton(
+              _isServerTerminal
+                  ? "Verify & Recover System"
+                  : "Verify & Link Device",
+              _verifyExistingPin),
         ] else ...[
           Container(
             padding: const EdgeInsets.all(12),
@@ -926,28 +953,33 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
 
   // ================= DIALOGS =================
 
-  /// Show this while downloading DB and configs during existing client link
-  void _showRecoveryLoadingDialog() {
+  /// Show loading for either link-only or recovery flow.
+  void _showRecoveryLoadingDialog({required bool isRecovery}) {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => const AlertDialog(
+      builder: (context) => AlertDialog(
         content: Padding(
-          padding: EdgeInsets.all(24.0),
+          padding: const EdgeInsets.all(24.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 24),
+              const CircularProgressIndicator(),
+              const SizedBox(height: 24),
               Text(
-                "Recovering System...",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                isRecovery
+                    ? "Recovering System..."
+                    : "Verifying and Linking...",
+                style:
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-              SizedBox(height: 8),
+              const SizedBox(height: 8),
               Text(
-                "Downloading database and configurations.\nPlease do not close the app.",
+                isRecovery
+                    ? "Downloading database and configurations.\nPlease do not close the app."
+                    : "Please wait while we verify and link this terminal.",
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey),
+                style: const TextStyle(color: Colors.grey),
               ),
             ],
           ),
@@ -956,21 +988,22 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
     );
   }
 
-  /// Show this after recovery completes successfully
-  void _showRecoveryCompleteDialog() {
+  /// Show completion dialog for either link-only or recovery flow.
+  void _showRecoveryCompleteDialog({required bool isRecovery}) {
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.check_circle, color: Colors.green, size: 32),
-            SizedBox(width: 12),
-            Text("Recovery Complete"),
+            const Icon(Icons.check_circle, color: Colors.green, size: 32),
+            const SizedBox(width: 12),
+            Text(isRecovery ? "Recovery Complete" : "Link Complete"),
           ],
         ),
-        content: const Text(
-            "Your device has been successfully linked and the system database has been fully restored from the cloud."),
+        content: Text(isRecovery
+            ? "Your device has been successfully linked and the system database has been fully restored from the cloud."
+            : "Your terminal has been successfully verified and linked."),
         actions: [
           FilledButton(
             onPressed: () {

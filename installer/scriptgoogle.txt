@@ -270,12 +270,12 @@ else if (action === 'download_latest_backup') {
         var latestFile = null;
         var latestTime = 0;
 
-        // Iterate through all files to locate the most recently created payload
+        // Iterate through all files to locate the most recent encrypted backup only
         while (files.hasNext()) {
           var currentFile = files.next();
-          
-          // Optional: If you keep config files in the same folder, you can filter by name
-          // if (currentFile.getName().indexOf('backup') === -1) continue;
+          var currentName = String(currentFile.getName() || '');
+          var isBackupFile = currentName.indexOf('backup_') === 0 && currentName.toLowerCase().slice(-4) === '.enc';
+          if (!isBackupFile) continue;
 
           var fileTime = currentFile.getDateCreated().getTime();
           if (fileTime > latestTime) {
@@ -287,7 +287,7 @@ else if (action === 'download_latest_backup') {
         if (!latestFile) {
           return createResponse({ 
             status: 'error', 
-            message: 'No backup files found in the specified cloud directory.' 
+            message: 'No encrypted backup files (backup_*.enc) found in the specified cloud directory.' 
           });
         }
 

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../controllers/settings/backup_service.dart' show BackupService;
 import '../../controllers/settings/system_settings_controller.dart';
+import '../../core/config/app_config.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -21,6 +22,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final ctrl = context.watch<SystemSettingsController>();
+    final bool isNetworkTerminal = !AppConfig.baseUrl.contains('127.0.0.1') &&
+        !AppConfig.baseUrl.contains('localhost');
 
     if (ctrl.loading || ctrl.settings == null) {
       return const Scaffold(
@@ -37,40 +40,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           _section('Data & Security', [
-            _switchTile(
-              'Enable Cloud Backup',
-              'Automatically sync your store data to Cloud',
-              s.isCloudEnabled,
-              (bool newValue) async {
-                setState(() => s.isCloudEnabled = newValue);
+            if (!isNetworkTerminal)
+              _switchTile(
+                'Enable Cloud Backup',
+                'Automatically sync your store data to Cloud',
+                s.isCloudEnabled,
+                (bool newValue) async {
+                  setState(() => s.isCloudEnabled = newValue);
 
-                final success = await BackupService.toggleCloudSync(newValue);
-                ctrl.save(s);
+                  final success = await BackupService.toggleCloudSync(newValue);
+                  ctrl.save(s);
 
-                if (mounted) {
-                  if (success) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(newValue
-                            ? 'Cloud backup enabled successfully!'
-                            : 'Cloud backup paused.'),
-                        backgroundColor:
-                            newValue ? Colors.green : Colors.orange,
-                      ),
-                    );
-                  } else {
-                    setState(() => s.isCloudEnabled = !newValue);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content:
-                            Text('Failed to update setting. Check internet.'),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
+                  if (mounted) {
+                    if (success) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(newValue
+                              ? 'Cloud backup enabled successfully!'
+                              : 'Cloud backup paused.'),
+                          backgroundColor:
+                              newValue ? Colors.green : Colors.orange,
+                        ),
+                      );
+                    } else {
+                      setState(() => s.isCloudEnabled = !newValue);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content:
+                              Text('Failed to update setting. Check internet.'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
                   }
-                }
-              },
-            ),
+                },
+              ),
             _switchTile(
               'Enable Notifications',
               'Show app notifications and alerts',
