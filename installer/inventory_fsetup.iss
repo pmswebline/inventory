@@ -1,7 +1,7 @@
 [Setup]
 AppName=Inventory
 AppVersion=1.1.31
-AppPublisher=Students dev
+AppPublisher=Webline
 DefaultDirName={sd}\Inventory
 DefaultGroupName=Inventory
 OutputBaseFilename=Inventory_Installer
