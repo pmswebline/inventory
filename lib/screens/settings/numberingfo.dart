@@ -118,6 +118,28 @@ class _NumberingSettingsScreenState extends State<NumberingSettingsScreen> {
 
   // ---------------- SAVE ----------------
   Future<void> _applySettings() async {
+    final prefixMap = <String, String>{
+      'Purchase Order No': poPrefix.text.trim(),
+      'Receiving No': recPrefix.text.trim(),
+      'Issue No': issuePrefix.text.trim(),
+      'Damage No': damagePrefix.text.trim(),
+      'Request No': requestPrefix.text.trim(),
+    };
+    final emptyPrefixModules = prefixMap.entries
+        .where((e) => e.value.isEmpty)
+        .map((e) => e.key)
+        .toList();
+    if (emptyPrefixModules.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              'Prefix is required for: ${emptyPrefixModules.join(', ')}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     final settings = [
       NumberingSetting(
         module: 'PO',

@@ -58,13 +58,16 @@ exports.saveSettings = async (req, res) => {
 
         for (const s of settings) {
             const normalizedModule = normalizeModule(s.module);
-            const prefixValue = String(s.prefix || '').trim() || getOutletPrefix(req);
+            const prefixValue = String(s.prefix || '').trim();
             const candidates = normalizedModule === 'ISSUE'
                 ? ['ISSUE', 'INDENT']
                 : [normalizedModule];
 
             if (!SUPPORTED_MODULES.includes(normalizedModule)) {
                 throw new Error(`Invalid module: ${s.module}`);
+            }
+            if (!prefixValue) {
+                throw new Error(`Prefix is required for module: ${normalizedModule}`);
             }
 
             const duplicatePrefix = await Model.findOne({
