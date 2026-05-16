@@ -49,6 +49,7 @@ console.log({
 // SETTINGS
 router.get('/settings', settingsctrl.getSettings);
 router.post('/settings', settingsctrl.saveSettings);
+router.post('/settings/delete-transactional-data', settingsctrl.deleteTransactionalDataForOutlet);
 router.get('/status', backupController.getBackupStatusAlert);
 router.post('/toggle', backupController.toggleBackup);
 router.get('/sync-latest', syncDatabase.syncDatabaseOnly);

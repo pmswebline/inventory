@@ -104,6 +104,7 @@ exports.getPurchaseOrderReport = async (req, res) => {
         } = req.query;
 
         const where = { outlet_id };
+        where.status = { [Op.ne]: 'CANCELLED' };
 
 
         if (from_date && to_date) {
@@ -198,9 +199,8 @@ exports.getPoByDate = async (req, res) => {
                 outlet_id,
                 po_date: date,
                 status: {
-                    [Op.ne]: 'CLOSED'
-                },
-                approval_status: 'APPROVED'
+                    [Op.notIn]: ['CLOSED', 'CANCELLED']
+                }
             },
             attributes: ['id', 'po_no']
         });
@@ -489,4 +489,85 @@ exports.closePurchaseOrder = async (req, res) => {
     });
 
     res.json({ success: true });
+};
+
+exports.cancelPurchaseOrder = async (req, res) => {
+    const t = await req.propertyDb.transaction();
+    try {
+        const { id } = req.params;
+        const outlet_id = req.user.outlet_id;
+
+        const po = await req.propertyDb.models.purchase_orders.findOne({
+            where: { id, outlet_id },
+            transaction: t
+        });
+
+        if (!po) {
+            await t.rollback();
+            return res.status(404).json({ success: false, message: 'PO not found' });
+        }
+
+        const poStatus = String(po.status || '').toUpperCase();
+        if (poStatus === 'CANCELLED') {
+            await t.rollback();
+            return res.status(400).json({
+                success: false,
+                message: 'Purchase order already cancelled'
+            });
+        }
+        if (poStatus === 'CLOSED') {
+            await t.rollback();
+            return res.status(400).json({
+                success: false,
+                message: 'Closed purchase order cannot be cancelled'
+            });
+        }
+
+        const receivedCount = await req.propertyDb.models.goods_receipts.count({
+            where: {
+                outlet_id,
+                po_no: String(id),
+                status: {
+                    [Op.ne]: 'CANCELLED'
+                }
+            },
+            transaction: t
+        });
+
+        if (receivedCount > 0) {
+            await t.rollback();
+            return res.status(400).json({
+                success: false,
+                message: 'Cannot cancel purchase order because items are already received.'
+            });
+        }
+
+        const oldData = po.toJSON();
+        await po.update({ status: 'CANCELLED' }, { transaction: t });
+
+        await audit.log({
+            req,
+            module: 'PURCHASE_ORDER',
+            action: 'CANCEL',
+            table: 'purchase_orders',
+            recordId: po.id,
+            oldData,
+            newData: po.toJSON()
+        });
+
+        await req.propertyDb.models.system_notifications.create({
+            outlet_id,
+            module: 'PURCHASE',
+            title: 'Purchase Order Cancelled',
+            message: `PO #${po.id} cancelled`,
+            type: 'WARNING',
+            entity_id: po.id
+        }, { transaction: t });
+
+        await t.commit();
+        return res.json({ success: true, message: 'Purchase order cancelled' });
+    } catch (err) {
+        await t.rollback();
+        return res.status(500).json({ success: false, message: err.message });
+    }
 };

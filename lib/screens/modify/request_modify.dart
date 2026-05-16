@@ -118,6 +118,45 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
     reprintRequest(requestId!);
   }
 
+  Future<void> _cancelRequest() async {
+    if (requestId == null) {
+      _msg("Select request");
+      return;
+    }
+
+    final ok = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Cancel Request'),
+            content: const Text(
+              'Cancel this request? It is allowed only if no item is issued.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('No'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Yes, Cancel'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+
+    if (!ok) return;
+
+    await ApiClient.put('${ApiEndpoints.requests}/$requestId/cancel', {});
+    _msg("Request cancelled");
+    await _loadRequests();
+    setState(() {
+      requestId = null;
+      items = [];
+      selectedDepartment = null;
+    });
+  }
+
   Future<void> reprintRequest(int id) async {
     final res = await ApiClient.get('${ApiEndpoints.requests}/$id');
 
@@ -310,6 +349,11 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
       appBar: AppBar(
         title: const Text("Modify Request"),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.cancel_outlined),
+            onPressed: _cancelRequest,
+            tooltip: "Cancel Request",
+          ),
           IconButton(
             icon: const Icon(Icons.print),
             onPressed: _reprint,

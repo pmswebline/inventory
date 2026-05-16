@@ -145,6 +145,9 @@ class _SupplierMasterScreenState extends State<SupplierMasterScreen> {
       TextCellValue('Supplier Name'),
       TextCellValue('Address'),
       TextCellValue('Phone'),
+      TextCellValue('Tax ID Number'),
+      TextCellValue('Tax ID Type'),
+      TextCellValue('Tax Country Code'),
     ]);
 
     for (var s in _suppliers) {
@@ -153,6 +156,9 @@ class _SupplierMasterScreenState extends State<SupplierMasterScreen> {
         TextCellValue(s.supplierName),
         TextCellValue(s.address ?? ''),
         TextCellValue(s.phone ?? ''),
+        TextCellValue(s.taxIdNumber ?? ''),
+        TextCellValue(s.taxIdType ?? ''),
+        TextCellValue(s.taxCountryCode ?? ''),
       ]);
     }
 
@@ -205,6 +211,9 @@ class _SupplierMasterScreenState extends State<SupplierMasterScreen> {
           "supplier_name": row[1]?.value.toString(),
           "address": row[2]?.value.toString(),
           "phone": row[3]?.value.toString(),
+          "tax_id_number": _cellOrNull(row, 4),
+          "tax_id_type": _cellOrNull(row, 5),
+          "tax_country_code": _cellOrNull(row, 6),
         });
       }
     }
@@ -216,6 +225,15 @@ class _SupplierMasterScreenState extends State<SupplierMasterScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Import Successful')),
     );
+  }
+
+  String? _cellOrNull(List<Data?> row, int index) {
+    if (index >= row.length) return null;
+    final raw = row[index]?.value?.toString().trim();
+    if (raw == null || raw.isEmpty || raw.toLowerCase() == 'null') {
+      return null;
+    }
+    return raw;
   }
 
   // ================= UI =================

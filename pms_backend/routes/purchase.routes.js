@@ -16,7 +16,6 @@ router.get('/:id', ctrl.getPurchaseOrder);
 router.put('/:id', ctrl.updatePurchaseOrder);
 router.post('/:id/close', ctrl.closePurchaseOrder);
 router.put('/:id/approve', ctrl.updatePurchaseOrderApproval);
-
-// router.post('/:id/cancel', ctrl.cancelPurchaseOrder);
+router.post('/:id/cancel', ctrl.cancelPurchaseOrder);
 
 module.exports = router;

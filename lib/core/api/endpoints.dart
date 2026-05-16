@@ -31,6 +31,8 @@ class ApiEndpoints {
   static const users = '/api/users';
 
   static const String settings = '/api/inventory/settings';
+  static const String deleteTransactionalData =
+      '/api/inventory/settings/delete-transactional-data';
 
   static const purchaseOrders = '/api/purchase-orders';
 

@@ -229,12 +229,38 @@ exports.cancelRequest = async (req, res) => {
             return res.status(404).json({ success: false });
         }
 
+        if (String(header.status || '').toUpperCase() === 'CANCELLED') {
+            return res.status(400).json({
+                success: false,
+                message: 'Request already cancelled'
+            });
+        }
+
+        const issuedCount = await req.propertyDb.models.issue_headers.count({
+            where: {
+                outlet_id,
+                open_request_no: id,
+                status: {
+                    [Op.ne]: 'CANCELLED'
+                }
+            },
+            transaction: t
+        });
+
+        if (issuedCount > 0) {
+            return res.status(400).json({
+                success: false,
+                message: 'Cannot cancel request because items are already issued.'
+            });
+        }
+
         const oldData = header.toJSON();
 
         await header.update({ status: 'CANCELLED' }, { transaction: t });
 
         await req.propertyDb.models.audit_logs.create({
             user_id,
+            outlet_id,
             module: 'REQUEST',
             action: 'CANCEL',
             table_name: 'request_headers',
@@ -259,7 +285,7 @@ exports.listRequests = async (req, res) => {
                 outlet_id: req.user.outlet_id,
                 approval_status: 'APPROVED',
                 status: {
-                    [Op.ne]: 'CLOSED'
+                    [Op.notIn]: ['CLOSED', 'CANCELLED']
                 }
             },
             order: [['created_at', 'DESC']]
@@ -282,6 +308,7 @@ exports.listRequestsForApproval = async (req, res) => {
         const { status, from_date, to_date } = req.query;
 
         const where = { outlet_id };
+        where.status = { [Op.ne]: 'CANCELLED' };
 
         if (status) {
             where.approval_status = status.toUpperCase();
@@ -365,7 +392,7 @@ exports.getRequestsByDate = async (req, res) => {
                 outlet_id,
                 request_date: date,
                 status: {
-                    [Op.ne]: 'CLOSED'
+                    [Op.notIn]: ['CLOSED', 'CANCELLED']
                 }
             },
             attributes: ['id', 'request_no', 'department', 'request_date'],

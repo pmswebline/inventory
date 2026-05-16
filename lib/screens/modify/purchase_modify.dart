@@ -100,6 +100,55 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
     );
   }
 
+  Future<void> _cancelPO() async {
+    if (selectedPoId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Select Purchase Order")),
+      );
+      return;
+    }
+
+    final ok = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Cancel Purchase Order'),
+            content: const Text(
+              'Cancel this PO? It is allowed only if no item is received.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('No'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Yes, Cancel'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+
+    if (!ok) return;
+
+    await ApiClient.post(
+      '${ApiEndpoints.purchaseOrders}/$selectedPoId/cancel',
+      {},
+    );
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Purchase Order cancelled")),
+    );
+
+    await _loadPOs();
+    setState(() {
+      selectedPoId = null;
+      supplierId = null;
+      items = [];
+    });
+  }
+
   void _reprint() {
     if (selectedPoId == null) {
       ScaffoldMessenger.of(context)
@@ -353,6 +402,12 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
         elevation: 0,
         title: const Text("Modify Purchase Order"),
         actions: [
+          TextButton.icon(
+            onPressed: _cancelPO,
+            icon: const Icon(Icons.cancel_outlined),
+            label: const Text("Cancel PO"),
+          ),
+          const SizedBox(width: 8),
           TextButton.icon(
             onPressed: _reprint,
             icon: const Icon(Icons.print),

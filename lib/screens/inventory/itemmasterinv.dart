@@ -279,11 +279,11 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
         TextCellValue(item.brand),
         TextCellValue(item.unit),
         DoubleCellValue(item.rate),
+        IntCellValue(item.tax),
         DoubleCellValue(item.openingBalance),
         IntCellValue(item.minLevel),
         IntCellValue(item.maxLevel),
         TextCellValue(item.stockable ? 'YES' : 'NO'),
-        IntCellValue(item.tax),
       ]);
     }
 
@@ -317,6 +317,29 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
       return;
     }
 
+    final confirmReplace = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Replace Items From Excel'),
+            content: const Text(
+              'No transactions found. Existing item master data will be deleted first, then new Excel data will be imported.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Continue'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+
+    if (!confirmReplace) return;
+
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['xlsx'],
@@ -345,7 +368,7 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
           "opening_balance": double.parse(row[8]?.value.toString() ?? "0"),
           "min_level": int.parse(row[9]?.value.toString() ?? "0"),
           "max_level": int.parse(row[10]?.value.toString() ?? "0"),
-          "stockable": bool.parse(row[11]?.value.toString() ?? "TRUE"),
+          "stockable": _parseStockable(row[11]?.value),
         });
       }
     }
@@ -355,8 +378,15 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
     await _loadItems();
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Import Successful')),
+      const SnackBar(
+        content: Text('Import Successful. Existing items replaced.'),
+      ),
     );
+  }
+
+  bool _parseStockable(dynamic value) {
+    final v = (value ?? '').toString().trim().toUpperCase();
+    return v == 'YES' || v == 'TRUE' || v == '1' || v == 'Y';
   }
 
   @override

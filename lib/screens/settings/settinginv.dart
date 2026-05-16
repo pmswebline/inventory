@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/api/api_client.dart';
+import '../../core/api/endpoints.dart';
+import '../../core/auth/token_storage.dart';
 import '../../controllers/settings/backup_service.dart' show BackupService;
 import '../../controllers/settings/system_settings_controller.dart';
 import '../../core/config/app_config.dart';
@@ -13,10 +16,146 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  bool _isAdmin = false;
+  bool _isDeletingData = false;
+
   @override
   void initState() {
     super.initState();
     Future.microtask(() => context.read<SystemSettingsController>().load());
+    _loadRole();
+  }
+
+  Future<void> _loadRole() async {
+    final role = await TokenStorage.getRole();
+    if (!mounted) return;
+    setState(() => _isAdmin = (role ?? '').toUpperCase() == 'ADMIN');
+  }
+
+  Future<void> _showDeleteTransactionalDataDialog() async {
+    final reasonCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    final deletedBy = (await TokenStorage.getUser())?['username']?.toString() ??
+        'ADMIN';
+
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('Delete Transactional Data'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'This will delete only transactional data for the current outlet. Master data will be kept.',
+                    ),
+                    const SizedBox(height: 12),
+                    Text('Deleted by admin: $deletedBy'),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: reasonCtrl,
+                      minLines: 2,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Reason *',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: confirmCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Type: delete all data confirm',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: _isDeletingData
+                      ? null
+                      : () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                  onPressed: _isDeletingData
+                      ? null
+                      : () async {
+                          final reason = reasonCtrl.text.trim();
+                          final confirmText = confirmCtrl.text.trim();
+                          if (reason.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Please enter reason'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                            return;
+                          }
+                          if (confirmText.toLowerCase() !=
+                              'delete all data confirm') {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Please type exact text: delete all data confirm',
+                                ),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                            return;
+                          }
+
+                          setState(() => _isDeletingData = true);
+                          setDialogState(() {});
+                          try {
+                            await ApiClient.post(
+                              ApiEndpoints.deleteTransactionalData,
+                              {
+                                'reason': reason,
+                                'confirm_text': confirmText,
+                              },
+                            );
+                            if (!mounted) return;
+                            Navigator.of(dialogContext).pop();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Transactional data deleted for current outlet.',
+                                ),
+                                backgroundColor: Colors.green,
+                              ),
+                            );
+                          } catch (_) {
+                          } finally {
+                            if (mounted) {
+                              setState(() => _isDeletingData = false);
+                              setDialogState(() {});
+                            }
+                          }
+                        },
+                  child: _isDeletingData
+                      ? const SizedBox(
+                          height: 16,
+                          width: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Delete'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -153,6 +292,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               }),
             ),
           ]),
+          if (_isAdmin)
+            _section('Danger Zone', [
+              ListTile(
+                leading: const Icon(Icons.delete_forever, color: Colors.red),
+                title: const Text('Delete All Transactional Data'),
+                subtitle: const Text(
+                  'Current outlet only. Master data will not be deleted.',
+                ),
+                trailing: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                  onPressed:
+                      _isDeletingData ? null : _showDeleteTransactionalDataDialog,
+                  child: const Text('Delete'),
+                ),
+              ),
+            ]),
           // const SizedBox(height: 20),
           // Align(
           //   alignment: Alignment.centerRight,
