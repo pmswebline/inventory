@@ -6,6 +6,7 @@ const outletCtrl = require('../controllers/public/outlet.controller');
 const { checkSystemUpdate } = require('../controllers/public/updateController');
 const { requestPasswordResetOtp, resetPasswordWithOtp, recoverUsername } = require('../modules/passwordRecoveryController');
 const { requestSetupOtp, verifySetupOtp } = require('../modules/verificationController');
+const backupController = require('../controllers/public/backup.controller');
 
 router.post('/outlet/check', outletCtrl.checkOutlet);
 router.post('/outlet', outletCtrl.createOutlet);
@@ -23,5 +24,7 @@ router.post('/setup/request-otp', requestSetupOtp);
 router.post('/setup/verify-otp', verifySetupOtp);
 router.post('/verify-and-download', verifyAndRecoverConfig);
 router.post('/trigger-reinstall', triggerAutoReinstall);
+router.post('/backup/manual', backupController.takeManualBackup);
+router.post('/backup/restore', backupController.restoreManualBackup);
 
 module.exports = router;

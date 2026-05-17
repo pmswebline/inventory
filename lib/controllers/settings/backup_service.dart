@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'dart:io';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/endpoints.dart';
@@ -49,5 +51,32 @@ class BackupService {
       debugPrint("Error toggling backup: $e");
       return false;
     }
+  }
+
+  static Future<String?> takeManualBackupToDownloads() async {
+    final res = await ApiClient.post(ApiEndpoints.manualBackup, {});
+    final data = res['data'] as Map<String, dynamic>?;
+    if (data == null) return null;
+
+    final fileName = (data['fileName'] ?? 'backup.sql').toString();
+    final b64 = (data['base64'] ?? '').toString();
+    final bytes = base64Decode(b64);
+
+    final downloads =
+        Directory('${Platform.environment['USERPROFILE']}\\Downloads');
+    final outPath = '${downloads.path}\\$fileName';
+    await File(outPath).writeAsBytes(bytes, flush: true);
+    return outPath;
+  }
+
+  static Future<void> restoreManualBackupFile(File sqlFile) async {
+    final bytes = await sqlFile.readAsBytes();
+    final b64 = base64Encode(bytes);
+    await ApiClient.post(ApiEndpoints.restoreBackup, {
+      'fileName': sqlFile.uri.pathSegments.isNotEmpty
+          ? sqlFile.uri.pathSegments.last
+          : 'backup.sql',
+      'base64': b64,
+    });
   }
 }

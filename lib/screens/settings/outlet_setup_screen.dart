@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:inventory/screens/auth/inventorylogin.dart';
@@ -8,10 +9,11 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../controllers/public/outlet_controller.dart';
 import '../../controllers/public/recovery_controller.dart';
+import '../../controllers/settings/backup_service.dart';
 import '../../core/config/app_config.dart';
 import '../../models/common/serverBoot.dart';
 
-enum SetupMode { newClient, existingClient, recoverId }
+enum SetupMode { newClient, existingClient, recoverId, restore }
 
 enum FlowStep { initial, otpVerification }
 
@@ -372,6 +374,9 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_isServerTerminal && _mode == SetupMode.restore) {
+      _mode = SetupMode.newClient;
+    }
     return Scaffold(
       backgroundColor: const Color(0xffF5F7FB),
       body: Center(
@@ -401,6 +406,7 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
                   if (_mode == SetupMode.existingClient)
                     _buildExistingClientForm(),
                   if (_mode == SetupMode.recoverId) _buildRecoverIdForm(),
+                  if (_mode == SetupMode.restore) _buildRestoreForm(),
                 ],
               ),
             ),
@@ -428,27 +434,129 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
   }
 
   Widget _buildModeSelector() {
-    return SegmentedButton<SetupMode>(
-      segments: const [
-        ButtonSegment(
-            value: SetupMode.newClient,
-            label: Text("New Setup"),
-            icon: Icon(Icons.add_business)),
-        ButtonSegment(
-            value: SetupMode.existingClient,
-            label: Text("Link Existing"),
-            icon: Icon(Icons.link)),
-        ButtonSegment(
-            value: SetupMode.recoverId,
-            label: Text("Recover ID"),
-            icon: Icon(Icons.search)),
+    final segments = <ButtonSegment<SetupMode>>[
+      const ButtonSegment(
+          value: SetupMode.newClient,
+          label: Text("New Setup"),
+          icon: Icon(Icons.add_business)),
+      const ButtonSegment(
+          value: SetupMode.existingClient,
+          label: Text("Link Existing"),
+          icon: Icon(Icons.link)),
+      const ButtonSegment(
+          value: SetupMode.recoverId,
+          label: Text("Recover ID"),
+          icon: Icon(Icons.search)),
+    ];
+    if (_isServerTerminal) {
+      segments.add(const ButtonSegment(
+          value: SetupMode.restore,
+          label: Text("Restore"),
+          icon: Icon(Icons.restore)));
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SegmentedButton<SetupMode>(
+          segments: segments,
+          selected: {_mode},
+          onSelectionChanged: (Set<SetupMode> newSelection) =>
+              _switchMode(newSelection.first),
+          style: SegmentedButton.styleFrom(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+        ),
       ],
-      selected: {_mode},
-      onSelectionChanged: (Set<SetupMode> newSelection) =>
-          _switchMode(newSelection.first),
-      style: SegmentedButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
+    );
+  }
+
+  Widget _buildRestoreForm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.blue.shade50,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.blue.shade200),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.info_outline, color: Colors.blue),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  "Use Restore to select a backup file (.enc or .sql) and restore data.",
+                  style: TextStyle(color: Colors.blue),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        _buildActionButton(
+          "Select File & Restore",
+          () async {
+            final pick = await FilePicker.platform.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: ['enc', 'sql'],
+            );
+            if (pick == null || pick.files.single.path == null) return;
+
+            if (!mounted) return;
+            final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Confirm Restore'),
+                    content: const Text(
+                      'This will restore database from selected backup file. Continue?',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Restore'),
+                      ),
+                    ],
+                  ),
+                ) ??
+                false;
+
+            if (!confirm) return;
+
+            try {
+              setState(() => _isLoading = true);
+              await BackupService.restoreManualBackupFile(
+                File(pick.files.single.path!),
+              );
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Backup restored successfully'),
+                  backgroundColor: Colors.green,
+                ),
+              );
+            } catch (e) {
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content:
+                      Text(e.toString().replaceFirst('Exception:', '').trim()),
+                  backgroundColor: Colors.red,
+                ),
+              );
+            } finally {
+              if (mounted) setState(() => _isLoading = false);
+            }
+          },
+        ),
+      ],
     );
   }
 

@@ -52,6 +52,8 @@ router.post('/settings', settingsctrl.saveSettings);
 router.post('/settings/delete-transactional-data', settingsctrl.deleteTransactionalDataForOutlet);
 router.get('/status', backupController.getBackupStatusAlert);
 router.post('/toggle', backupController.toggleBackup);
+router.post('/backup/manual', backupController.takeManualBackup);
+router.post('/backup/restore', backupController.restoreManualBackup);
 router.get('/sync-latest', syncDatabase.syncDatabaseOnly);
 
 // STOCK LOCATIONS

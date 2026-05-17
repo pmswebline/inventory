@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
 import 'package:provider/provider.dart';
+import 'package:file_picker/file_picker.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/endpoints.dart';
@@ -238,6 +240,103 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 }
               },
             ),
+            if (!isNetworkTerminal)
+              ListTile(
+                leading: const Icon(Icons.backup),
+                title: const Text('Take Backup'),
+                subtitle: const Text('Create backup and save to Downloads'),
+                trailing: FilledButton(
+                  onPressed: () async {
+                    try {
+                      final path =
+                          await BackupService.takeManualBackupToDownloads();
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            path == null ? 'Backup created' : 'Backup saved: $path',
+                          ),
+                        ),
+                      );
+                    } catch (e) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            e.toString().replaceFirst('Exception:', '').trim(),
+                          ),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  },
+                  child: const Text('Take Backup'),
+                ),
+              ),
+            if (!isNetworkTerminal)
+              ListTile(
+                leading: const Icon(Icons.restore),
+                title: const Text('Restore Backup'),
+                subtitle:
+                    const Text('Select .enc or .sql backup file and restore'),
+                trailing: FilledButton(
+                  onPressed: () async {
+                    final pick = await FilePicker.platform.pickFiles(
+                      type: FileType.custom,
+                      allowedExtensions: ['enc', 'sql'],
+                    );
+                    if (pick == null || pick.files.single.path == null) return;
+
+                    if (!mounted) return;
+                    final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Confirm Restore'),
+                            content: const Text(
+                              'This will restore database from selected backup file. Continue?',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Cancel'),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Restore'),
+                              ),
+                            ],
+                          ),
+                        ) ??
+                        false;
+
+                    if (!confirm) return;
+
+                    try {
+                      await BackupService.restoreManualBackupFile(
+                        File(pick.files.single.path!),
+                      );
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Backup restored successfully'),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                    } catch (e) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            e.toString().replaceFirst('Exception:', '').trim(),
+                          ),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  },
+                  child: const Text('Restore'),
+                ),
+              ),
           ]),
           _section('Inventory Settings', [
             _switchTile(

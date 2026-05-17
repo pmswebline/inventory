@@ -26,5 +26,21 @@
     "contact_email": "pmswebline@gmail.com",
     "contact_phone": "",
     "tax_id": ""
+  },
+  {
+    "client_id": "c248e764-7180-4d3f-9af2-4519b5608cf9",
+    "folderId": "1-uV9jyKLkHiyVTmxdhBmWXark8VyydJT",
+    "outlet_code": "OUTLET202604231549",
+    "outlet_id": 3,
+    "property_name": "Hotel Webline",
+    "machine_id": "WIN-PIFG5OTF0BR",
+    "db_name": "POSINV",
+    "created_at": "2026-05-17T06:42:40.401Z",
+    "status": "ACTIVE",
+    "expiry_date": "",
+    "contact_email": "pms@webline.in",
+    "contact_phone": "",
+    "tax_id": "",
+    "pin": "$2b$10$MBfcWAVvRdm1xpku2ub2O.mtXIRAWOtdJarezQgIp7lKbwpfElMkq"
   }
 ]
