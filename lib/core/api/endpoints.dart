@@ -64,6 +64,7 @@ class ApiEndpoints {
   static const stockInReport = '/api/reports/stock-in';
 
   static const stockOutReport = '/api/reports/stock-out';
+  static const stockLedgerReport = '/api/reports/stock-ledger';
   static const expiryReport = '/api/reports/expiry';
   static const supplierReturnReport = '/api/reports/supplier-return';
 

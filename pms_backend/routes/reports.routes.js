@@ -14,6 +14,7 @@ const returnCtrl = require('../controllers/report/returnReport.controller');
 const requestCtrl = require('../controllers/report/requestReport.controller');
 const dmgCtrl = require('../controllers/report/damageReportsummery.controller');
 const supplierReturn = require('../controllers/report/supplierReturnReport.controller');
+const stockLedger = require('../controllers/report/stockLedgerReport.controller');
 
 
 
@@ -32,5 +33,6 @@ router.get('/closing', closing.getClosingReport);
 router.get('/dmgsummery', dmgCtrl.getDamageReport);
 router.get('/expiry', expiry.getExpiryReport);
 router.get('/supplier-return', supplierReturn.getSupplierReturnReport);
+router.get('/stock-ledger', stockLedger.getStockLedgerReport);
 
 module.exports = router;

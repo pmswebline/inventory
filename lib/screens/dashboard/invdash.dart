@@ -45,6 +45,7 @@ import '../reports/purchasereport.dart';
 import '../reports/request_report_screen.dart';
 import '../reports/stockbalance.dart';
 import '../reports/stockinreport.dart';
+import '../reports/stock_ledger_report_screen.dart';
 import '../reports/stockoutreportfo.dart';
 import '../reports/supplier_return_report_screen.dart';
 import '../reports/supplierpayment.dart';
@@ -1051,6 +1052,13 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
                   context,
                   MaterialPageRoute(
                       builder: (_) => const StockOutReportScreen()));
+            }),
+            _drawerItem(Icons.list_alt, 'Stock Ledger Report',
+                permission: 'REPORTS', onTap: () {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const StockLedgerReportScreen()));
             }),
 
             _drawerItem(Icons.inventory, 'Closing Report',
