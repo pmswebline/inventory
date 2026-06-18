@@ -83,6 +83,13 @@ exports.bulkImportItems = async (req, res) => {
 
     try {
         const outlet_id = req.user.outlet_id;
+        if (!outlet_id) {
+            await t.rollback();
+            return res.status(400).json({
+                success: false,
+                message: 'Missing outlet context'
+            });
+        }
         const items = req.body;
 
         // Check if items already exist

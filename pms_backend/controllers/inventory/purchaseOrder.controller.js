@@ -10,7 +10,14 @@ const normalizeItemStatus = (status, fallback = 'OPEN') => {
 exports.createPurchaseOrder = async (req, res) => {
     const t = await req.propertyDb.transaction();
     try {
-        const outlet_id = req.outlet_id;
+        const outlet_id = req.user?.outlet_id;
+        if (!outlet_id) {
+            await t.rollback();
+            return res.status(400).json({
+                success: false,
+                message: 'Missing outlet context'
+            });
+        }
         const user_id = req.user.user_id;
 
         const { po_no, manual_no, supplier_id, po_date, items } = req.body;
@@ -40,6 +47,7 @@ exports.createPurchaseOrder = async (req, res) => {
         for (const i of items) {
             await req.propertyDb.models.purchase_order_items.create({
                 po_id: po.id,
+                outlet_id,
                 item_id: i.item_id,
                 item_code: i.item_code,
                 item_name: i.item_name,
@@ -170,17 +178,18 @@ exports.getPurchaseOrderReport = async (req, res) => {
 exports.getPurchaseOrderDetails = async (req, res) => {
     try {
 
-        const po = await req.propertyDb.models.purchase_orders.findByPk(
-            req.params.id,
-            {
-                include: [
-                    {
-                        model: req.propertyDb.models.purchase_order_items,
-                        as: 'items'
-                    }
-                ]
-            }
-        );
+        const po = await req.propertyDb.models.purchase_orders.findOne({
+            where: {
+                id: req.params.id,
+                outlet_id: req.user.outlet_id
+            },
+            include: [
+                {
+                    model: req.propertyDb.models.purchase_order_items,
+                    as: 'items'
+                }
+            ]
+        });
 
         res.json({ success: true, data: po });
 
@@ -215,21 +224,22 @@ exports.getPoByDate = async (req, res) => {
 exports.getPurchaseOrderForPrint = async (req, res) => {
     try {
 
-        const po = await req.propertyDb.models.purchase_orders.findByPk(
-            req.params.id,
-            {
-                include: [
-                    {
-                        model: req.propertyDb.models.purchase_order_items,
-                        as: 'items'
-                    },
-                    {
-                        model: req.propertyDb.models.supplier_master,
-                        as: 'supplier'
-                    }
-                ]
-            }
-        );
+        const po = await req.propertyDb.models.purchase_orders.findOne({
+            where: {
+                id: req.params.id,
+                outlet_id: req.user.outlet_id
+            },
+            include: [
+                {
+                    model: req.propertyDb.models.purchase_order_items,
+                    as: 'items'
+                },
+                {
+                    model: req.propertyDb.models.supplier_master,
+                    as: 'supplier'
+                }
+            ]
+        });
 
         if (!po)
             return res.status(404).json({ success: false });
@@ -262,7 +272,12 @@ exports.modifyPurchaseOrder = async (req, res) => {
 
     try {
 
-        const po = await req.propertyDb.models.purchase_orders.findByPk(req.params.id);
+        const po = await req.propertyDb.models.purchase_orders.findOne({
+            where: {
+                id: req.params.id,
+                outlet_id: req.user.outlet_id
+            }
+        });
 
         if (!po)
             return res.status(404).json({ success: false });
@@ -288,6 +303,7 @@ exports.modifyPurchaseOrder = async (req, res) => {
         for (const i of items) {
             await req.propertyDb.models.purchase_order_items.create({
                 po_id: po.id,
+                outlet_id: po.outlet_id,
                 item_id: i.item_id,
                 item_code: i.item_code,
                 item_name: i.item_name,
@@ -441,17 +457,18 @@ exports.updatePurchaseOrderApproval = async (req, res) => {
 };
 
 exports.getPurchaseOrder = async (req, res) => {
-    const po = await req.propertyDb.models.purchase_orders.findByPk(
-        req.params.id,
-        {
-            include: [
-                {
-                    model: req.propertyDb.models.purchase_order_items,
-                    as: 'items'
-                }
-            ]
-        }
-    );
+    const po = await req.propertyDb.models.purchase_orders.findOne({
+        where: {
+            id: req.params.id,
+            outlet_id: req.user.outlet_id
+        },
+        include: [
+            {
+                model: req.propertyDb.models.purchase_order_items,
+                as: 'items'
+            }
+        ]
+    });
 
     if (!po) return res.status(404).json({ success: false });
 
@@ -459,7 +476,12 @@ exports.getPurchaseOrder = async (req, res) => {
 };
 
 exports.updatePurchaseOrder = async (req, res) => {
-    const po = await req.propertyDb.models.purchase_orders.findByPk(req.params.id);
+    const po = await req.propertyDb.models.purchase_orders.findOne({
+        where: {
+            id: req.params.id,
+            outlet_id: req.user.outlet_id
+        }
+    });
     if (!po || po.status !== 'OPEN')
         return res.status(400).json({ success: false, message: 'PO locked' });
 
@@ -476,7 +498,12 @@ exports.updatePurchaseOrder = async (req, res) => {
     res.json({ success: true });
 };
 exports.closePurchaseOrder = async (req, res) => {
-    const po = await req.propertyDb.models.purchase_orders.findByPk(req.params.id);
+    const po = await req.propertyDb.models.purchase_orders.findOne({
+        where: {
+            id: req.params.id,
+            outlet_id: req.user.outlet_id
+        }
+    });
 
     await po.update({ status: 'CLOSED' });
 

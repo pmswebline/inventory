@@ -43,6 +43,7 @@ exports.createRequest = async (req, res) => {
         for (const it of items) {
             await req.propertyDb.models.request_items.create({
                 request_id: header.id,
+                outlet_id,
                 item_id: it.item_id,
                 item_code: it.code,
                 qty: it.qty,
@@ -152,7 +153,12 @@ exports.updateRequestItem = async (req, res) => {
         const { qty, rate } = req.body;
         const user_id = req.user.id;
 
-        const item = await req.propertyDb.models.request_items.findByPk(id);
+        const item = await req.propertyDb.models.request_items.findOne({
+            where: {
+                id,
+                outlet_id: req.user.outlet_id
+            }
+        });
 
         if (!item) {
             return res.status(404).json({ success: false, message: 'Item not found' });
@@ -187,7 +193,12 @@ exports.deleteRequestItem = async (req, res) => {
         const { id } = req.params;
         const user_id = req.user.id;
 
-        const item = await req.propertyDb.models.request_items.findByPk(id);
+        const item = await req.propertyDb.models.request_items.findOne({
+            where: {
+                id,
+                outlet_id: req.user.outlet_id
+            }
+        });
 
         if (!item) {
             return res.status(404).json({ success: false });
@@ -446,7 +457,7 @@ exports.modifyRequest = async (req, res) => {
 
         /// GET EXISTING ITEMS
         const existingItems = await req.propertyDb.models.request_items.findAll({
-            where: { request_id: id },
+            where: { request_id: id, outlet_id },
             transaction: t
         });
 
@@ -519,7 +530,11 @@ exports.modifyRequest = async (req, res) => {
 exports.getRequestDetails = async (req, res) => {
     const { id } = req.params;
 
-    const header = await req.propertyDb.models.request_headers.findByPk(id, {
+    const header = await req.propertyDb.models.request_headers.findOne({
+        where: {
+            id,
+            outlet_id: req.user.outlet_id
+        },
         include: [{
             model: req.propertyDb.models.request_items,
             as: 'items',

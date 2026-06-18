@@ -31,6 +31,7 @@ exports.createDamage = async (req, res) => {
 
             await req.propertyDb.models.damage_items.create({
                 damage_id: damage.id,
+                outlet_id: req.user.outlet_id,
                 item_id: row.item_id,
                 qty: row.qty,
                 rate: row.rate,
@@ -225,7 +226,12 @@ exports.updateDamageItem = async (req, res) => {
 
     try {
         const { qty, rate, remarks } = req.body;
-        const item = await req.propertyDb.models.damage_items.findByPk(req.params.id);
+        const item = await req.propertyDb.models.damage_items.findOne({
+            where: {
+                id: req.params.id,
+                outlet_id: req.user.outlet_id
+            }
+        });
 
         if (!item) {
             return res.status(404).json({ success: false, message: 'Item not found' });
@@ -294,17 +300,18 @@ exports.updateDamageItem = async (req, res) => {
 };
 
 exports.getDamage = async (req, res) => {
-    const damage = await req.propertyDb.models.damage_headers.findByPk(
-        req.params.id,
-        {
-            include: [
-                {
-                    model: req.propertyDb.models.damage_items,
-                    as: 'items'
-                }
-            ]
-        }
-    );
+    const damage = await req.propertyDb.models.damage_headers.findOne({
+        where: {
+            id: req.params.id,
+            outlet_id: req.user.outlet_id
+        },
+        include: [
+            {
+                model: req.propertyDb.models.damage_items,
+                as: 'items'
+            }
+        ]
+    });
 
     if (!damage) {
         return res.status(404).json({ success: false });
@@ -319,7 +326,12 @@ exports.deleteDamageItem = async (req, res) => {
     const t = await req.propertyDb.transaction();
 
     try {
-        const item = await req.propertyDb.models.damage_items.findByPk(req.params.id);
+        const item = await req.propertyDb.models.damage_items.findOne({
+            where: {
+                id: req.params.id,
+                outlet_id: req.user.outlet_id
+            }
+        });
 
         if (!item) {
             return res.status(404).json({ success: false });

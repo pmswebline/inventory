@@ -113,6 +113,13 @@ exports.deleteTransactionalDataForOutlet = async (req, res) => {
         }
 
         const outlet_id = req.user.outlet_id;
+        if (!outlet_id) {
+            await t.rollback();
+            return res.status(400).json({
+                success: false,
+                message: 'Missing outlet context'
+            });
+        }
         const deleted_by_admin = req.user.username || req.user.id || 'ADMIN';
 
         const countByQuery = async (sql, replacements) => {

@@ -2,6 +2,7 @@ module.exports = (sequelize, DataTypes) => {
 
     const purchase_item = sequelize.define('purchase_order_items', {
         po_id: DataTypes.INTEGER,
+        outlet_id: DataTypes.INTEGER,
         item_id: DataTypes.INTEGER,
         item_code: DataTypes.STRING,
         item_name: DataTypes.STRING,

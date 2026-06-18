@@ -3,6 +3,7 @@ module.exports = (sequelize, DataTypes) => {
         'issue_items',
         {
             issue_id: DataTypes.INTEGER,
+            outlet_id: DataTypes.INTEGER,
             item_id: DataTypes.INTEGER,
             item_code: DataTypes.STRING,
             qty: DataTypes.DECIMAL(12, 2),

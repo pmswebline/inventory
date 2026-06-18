@@ -62,9 +62,12 @@ exports.saveReturn = async (req, res) => {
         for (const it of items) {
 
             // 1️⃣ Get issued qty
-            const issueItem = await req.propertyDb.models.issue_items.findByPk(
-                it.issue_item_id
-            );
+            const issueItem = await req.propertyDb.models.issue_items.findOne({
+                where: {
+                    id: it.issue_item_id,
+                    outlet_id
+                }
+            });
 
             if (!issueItem) {
                 throw new Error("Invalid issue item");
@@ -86,6 +89,7 @@ exports.saveReturn = async (req, res) => {
             // 3️⃣ Now safe to insert
             await req.propertyDb.models.return_items.create({
                 return_id: header.id,
+                outlet_id,
                 issue_item_id: it.issue_item_id,
                 item_id: it.item_id,
                 qty: it.qty,
@@ -134,12 +138,13 @@ exports.saveReturn = async (req, res) => {
 };
 
 exports.getReturn = async (req, res) => {
-    const ret = await req.propertyDb.models.return_headers.findByPk(
-        req.params.id,
-        {
-            include: [{ model: req.propertyDb.models.return_items }]
-        }
-    );
+    const ret = await req.propertyDb.models.return_headers.findOne({
+        where: {
+            id: req.params.id,
+            outlet_id: req.user.outlet_id
+        },
+        include: [{ model: req.propertyDb.models.return_items }]
+    });
 
     if (!ret) {
         return res.status(404).json({ success: false });
@@ -154,7 +159,12 @@ exports.updateReturnItem = async (req, res) => {
         const { qty, rate } = req.body;
         const user_id = req.user.id;
 
-        const item = await req.propertyDb.models.return_items.findByPk(req.params.id);
+        const item = await req.propertyDb.models.return_items.findOne({
+            where: {
+                id: req.params.id,
+                outlet_id: req.user.outlet_id
+            }
+        });
 
         if (!item) {
             return res.status(404).json({ success: false, message: 'Item not found' });
@@ -217,7 +227,12 @@ exports.deleteReturnItem = async (req, res) => {
 
     try {
         const user_id = req.user.id;
-        const item = await req.propertyDb.models.return_items.findByPk(req.params.id);
+        const item = await req.propertyDb.models.return_items.findOne({
+            where: {
+                id: req.params.id,
+                outlet_id: req.user.outlet_id
+            }
+        });
 
         if (!item) {
             return res.status(404).json({ success: false });
@@ -258,12 +273,13 @@ exports.cancelReturn = async (req, res) => {
     try {
         const user_id = req.user.id;
 
-        const header = await req.propertyDb.models.return_headers.findByPk(
-            req.params.id,
-            {
-                include: [{ model: req.propertyDb.models.return_items }]
-            }
-        );
+        const header = await req.propertyDb.models.return_headers.findOne({
+            where: {
+                id: req.params.id,
+                outlet_id: req.user.outlet_id
+            },
+            include: [{ model: req.propertyDb.models.return_items }]
+        });
 
         if (!header) {
             return res.status(404).json({ success: false });

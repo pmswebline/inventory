@@ -774,6 +774,66 @@ ALTER TABLE request_items ADD COLUMN tax INT;
       `);
     }
   },
+  {
+    version: 12,
+    description: "Add outlet_id to transaction line tables",
+    up: async (db) => {
+      await db.query(`
+        BEGIN;
+
+        ALTER TABLE purchase_order_items ADD COLUMN IF NOT EXISTS outlet_id INT;
+        UPDATE purchase_order_items poi
+        SET outlet_id = po.outlet_id
+        FROM purchase_orders po
+        WHERE poi.po_id = po.id
+          AND poi.outlet_id IS NULL;
+
+        ALTER TABLE goods_receipt_items ADD COLUMN IF NOT EXISTS outlet_id INT;
+        UPDATE goods_receipt_items gri
+        SET outlet_id = gr.outlet_id
+        FROM goods_receipts gr
+        WHERE gri.grn_id = gr.id
+          AND gri.outlet_id IS NULL;
+
+        ALTER TABLE issue_items ADD COLUMN IF NOT EXISTS outlet_id INT;
+        UPDATE issue_items ii
+        SET outlet_id = ih.outlet_id
+        FROM issue_headers ih
+        WHERE ii.issue_id = ih.id
+          AND ii.outlet_id IS NULL;
+
+        ALTER TABLE damage_items ADD COLUMN IF NOT EXISTS outlet_id INT;
+        UPDATE damage_items di
+        SET outlet_id = dh.outlet_id
+        FROM damage_headers dh
+        WHERE di.damage_id = dh.id
+          AND di.outlet_id IS NULL;
+
+        ALTER TABLE return_items ADD COLUMN IF NOT EXISTS outlet_id INT;
+        UPDATE return_items ri
+        SET outlet_id = rh.outlet_id
+        FROM return_headers rh
+        WHERE ri.return_id = rh.id
+          AND ri.outlet_id IS NULL;
+
+        ALTER TABLE request_items ADD COLUMN IF NOT EXISTS outlet_id INT;
+        UPDATE request_items ri
+        SET outlet_id = rh.outlet_id
+        FROM request_headers rh
+        WHERE ri.request_id = rh.id
+          AND ri.outlet_id IS NULL;
+
+        ALTER TABLE supplier_return_items ADD COLUMN IF NOT EXISTS outlet_id INT;
+        UPDATE supplier_return_items sri
+        SET outlet_id = srh.outlet_id
+        FROM supplier_return_headers srh
+        WHERE sri.return_id = srh.id
+          AND sri.outlet_id IS NULL;
+
+        COMMIT;
+      `);
+    }
+  },
 
 ];
 

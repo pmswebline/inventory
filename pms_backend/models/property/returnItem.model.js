@@ -1,6 +1,7 @@
 module.exports = (sequelize, DataTypes) => {
     const return_items = sequelize.define('return_items', {
         return_id: DataTypes.INTEGER,
+        outlet_id: DataTypes.INTEGER,
         issue_item_id: DataTypes.INTEGER,
         item_id: DataTypes.INTEGER,
         qty: DataTypes.DECIMAL(12, 2),

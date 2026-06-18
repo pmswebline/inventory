@@ -81,6 +81,7 @@ exports.createReceiving = async (req, res) => {
         for (const i of items) {
             await req.propertyDb.models.goods_receipt_items.create({
                 grn_id: grn.id,
+                outlet_id,
                 item_id: i.item_id,
                 item_code: i.code,
                 item_name: i.name,
@@ -206,7 +207,12 @@ exports.updateReceivingItem = async (req, res) => {
     try {
         const { qty, rate, tax, expiry_date, status } = req.body;
 
-        const item = await req.propertyDb.models.goods_receipt_items.findByPk(req.params.id);
+        const item = await req.propertyDb.models.goods_receipt_items.findOne({
+            where: {
+                id: req.params.id,
+                outlet_id: req.user.outlet_id
+            }
+        });
 
         if (!item) {
             return res.status(404).json({ success: false, message: 'Item not found' });
@@ -310,7 +316,13 @@ exports.modifyReceiving = async (req, res) => {
 
         for (const i of items) {
 
-            const item = await req.propertyDb.models.goods_receipt_items.findByPk(i.id);
+            const item = await req.propertyDb.models.goods_receipt_items.findOne({
+                where: {
+                    id: i.id,
+                    grn_id: grn.id,
+                    outlet_id
+                }
+            });
 
             if (!item) continue;
 
@@ -530,7 +542,12 @@ exports.deleteReceivingItem = async (req, res) => {
     const t = await req.propertyDb.transaction();
 
     try {
-        const item = await req.propertyDb.models.goods_receipt_items.findByPk(req.params.id);
+        const item = await req.propertyDb.models.goods_receipt_items.findOne({
+            where: {
+                id: req.params.id,
+                outlet_id: req.user.outlet_id
+            }
+        });
 
         if (!item) {
             return res.status(404).json({ success: false });
@@ -572,7 +589,12 @@ exports.updateReceiving = async (req, res) => {
     const t = await req.propertyDb.transaction();
 
     try {
-        const grn = await req.propertyDb.models.goods_receipts.findByPk(req.params.id);
+        const grn = await req.propertyDb.models.goods_receipts.findOne({
+            where: {
+                id: req.params.id,
+                outlet_id: req.user.outlet_id
+            }
+        });
 
         if (!grn) {
             return res.status(404).json({ success: false });
@@ -605,7 +627,11 @@ exports.cancelReceiving = async (req, res) => {
     const t = await req.propertyDb.transaction();
 
     try {
-        const grn = await req.propertyDb.models.goods_receipts.findByPk(req.params.id, {
+        const grn = await req.propertyDb.models.goods_receipts.findOne({
+            where: {
+                id: req.params.id,
+                outlet_id: req.user.outlet_id
+            },
             include: [{ model: req.propertyDb.models.goods_receipt_items }]
         });
 
@@ -647,14 +673,18 @@ exports.cancelReceiving = async (req, res) => {
 
 exports.listReceiving = async (req, res) => {
     const data = await req.propertyDb.models.goods_receipts.findAll({
-        where: { outlet_id: req.outlet_id },
+        where: { outlet_id: req.user.outlet_id },
         order: [['created_at', 'DESC']]
     });
 
     res.json({ success: true, data });
 };
 exports.getReceiving = async (req, res) => {
-    const grn = await req.propertyDb.models.goods_receipts.findByPk(req.params.id, {
+    const grn = await req.propertyDb.models.goods_receipts.findOne({
+        where: {
+            id: req.params.id,
+            outlet_id: req.user.outlet_id
+        },
         include: [{ model: req.propertyDb.models.goods_receipt_items }]
     });
 

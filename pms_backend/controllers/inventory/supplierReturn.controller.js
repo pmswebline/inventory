@@ -37,9 +37,10 @@ exports.getGrnItems = async (req, res) => {
           ON im.item_code = gri.item_code
           AND im.outlet_id = gr.outlet_id
         WHERE gri.grn_id = :grn_id
+          AND gr.outlet_id = :outlet_id
         `,
         {
-            replacements: { grn_id: grnId }
+            replacements: { grn_id: grnId, outlet_id: req.user.outlet_id }
         }
     );
 
@@ -65,7 +66,12 @@ exports.saveSupplierReturn = async (req, res) => {
         const outlet_id = req.user.outlet_id;
         const user_id = req.user.id;
 
-        const grn = await req.propertyDb.models.goods_receipts.findByPk(grn_id);
+        const grn = await req.propertyDb.models.goods_receipts.findOne({
+            where: {
+                id: grn_id,
+                outlet_id
+            }
+        });
         if (!grn) {
             return res.status(404).json({ success: false, message: 'GRN not found' });
         }
@@ -81,9 +87,12 @@ exports.saveSupplierReturn = async (req, res) => {
         }, { transaction: t });
 
         for (const it of items) {
-            const grnItem = await req.propertyDb.models.goods_receipt_items.findByPk(
-                it.grn_item_id
-            );
+            const grnItem = await req.propertyDb.models.goods_receipt_items.findOne({
+                where: {
+                    id: it.grn_item_id,
+                    outlet_id
+                }
+            });
 
             if (!grnItem) {
                 throw new Error('Invalid GRN item');
@@ -101,6 +110,7 @@ exports.saveSupplierReturn = async (req, res) => {
             await req.propertyDb.models.supplier_return_items.create({
                 return_id: header.id,
                 grn_item_id: it.grn_item_id,
+                outlet_id,
                 item_id: it.item_id,
                 item_code: it.item_code,
                 qty: it.qty,

@@ -23,7 +23,9 @@ exports.getExpiryReport = async (req, res) => {
               (gri.expiry_date - CURRENT_DATE) AS days_left
             FROM goods_receipt_items gri
             JOIN goods_receipts gr ON gr.id = gri.grn_id
-            JOIN item_master im ON im.item_code = gri.item_code
+            JOIN item_master im
+              ON im.item_code = gri.item_code
+             AND im.outlet_id = gr.outlet_id
             LEFT JOIN (
               SELECT item_code, outlet_id, SUM(qty_in - qty_out) AS qty
               FROM stock_ledger

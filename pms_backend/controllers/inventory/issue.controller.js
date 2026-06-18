@@ -60,6 +60,7 @@ exports.createIssue = async (req, res) => {
 
             await req.propertyDb.models.issue_items.create({
                 issue_id: issue.id,
+                outlet_id,
                 item_id: row.item_id,
                 item_code: row.item_code,
                 qty: row.qty,
@@ -180,7 +181,12 @@ exports.modifyIssue = async (req, res) => {
 
         for (const row of items) {
 
-            const item = await req.propertyDb.models.issue_items.findByPk(row.id);
+            const item = await req.propertyDb.models.issue_items.findOne({
+                where: {
+                    id: row.id,
+                    outlet_id
+                }
+            });
 
             if (!item) continue;
 
@@ -418,7 +424,12 @@ exports.updateIssueItem = async (req, res) => {
 
     try {
         const { qty, rate, tax, status } = req.body;
-        const item = await req.propertyDb.models.issue_items.findByPk(req.params.id);
+        const item = await req.propertyDb.models.issue_items.findOne({
+            where: {
+                id: req.params.id,
+                outlet_id: req.user.outlet_id
+            }
+        });
 
         if (!item) {
             return res.status(404).json({ success: false, message: 'Item not found' });
@@ -486,7 +497,12 @@ exports.deleteIssueItem = async (req, res) => {
     const t = await req.propertyDb.transaction();
 
     try {
-        const item = await req.propertyDb.models.issue_items.findByPk(req.params.id);
+        const item = await req.propertyDb.models.issue_items.findOne({
+            where: {
+                id: req.params.id,
+                outlet_id: req.user.outlet_id
+            }
+        });
 
         if (!item) {
             return res.status(404).json({ success: false });
@@ -523,12 +539,13 @@ exports.deleteIssueItem = async (req, res) => {
     }
 };
 exports.getIssue = async (req, res) => {
-    const issue = await req.propertyDb.models.issue_headers.findByPk(
-        req.params.id,
-        {
-            include: [{ model: req.propertyDb.models.issue_items, as: 'items' }]
-        }
-    );
+    const issue = await req.propertyDb.models.issue_headers.findOne({
+        where: {
+            id: req.params.id,
+            outlet_id: req.user.outlet_id
+        },
+        include: [{ model: req.propertyDb.models.issue_items, as: 'items' }]
+    });
 
     if (!issue) {
         return res.status(404).json({ success: false });
