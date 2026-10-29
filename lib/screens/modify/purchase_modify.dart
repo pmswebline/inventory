@@ -180,6 +180,16 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
   Future<void> _printPO(PurchaseOrder po) async {
     final pdf = pw.Document();
     final property = propertyCtrl.data;
+    final supplier = supplierCtrl.list.firstWhere(
+      (s) => s.id == po.supplierId,
+      orElse: () => Supplier(
+        id: 0,
+        supplierCode: '',
+        supplierName: 'Unknown',
+        address: '',
+        phone: '',
+      ),
+    );
 
     final subTotal = po.items.fold<double>(
       0,
@@ -241,11 +251,11 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   pw.Text(
-                    "Supplier: ${po.supplierName}",
+                    "Supplier: ${supplier.supplierName}",
                     style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                   ),
-                  pw.Text("GSTIN: ${po.supplierGst}"),
-                  pw.Text("Phone: ${po.supplierPhone}"),
+                  pw.Text("GSTIN: ${supplier.taxIdNumber ?? ''}"),
+                  pw.Text("Phone: ${supplier.phone}"),
                 ],
               ),
               pw.Column(
@@ -253,7 +263,7 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                 children: [
                   pw.Text("PO No: ${po.poNo}"),
                   pw.Text(
-                    "Date: ${DateFormat('dd-MM-yyyy').format(DateTime.parse(po.poDate))}",
+                    "Date: ${DateFormat('dd-MM-yyyy').format(po.poDate)}",
                   ),
                 ],
               ),

@@ -246,7 +246,7 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
                   pw.Text(
-                    "Date: ${DateFormat('dd-MM-yyyy').format(DateTime.parse(request.requestDate))}",
+                    "Date: ${DateFormat('dd-MM-yyyy').format(request.requestDate)}",
                   ),
                 ],
               ),
@@ -284,8 +284,8 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                 return pw.TableRow(
                   children: [
                     _cell("${i + 1}"),
-                    _cell(item.itemCode),
-                    _cell(item.itemName),
+                    _cell(item.itemId.toString()),
+                    _cell(item.name),
                     _cell(item.unit),
                     _cell(item.qty.toStringAsFixed(2)),
                     _cell(item.rate.toStringAsFixed(2)),
