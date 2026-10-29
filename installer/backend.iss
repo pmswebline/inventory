@@ -1083,7 +1083,11 @@ begin
     'set /a ATTEMPT+=1' + CRLF +
     'psql.exe -h 127.0.0.1 -p ' + PgPort + ' -U postgres -d postgres -w -c "SELECT 1;" >nul 2>&1' + CRLF +
     'if not errorlevel 1 goto pg_ready' + CRLF +
-    'if %ATTEMPT% GEQ 30 goto pg_timeout' + CRLF +
+    'if %ATTEMPT% GEQ 30 (' + CRLF +
+    '  echo Diagnostic connection error detail: >> "' + LogPath + '" 2>&1' + CRLF +
+    '  psql.exe -h 127.0.0.1 -p ' + PgPort + ' -U postgres -d postgres -w -c "SELECT 1;" >> "' + LogPath + '" 2>&1' + CRLF +
+    '  goto pg_timeout' + CRLF +
+    ')' + CRLF +
     'ping 127.0.0.1 -n 2 >nul' + CRLF +
     'goto wait_loop' + CRLF +
 
@@ -1361,6 +1365,65 @@ end;
 
 
 { ====================================================================== }
+{ ENSURE LOCALHOST TRUST IN PG_HBA.CONF                                  }
+{ ====================================================================== }
+
+procedure EnsurePgHbaTrust(DataDir: String);
+var
+  HbaPath: String;
+  HbaContent: AnsiString;
+  HbaStr: String;
+begin
+  HbaPath := AddBackslash(DataDir) + 'pg_hba.conf';
+  if FileExists(HbaPath) then
+  begin
+    if LoadStringFromFile(HbaPath, HbaContent) then
+    begin
+      HbaStr := String(HbaContent);
+      if Pos('host all all 127.0.0.1/32 trust', HbaStr) = 0 then
+      begin
+        HbaStr :=
+          '# Webline Localhost Trust' + CRLF +
+          'host    all             all             127.0.0.1/32            trust' + CRLF +
+          'host    all             all             ::1/128                 trust' + CRLF +
+          CRLF + HbaStr;
+        SaveStringToFile(HbaPath, HbaStr, False);
+      end;
+    end;
+  end;
+end;
+
+
+{ ====================================================================== }
+{ ENSURE POSTGRESQL PORT CONFIGURED IN POSTGRESQL.CONF                   }
+{ ====================================================================== }
+
+procedure EnsurePostgresPortConfig(DataDir, Port: String);
+var
+  ConfPath: String;
+  ConfContent: AnsiString;
+  ConfStr: String;
+begin
+  ConfPath := AddBackslash(DataDir) + 'postgresql.conf';
+  if FileExists(ConfPath) then
+  begin
+    if LoadStringFromFile(ConfPath, ConfContent) then
+    begin
+      ConfStr := String(ConfContent);
+      if Pos('port = ' + Port, ConfStr) = 0 then
+      begin
+        ConfStr := ConfStr + CRLF +
+          '# Webline Configuration' + CRLF +
+          'port = ' + Port + CRLF +
+          'listen_addresses = ''127.0.0.1''' + CRLF;
+        SaveStringToFile(ConfPath, ConfStr, False);
+      end;
+    end;
+  end;
+end;
+
+
+{ ====================================================================== }
 { INSTALL DEDICATED POSTGRESQL                                           }
 { ====================================================================== }
 
@@ -1372,6 +1435,7 @@ function InstallPostgres(
 var
   ResultCode: Integer;
   FreePort: String;
+  ExistingClusterPort: String;
   PgInstaller: String;
   InstallPrefix: String;
   DataDirectory: String;
@@ -1380,32 +1444,12 @@ var
   ExistingBin: String;
   ExistingPort: String;
   PwFile: String;
+  PidLines: TArrayOfString;
+  PidStr: String;
 
 begin
 
   Result := False;
-
-
-  { ------------------------------------------------------------ }
-  { Find available port                                         }
-  { ------------------------------------------------------------ }
-
-  FreePort :=
-    FindFreePort();
-
-
-  if FreePort = '' then
-  begin
-
-    MsgBox(
-      'Unable to find an available PostgreSQL TCP port.',
-      mbError,
-      MB_OK
-    );
-
-    Exit;
-
-  end;
 
 
   { ------------------------------------------------------------ }
@@ -1426,6 +1470,33 @@ begin
 
   ServiceName :=
     WEBLINE_PG_SERVICE;
+
+
+  { ------------------------------------------------------------ }
+  { Port selection: On reinstall, keep existing configured port  }
+  { ------------------------------------------------------------ }
+
+  if FileExists(AddBackslash(DataDirectory) + 'PG_VERSION') then
+  begin
+    { Reinstall scenario: retain existing cluster port }
+    if RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\Webline\Inventory', 'PostgresPort', ExistingClusterPort) and (ExistingClusterPort <> '') then
+      FreePort := ExistingClusterPort
+    else
+      FreePort := '5433';
+  end
+  else
+  begin
+    FreePort := FindFreePort();
+    if FreePort = '' then
+    begin
+      MsgBox(
+        'Unable to find an available PostgreSQL TCP port.',
+        mbError,
+        MB_OK
+      );
+      Exit;
+    end;
+  end;
 
 
   { ------------------------------------------------------------ }
@@ -1487,20 +1558,34 @@ begin
     end;
 
     { Configure custom port and listen_addresses in postgresql.conf }
-    SaveStringToFile(
-      AddBackslash(DataDirectory) + 'postgresql.conf',
-      CRLF + '# Webline Configuration' + CRLF +
-      'port = ' + FreePort + CRLF +
-      'listen_addresses = ''127.0.0.1''' + CRLF,
-      True
-    );
+    EnsurePostgresPortConfig(DataDirectory, FreePort);
 
-    { Register the new service with pg_ctl }
+    { Ensure pg_hba.conf trusts localhost loopback for zero-friction service and migrations }
+    EnsurePgHbaTrust(DataDirectory);
+
+    { Stop existing service cleanly and unregister old service }
     if ServiceExists(ServiceName) then
     begin
-      Exec('sc.exe', 'stop "' + ServiceName + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      Exec('net.exe', 'stop "' + ServiceName + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      Exec(InstalledBin + 'pg_ctl.exe', 'stop -D "' + DataDirectory + '" -m fast', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      Sleep(2000);
       Exec(InstalledBin + 'pg_ctl.exe', 'unregister -N "' + ServiceName + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
       Sleep(1000);
+    end;
+
+    { Check for any stale lock file in DataDirectory and clean up }
+    if FileExists(AddBackslash(DataDirectory) + 'postmaster.pid') then
+    begin
+      if LoadStringsFromFile(AddBackslash(DataDirectory) + 'postmaster.pid', PidLines) and (GetArrayLength(PidLines) > 0) then
+      begin
+        PidStr := Trim(PidLines[0]);
+        if (PidStr <> '') and (StrToIntDef(PidStr, 0) > 0) then
+        begin
+          Exec('taskkill.exe', '/F /T /PID ' + PidStr, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+          Sleep(1000);
+        end;
+      end;
+      DeleteFile(AddBackslash(DataDirectory) + 'postmaster.pid');
     end;
 
     Exec(
@@ -1514,7 +1599,7 @@ begin
 
     { Start the dedicated service }
     Exec('net.exe', 'start "' + ServiceName + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Sleep(5000);
+    Sleep(3000);
 
     CreatedOurPostgres := True;
 
@@ -2172,6 +2257,11 @@ begin
       WizardForm.StatusLabel.Caption := 'Applying application configuration and security...';
       WizardForm.Refresh;
       CreateConfigFile(DbHost, DbPort, DbName, AppUser, AppPassword);
+
+      RegWriteStringValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\Webline\Inventory', 'DbToken', ScramblePassword(MasterPassword));
+      RegWriteStringValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\Webline\Inventory', 'AppPassword', ScramblePassword(AppPassword));
+      ForceDirectories(ExpandConstant('{commonappdata}\Webline'));
+      SaveStringToFile(TokenFile, ScramblePassword(MasterPassword), False);
     end
 
     { ================================================================ }
@@ -2235,6 +2325,11 @@ begin
       WizardForm.StatusLabel.Caption := 'Applying application configuration and security...';
       WizardForm.Refresh;
       CreateConfigFile(DbHost, DbPort, DbName, AppUser, AppPassword);
+
+      RegWriteStringValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\Webline\Inventory', 'DbToken', ScramblePassword(MasterPassword));
+      RegWriteStringValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\Webline\Inventory', 'AppPassword', ScramblePassword(AppPassword));
+      ForceDirectories(ExpandConstant('{commonappdata}\Webline'));
+      SaveStringToFile(TokenFile, ScramblePassword(MasterPassword), False);
     end;
 
 
