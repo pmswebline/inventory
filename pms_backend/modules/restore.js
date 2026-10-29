@@ -4,8 +4,8 @@ const { spawn } = require("child_process");
 const { sendToGoogleScript } = require("./driveService");
 const { decryptAndUnzip } = require("../utils/decrypt");
 const loadConfig = require("../utils/decryptConfig");
+const { findPgBinary } = require("../utils/pgBinFinder");
 
-const psqlPath = "C:\\Program Files\\PostgreSQL\\18\\bin\\psql.exe";
 const isCompiled = typeof process.pkg !== 'undefined';
 const baseDir = isCompiled ? path.dirname(process.execPath) : path.join(__dirname, '..');
 /**
@@ -13,9 +13,18 @@ const baseDir = isCompiled ? path.dirname(process.execPath) : path.join(__dirnam
  */
 
 function executeDatabaseRestore(sqlFilePath, db_name, db_user, db_pass) {
+    const config = loadConfig();
+    const psqlPath = findPgBinary("psql.exe");
+
     return new Promise((resolve, reject) => {
         const env = { ...process.env, PGPASSWORD: db_pass };
-        const args = ["-U", db_user, "-d", db_name, "-f", sqlFilePath];
+        const args = [
+            "-h", config.db_host || "127.0.0.1",
+            "-p", String(config.db_port || 5432),
+            "-U", db_user,
+            "-d", db_name,
+            "-f", sqlFilePath
+        ];
 
         console.log(`🚀 Starting database restore for ${db_name}...`);
         const restoreProcess = spawn(psqlPath, args, { env });

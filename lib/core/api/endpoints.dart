@@ -79,4 +79,22 @@ class ApiEndpoints {
       '/api/public/emergency-reset/verify-and-reset';
   static const String recoverUsername =
       '/api/public/emergency-reset/recover-username';
+
+  static const String hrmsDashboard = '/api/hrms/dashboard';
+  static const String hrmsNextCodes = '/api/hrms/next-codes';
+  static const String hrmsEmployees = '/api/hrms/employees';
+  static const String hrmsDepartments = '/api/hrms/masters/departments';
+  static const String hrmsDesignations = '/api/hrms/masters/designations';
+  static const String hrmsLeaveTypes = '/api/hrms/masters/leaves';
+  static const String hrmsShifts = '/api/hrms/masters/shifts';
+  static const String hrmsSalaryComponents = '/api/hrms/masters/components';
+  static const String hrmsSalaryGrades = '/api/hrms/masters/grades';
+  static const String hrmsHolidays = '/api/hrms/masters/holidays';
+  static const String hrmsAttendance = '/api/hrms/attendance';
+  static const String hrmsAttendanceLogs = '/api/hrms/attendance/logs';
+  static const String hrmsLeaveRequests = '/api/hrms/leaves';
+  static const String hrmsLoans = '/api/hrms/loans';
+  static const String hrmsPayrollRuns = '/api/hrms/payroll/runs';
+  static const String hrmsPayrollPreview = '/api/hrms/payroll/preview';
+  static const String hrmsBonusAdjustments = '/api/hrms/bonus-adjustments';
 }

@@ -53,6 +53,7 @@ import '../settings/helpinv.dart';
 import '../settings/numberingfo.dart';
 import '../settings/propertyinfoinv.dart';
 import '../settings/stocklocationinv.dart';
+import '../hrms/hrms_dashboard.dart';
 import 'notification_screen.dart';
 
 class UserInventoryDashboard extends StatefulWidget {
@@ -1412,6 +1413,21 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
       }
     }
     return false;
+  }
+
+  bool _hasAnyHrmsPermission() {
+    return _hasAnyPermission([
+      'EMPLOYEE_MANAGEMENT',
+      'HRMS_MASTERS',
+      'ATTENDANCE_ENTRY',
+      'ATTENDANCE_APPROVAL',
+      'PAYROLL',
+      'LEAVE_APPROVAL',
+      'BONUS_INCREMENT',
+      'HRMS_USERS',
+      'LOAN_MANAGEMENT',
+      'HRMS_REPORTS',
+    ]);
   }
 
   // ================= KPI =================

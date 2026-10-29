@@ -1,1 +1,6 @@
-{"baseUrl":"http://127.0.0.1:3000","outlets":["OUTLET202604071611"]}
+{
+  "baseUrl": "http://127.0.0.1:3002",
+  "outlets": [
+    "OUTLET202604071611"
+  ]
+}

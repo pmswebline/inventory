@@ -26,15 +26,19 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
   final propertyCtrl = PropertyInfoController();
   PropertyInfo? propertyInfo;
   DateTime selectedDate = DateTime.now();
+  final dateCtrl = TextEditingController();
 
   int? requestId;
+  String? selectedRequestNo;
   StockLocationdata? selectedDepartment;
 
   List items = [];
+  bool isLoading = false;
 
   @override
   void initState() {
     super.initState();
+    dateCtrl.text = DateFormat('dd-MMM-yyyy').format(selectedDate);
     _initLoad();
     _loadPropertyInfo();
   }
@@ -47,17 +51,34 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
   }
 
   Future<void> _initLoad() async {
+    setState(() => isLoading = true);
     await issueCtrl.getdepartment();
     await _loadRequests();
+    setState(() => isLoading = false);
   }
 
   Future<void> _loadRequests() async {
     final date = DateFormat('yyyy-MM-dd').format(selectedDate);
+    setState(() => isLoading = true);
     await ctrl.loadRequestsByDate(date);
-    setState(() {});
+    setState(() {
+      isLoading = false;
+      if (requestId != null && !ctrl.requests.any((e) => e['id'] == requestId)) {
+        requestId = null;
+        selectedRequestNo = null;
+        items = [];
+        selectedDepartment = null;
+      }
+    });
   }
 
-  Future<void> _loadDetails(int id) async {
+  Future<void> _loadDetails(int id, String reqNo) async {
+    setState(() {
+      requestId = id;
+      selectedRequestNo = reqNo;
+      isLoading = true;
+    });
+
     await ctrl.loadRequestDetails(id);
 
     items = List.from(ctrl.items);
@@ -72,7 +93,7 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
       selectedDepartment = null;
     }
 
-    setState(() {});
+    setState(() => isLoading = false);
   }
 
   double get total {
@@ -86,7 +107,7 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
 
   Future<void> _save() async {
     if (requestId == null) {
-      _msg("Select request");
+      _msg("Please select a request first");
       return;
     }
 
@@ -97,11 +118,15 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
 
     await ctrl.modifyRequest(
       requestId: requestId!,
-      department: selectedDepartment!.locationName.toString(),
+      department: selectedDepartment?.locationName.toString() ?? '',
       items: items,
     );
 
-    _msg("Request Updated");
+    _msg("Request Updated Successfully");
+    await _loadRequests();
+    if (requestId != null) {
+      await _loadDetails(requestId!, selectedRequestNo ?? '');
+    }
   }
 
   void _msg(String m) {
@@ -152,6 +177,7 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
     await _loadRequests();
     setState(() {
       requestId = null;
+      selectedRequestNo = null;
       items = [];
       selectedDepartment = null;
     });
@@ -159,36 +185,26 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
 
   Future<void> reprintRequest(int id) async {
     final res = await ApiClient.get('${ApiEndpoints.requests}/$id');
-
     final request = RequestDetail.fromJson(res['data']);
-
     await _printRequest(request);
   }
 
   Future<void> _printRequest(RequestDetail request) async {
     final pdf = pw.Document();
-
     final property = propertyCtrl.data;
     final totalAmount = request.items.fold<double>(
       0,
       (sum, i) => sum + (i.qty * i.rate),
     );
+
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(24),
         build: (context) => [
-          /// ================= HEADER =================
           pw.Row(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              // if (logo != null)
-              //   pw.Container(
-              //     width: 60,
-              //     height: 60,
-              //     child: pw.Image(logo),
-              //   ),
-              // pw.SizedBox(width: 12),
               pw.Expanded(
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -209,94 +225,93 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                 padding: const pw.EdgeInsets.all(8),
                 decoration: pw.BoxDecoration(border: pw.Border.all()),
                 child: pw.Text(
-                  "MATERIAL REQUEST",
+                  "PURCHASE REQUISITION",
                   style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                 ),
               ),
             ],
           ),
-
           pw.SizedBox(height: 20),
-
-          /// ================= REQUEST INFO =================
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.Text("Request No: ${request.requestNo}"),
-                  pw.Text(
-                      "Date: ${DateFormat('dd-MMM-yyyy').format(request.requestDate)}"),
+                  pw.Text("Requisition No: ${request.requestNo}"),
+                  pw.Text("Department: ${request.department}"),
                 ],
               ),
               pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
-                  pw.Text("Department: ${request.department ?? ''}"),
-                  pw.Text("Status: ${request.status}"),
+                  pw.Text(
+                    "Date: ${DateFormat('dd-MM-yyyy').format(DateTime.parse(request.requestDate))}",
+                  ),
                 ],
               ),
             ],
           ),
-
           pw.SizedBox(height: 20),
-
-          /// ================= ITEM TABLE =================
           pw.Table(
-            border: pw.TableBorder.all(width: 0.5),
-            columnWidths: {
-              0: const pw.FixedColumnWidth(30),
-              1: const pw.FlexColumnWidth(2),
-              2: const pw.FlexColumnWidth(1),
-              3: const pw.FlexColumnWidth(1),
-              4: const pw.FlexColumnWidth(1),
+            border: pw.TableBorder.all(),
+            columnWidths: const {
+              0: pw.FixedColumnWidth(30),
+              1: pw.FixedColumnWidth(60),
+              2: pw.FlexColumnWidth(3),
+              3: pw.FixedColumnWidth(40),
+              4: pw.FixedColumnWidth(50),
+              5: pw.FixedColumnWidth(60),
+              6: pw.FixedColumnWidth(70),
             },
             children: [
               pw.TableRow(
                 decoration: const pw.BoxDecoration(color: PdfColors.grey300),
                 children: [
                   _cell("S.No", bold: true),
-                  _cell("Item"),
-                  _cell("Unit"),
-                  _cell("Qty"),
-                  _cell("Rate"),
+                  _cell("Code", bold: true),
+                  _cell("Item Description", bold: true),
+                  _cell("Unit", bold: true),
+                  _cell("Qty", bold: true),
+                  _cell("Rate", bold: true),
+                  _cell("Amount", bold: true),
                 ],
               ),
               ...List.generate(request.items.length, (i) {
-                final r = request.items[i];
+                final item = request.items[i];
+                final amount = item.qty * item.rate;
+
                 return pw.TableRow(
                   children: [
                     _cell("${i + 1}"),
-                    _cell(r.name),
-                    _cell(r.unit),
-                    _cell(r.qty.toString()),
-                    _cell(r.rate.toStringAsFixed(2)),
+                    _cell(item.itemCode),
+                    _cell(item.itemName),
+                    _cell(item.unit),
+                    _cell(item.qty.toStringAsFixed(2)),
+                    _cell(item.rate.toStringAsFixed(2)),
+                    _cell(amount.toStringAsFixed(2)),
                   ],
                 );
-              })
+              }),
+              pw.TableRow(
+                children: [
+                  pw.Container(),
+                  pw.Container(),
+                  pw.Container(),
+                  pw.Container(),
+                  pw.Container(),
+                  _cell("Total", bold: true),
+                  _cell(totalAmount.toStringAsFixed(2), bold: true),
+                ],
+              ),
             ],
           ),
-
-          pw.SizedBox(height: 20),
-
-          /// ================= TOTAL =================
-          pw.Align(
-            alignment: pw.Alignment.centerRight,
-            child: pw.Text(
-              "Total Amount : ${totalAmount.toStringAsFixed(2)}",
-              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-            ),
-          ),
-
-          pw.SizedBox(height: 30),
-
-          /// ================= SIGNATURE SECTION =================
+          pw.SizedBox(height: 40),
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Column(children: [
-                pw.Text("Requested By"),
+                pw.Text("Prepared By"),
                 pw.SizedBox(height: 30),
               ]),
               pw.Column(children: [
@@ -331,270 +346,400 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
     );
   }
 
-  Widget _modernFieldDecoration(Widget child) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: child,
-    );
-  }
-
+  // ================= UI BUILD =================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xffF5F7FB),
+      backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(
         title: const Text("Modify Request"),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.cancel_outlined),
-            onPressed: _cancelRequest,
-            tooltip: "Cancel Request",
-          ),
-          IconButton(
-            icon: const Icon(Icons.print),
-            onPressed: _reprint,
-          ),
-          IconButton(
-            icon: const Icon(Icons.save),
-            onPressed: _save,
-          )
-        ],
+        centerTitle: true,
       ),
       body: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            /// FILTER SECTION
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
-              child: Row(
-                children: [
-                  /// DATE
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.calendar_today, size: 18),
-                    label: Text(
-                      DateFormat('dd-MMM-yyyy').format(selectedDate),
-                    ),
-                    onPressed: () async {
-                      final d = await showDatePicker(
-                        context: context,
-                        initialDate: selectedDate,
-                        firstDate: DateTime(2020),
-                        lastDate: DateTime.now(),
-                      );
-
-                      if (d != null) {
-                        selectedDate = d;
-                        await _loadRequests();
-                      }
-                    },
-                  ),
-
-                  const SizedBox(width: 20),
-
-                  /// REQUEST NO
-                  Expanded(
-                    child: DropdownButtonFormField<int>(
-                      decoration: InputDecoration(
-                        labelText: "Request No",
-                        filled: true,
-                        fillColor: Colors.grey.shade50,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      items: ctrl.requests
-                          .map<DropdownMenuItem<int>>(
-                              (e) => DropdownMenuItem<int>(
-                                    value: int.parse(e['id'].toString()),
-                                    child: Text(e['request_no']),
-                                  ))
-                          .toList(),
-                      onChanged: (v) {
-                        requestId = v;
-                        if (v != null) _loadDetails(v);
-                      },
-                    ),
-                  ),
-
-                  const SizedBox(width: 20),
-
-                  /// DEPARTMENT
-                  Expanded(
-                    child: DropdownButtonFormField<StockLocationdata>(
-                      initialValue: selectedDepartment,
-                      decoration: InputDecoration(
-                        labelText: "Department",
-                        filled: true,
-                        fillColor: Colors.grey.shade50,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      items: issueCtrl.departments.map((d) {
-                        return DropdownMenuItem(
-                          value: d,
-                          child: Text(d.locationName),
-                        );
-                      }).toList(),
-                      onChanged: (v) {
-                        setState(() {
-                          selectedDepartment = v;
-                        });
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            /// ITEMS GRID
+            _headerCard(),
+            const SizedBox(height: 12),
             Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    headingRowColor: WidgetStateProperty.all(
-                      Colors.grey.shade100,
-                    ),
-                    columnSpacing: 40,
-                    columns: const [
-                      DataColumn(label: Text("S.No")),
-                      DataColumn(label: Text("Item")),
-                      DataColumn(label: Text("Unit")),
-                      DataColumn(label: Text("Qty")),
-                      DataColumn(label: Text("Rate")),
-                      DataColumn(label: Text("Amount")),
-                      DataColumn(label: Text("Action")),
-                    ],
-                    rows: List.generate(items.length, (i) {
-                      final item = items[i];
-
-                      final amount = double.parse(item['qty'].toString()) *
-                          double.parse(item['rate'].toString());
-
-                      return DataRow(
-                        color: WidgetStateProperty.resolveWith((states) {
-                          return i.isEven
-                              ? const Color(0xffFAFBFD)
-                              : Colors.white;
-                        }),
-                        cells: [
-                          DataCell(Text("${i + 1}")),
-                          DataCell(Text(item['item_master']['item_name'])),
-                          DataCell(Text(item['item_master']['unit'])),
-                          DataCell(
-                            SizedBox(
-                              width: 80,
-                              child: _modernFieldDecoration(
-                                TextFormField(
-                                  initialValue: item['qty'].toString(),
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                    border: InputBorder.none,
-                                  ),
-                                  onChanged: (v) {
-                                    item['qty'] = double.tryParse(v) ?? 0;
-                                    setState(() {});
-                                  },
-                                ),
-                              ),
-                            ),
-                          ),
-                          DataCell(
-                            SizedBox(
-                              width: 90,
-                              child: _modernFieldDecoration(
-                                TextFormField(
-                                  initialValue: item['rate'].toString(),
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                    border: InputBorder.none,
-                                  ),
-                                  onChanged: (v) {
-                                    item['rate'] = double.tryParse(v) ?? 0;
-                                    setState(() {});
-                                  },
-                                ),
-                              ),
-                            ),
-                          ),
-                          DataCell(
-                            Text(
-                              amount.toStringAsFixed(2),
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                          DataCell(
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline),
-                              color: Colors.red,
-                              tooltip: "Delete Item",
-                              onPressed: () {
-                                if (items.length == 1) {
-                                  _msg("At least one item required");
-                                  return;
-                                }
-
-                                setState(() {
-                                  items.removeAt(i);
-                                });
-                              },
-                            ),
-                          ),
-                        ],
-                      );
-                    }),
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            /// TOTAL BAR
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    "Total Amount",
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                  /// 1 SIDE: DOCUMENTS LIST
+                  Expanded(
+                    flex: 2,
+                    child: _documentsCard(),
                   ),
-                  const Spacer(),
-                  Text(
-                    "₹ ${total.toStringAsFixed(2)}",
-                    style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.bold),
+                  const SizedBox(width: 12),
+
+                  /// 2ND SIDE: ITEMS ON CHECK
+                  Expanded(
+                    flex: 4,
+                    child: _itemsTableCard(),
                   ),
                 ],
               ),
-            )
+            ),
+            const SizedBox(height: 12),
+            _footer(),
           ],
         ),
       ),
     );
   }
+
+  // ================= HEADER CARD =================
+  Widget _headerCard() {
+    return _card(
+      title: 'Search Requests',
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 16,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _dateField(),
+          FilledButton.icon(
+            icon: const Icon(Icons.search),
+            onPressed: _loadRequests,
+            label: const Text('Search'),
+          ),
+          if (selectedDepartment != null || issueCtrl.departments.isNotEmpty)
+            SizedBox(
+              width: 220,
+              child: DropdownButtonFormField<StockLocationdata>(
+                initialValue: selectedDepartment,
+                decoration: const InputDecoration(
+                  labelText: "Department",
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: issueCtrl.departments.map((d) {
+                  return DropdownMenuItem(
+                    value: d,
+                    child: Text(d.locationName),
+                  );
+                }).toList(),
+                onChanged: (v) {
+                  setState(() {
+                    selectedDepartment = v;
+                  });
+                },
+              ),
+            ),
+          _amountChip('Requests Found', ctrl.requests.length.toDouble()),
+          if (requestId != null) _amountChip('Total Amount', total),
+        ],
+      ),
+    );
+  }
+
+  // ================= DOCUMENTS CARD (LEFT) =================
+  Widget _documentsCard() {
+    return _card(
+      title: 'Documents (${ctrl.requests.length})',
+      isExpanded: true,
+      child: ctrl.requests.isEmpty
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Text(
+                  'No requests found for this date',
+                  style: TextStyle(color: Colors.grey),
+                ),
+              ),
+            )
+          : ListView.separated(
+              itemCount: ctrl.requests.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final req = ctrl.requests[index];
+                final id = int.tryParse(req['id'].toString()) ?? 0;
+                final isSelected = requestId == id;
+
+                return InkWell(
+                  onTap: () => _loadDetails(id, req['request_no'] ?? ''),
+                  borderRadius: BorderRadius.circular(10),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: isSelected ? const Color(0xFFE8F0FE) : Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isSelected ? Theme.of(context).primaryColor : Colors.grey.shade200,
+                        width: isSelected ? 2 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isSelected ? Icons.check_circle : Icons.assignment_outlined,
+                          color: isSelected ? Theme.of(context).primaryColor : Colors.grey.shade600,
+                          size: 22,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                req['request_no'] ?? '',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: isSelected ? Theme.of(context).primaryColor : Colors.black87,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                "Dept: ${req['department'] ?? 'General'}",
+                                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+
+  // ================= ITEMS TABLE CARD (RIGHT) =================
+  Widget _itemsTableCard() {
+    return _card(
+      title: requestId != null
+          ? 'Items for $selectedRequestNo (${items.length})'
+          : 'Document Items',
+      isExpanded: true,
+      child: requestId == null
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.touch_app_outlined, size: 48, color: Colors.grey.shade400),
+                  const SizedBox(height: 12),
+                  const Text(
+                    "Select a request from the left list to view and edit items",
+                    style: TextStyle(color: Colors.grey, fontSize: 14),
+                  ),
+                ],
+              ),
+            )
+          : items.isEmpty
+              ? const Center(
+                  child: Text("No items in this request", style: TextStyle(color: Colors.grey)),
+                )
+              : SingleChildScrollView(
+                  scrollDirection: Axis.vertical,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: DataTable(
+                      headingRowColor: WidgetStateProperty.all(Colors.grey.shade100),
+                      columnSpacing: 24,
+                      columns: const [
+                        DataColumn(label: Text("S.No")),
+                        DataColumn(label: Text("Item")),
+                        DataColumn(label: Text("Unit")),
+                        DataColumn(label: Text("Qty")),
+                        DataColumn(label: Text("Rate")),
+                        DataColumn(label: Text("Amount")),
+                        DataColumn(label: Text("Action")),
+                      ],
+                      rows: List.generate(items.length, (i) {
+                        final item = items[i];
+                        final itemName = item['item_master'] != null
+                            ? item['item_master']['item_name']
+                            : (item['item_name'] ?? '');
+                        final unit = item['item_master'] != null
+                            ? item['item_master']['unit']
+                            : (item['unit'] ?? '');
+                        final qty = double.tryParse(item['qty'].toString()) ?? 0;
+                        final rate = double.tryParse(item['rate'].toString()) ?? 0;
+                        final amount = qty * rate;
+
+                        return DataRow(
+                          color: WidgetStateProperty.resolveWith(
+                            (states) => i.isEven ? const Color(0xFFFAFAFA) : Colors.white,
+                          ),
+                          cells: [
+                            DataCell(Text("${i + 1}")),
+                            DataCell(Text(itemName.toString(), style: const TextStyle(fontWeight: FontWeight.w500))),
+                            DataCell(Text(unit.toString())),
+                            DataCell(
+                              SizedBox(
+                                width: 85,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.shade50,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.grey.shade300),
+                                  ),
+                                  child: TextFormField(
+                                    initialValue: item['qty'].toString(),
+                                    keyboardType: TextInputType.number,
+                                    decoration: const InputDecoration(
+                                      border: InputBorder.none,
+                                      isDense: true,
+                                    ),
+                                    onChanged: (v) {
+                                      item['qty'] = double.tryParse(v) ?? 0;
+                                      setState(() {});
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                            DataCell(
+                              SizedBox(
+                                width: 95,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.shade50,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.grey.shade300),
+                                  ),
+                                  child: TextFormField(
+                                    initialValue: item['rate'].toString(),
+                                    keyboardType: TextInputType.number,
+                                    decoration: const InputDecoration(
+                                      border: InputBorder.none,
+                                      isDense: true,
+                                    ),
+                                    onChanged: (v) {
+                                      item['rate'] = double.tryParse(v) ?? 0;
+                                      setState(() {});
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                            DataCell(
+                              Text(
+                                amount.toStringAsFixed(2),
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            DataCell(
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                tooltip: "Remove Item",
+                                onPressed: () {
+                                  if (items.length == 1) {
+                                    _msg("At least one item is required");
+                                    return;
+                                  }
+                                  setState(() {
+                                    items.removeAt(i);
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
+                        );
+                      }),
+                    ),
+                  ),
+                ),
+    );
+  }
+
+  // ================= FOOTER =================
+  Widget _footer() {
+    return Row(
+      children: [
+        if (requestId != null) ...[
+          OutlinedButton.icon(
+            icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+            label: const Text('Cancel Request', style: TextStyle(color: Colors.red)),
+            onPressed: _cancelRequest,
+          ),
+          const SizedBox(width: 12),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.print),
+            label: const Text('Reprint'),
+            onPressed: _reprint,
+          ),
+        ],
+        const Spacer(),
+        FilledButton.icon(
+          icon: const Icon(Icons.save),
+          label: const Text('Save Changes'),
+          onPressed: requestId == null ? null : _save,
+        ),
+        const SizedBox(width: 12),
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    );
+  }
+
+  // ================= HELPERS =================
+  Widget _card({String? title, required Widget child, bool isExpanded = false}) => Material(
+        color: Colors.white,
+        elevation: 1,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              if (title != null) ...[
+                Text(
+                  title,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const Divider(),
+              ],
+              isExpanded ? Expanded(child: child) : child,
+            ],
+          ),
+        ),
+      );
+
+  Widget _dateField() => SizedBox(
+        width: 170,
+        child: TextField(
+          controller: dateCtrl,
+          readOnly: true,
+          decoration: const InputDecoration(
+            labelText: 'Date',
+            border: OutlineInputBorder(),
+            isDense: true,
+            suffixIcon: Icon(Icons.calendar_today, size: 18),
+          ),
+          onTap: () async {
+            final d = await showDatePicker(
+              context: context,
+              initialDate: selectedDate,
+              firstDate: DateTime(2020),
+              lastDate: DateTime.now(),
+            );
+            if (d != null) {
+              setState(() {
+                selectedDate = d;
+                dateCtrl.text = DateFormat('dd-MMM-yyyy').format(d);
+              });
+              await _loadRequests();
+            }
+          },
+        ),
+      );
+
+  Widget _amountChip(String label, double value) => Chip(
+        backgroundColor: Colors.blue.shade50,
+        side: BorderSide(color: Colors.blue.shade200),
+        label: Text(
+          '$label: ${value.toStringAsFixed(2)}',
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue.shade800),
+        ),
+      );
 }

@@ -91,7 +91,8 @@ exports.createReceiving = async (req, res) => {
                 rate: i.rate,
                 tax: i.tax,
                 amount: i.qty * i.rate,
-                gst_amount: (i.qty * i.rate) * i.tax / 100,
+                gst_amount: (i.qty * i.rate) * (i.tax || 0) / 100,
+                ...(i.expiry_date !== undefined ? { expiry_date: i.expiry_date } : {}),
                 expiry_date: i.expiry_date,
                 status: normalizeItemStatus(i.status, 'CLOSED')
             }, { transaction: t });
@@ -334,7 +335,8 @@ exports.modifyReceiving = async (req, res) => {
                 qty: i.qty,
                 rate: i.rate,
                 amount: i.qty * i.rate,
-                gst_amount: (i.qty * i.rate) * i.tax / 100
+                gst_amount: (i.qty * i.rate) * (i.tax || 0) / 100,
+                ...(i.expiry_date !== undefined ? { expiry_date: i.expiry_date } : {})
             }, { transaction: t });
 
             /// LEDGER ADJUSTMENT

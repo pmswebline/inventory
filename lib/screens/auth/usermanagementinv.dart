@@ -339,7 +339,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                           initialValue: role,
                           decoration: const InputDecoration(
                               labelText: 'Role', border: OutlineInputBorder()),
-                          items: ['ADMIN', 'STORE', 'ACCOUNTS']
+                        items: ['ADMIN', 'STORE', 'ACCOUNTS', 'HR']
                               .map((e) =>
                                   DropdownMenuItem(value: e, child: Text(e)))
                               .toList(),
@@ -649,7 +649,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                           initialValue: role,
                           decoration: const InputDecoration(
                               labelText: 'Role', border: OutlineInputBorder()),
-                          items: ['ADMIN', 'STORE', 'ACCOUNTS']
+                          items: ['ADMIN', 'STORE', 'ACCOUNTS', 'HR']
                               .map((e) =>
                                   DropdownMenuItem(value: e, child: Text(e)))
                               .toList(),

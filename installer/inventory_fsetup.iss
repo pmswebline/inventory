@@ -22,15 +22,15 @@ Name: "backend"; Description: "Local Backend Server Services"; Types: server
 
 [Files]
 ; UI Files (Installed on both Server and Client)
-Source: "D:\inventory\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: ui
-Source: "D:\inventory\windows\runner\resources\app_icon.ico"; DestDir: "{app}\resources"; Flags: ignoreversion; Components: ui
-Source: "D:\inventory\installer\vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: ui
+Source: "..\windows\runner\resources\app_icon.ico"; DestDir: "{app}\resources"; Flags: ignoreversion; Components: ui
+Source: "vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
-; Backend Files (Installed ONLY on the Server)
-Source: "D:\inventory\pms_backend\server.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: backend
-Source: "D:\inventory\pms_backend\license.key"; DestDir: "{app}"; Flags: ignoreversion; Components: backend
-Source: "D:\inventory\pms_backend\sysConfig.enc"; DestDir: "{app}"; Flags: ignoreversion; Components: backend
-Source: "D:\inventory\pms_backend\run_hidden.vbs"; DestDir: "{app}"; Flags: ignoreversion; Components: backend
+; Backend Files (Installed ONLY on the Server) - renamed to inventory_server.exe to avoid collision with any other server.exe
+Source: "..\pms_backend\inventory_server.exe"; DestDir: "{app}"; DestName: "inventory_server.exe"; Flags: ignoreversion; Components: backend
+Source: "..\pms_backend\license.key"; DestDir: "{app}"; Flags: ignoreversion; Components: backend
+Source: "..\pms_backend\sysConfig.enc"; DestDir: "{app}"; Flags: ignoreversion; Components: backend
+Source: "..\pms_backend\run_hidden.vbs"; DestDir: "{app}"; Flags: ignoreversion; Components: backend
 
 [InstallDelete]
 Type: files; Name: "{app}\sync_status.json"
@@ -47,8 +47,8 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 ; VC++ Redist is required for both Flutter Windows apps and Node.js
 Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; Check: NeedsVC
 
-; Firewall rule (ONLY on the Server)
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Inventory API Port 3000"" dir=in action=allow protocol=TCP localport=3000"; Flags: runhidden; Components: backend
+; Firewall rule (allow ports 3000-3020 for backend API)
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Inventory API"" dir=in action=allow protocol=TCP localport=3000-3020"; Flags: runhidden; Components: backend
 
 ; Create Scheduled Task to run Server on Startup with Highest Privileges (ONLY on the Server)
 Filename: "{sys}\schtasks.exe"; Parameters: "/Create /F /TN ""InventoryBackendServer"" /TR ""wscript.exe \""{app}\run_hidden.vbs\"""" /SC ONSTART /RL HIGHEST /RU SYSTEM"; Flags: runhidden; Components: backend
@@ -61,7 +61,7 @@ Filename: "{app}\inventory.exe"; WorkingDir: "{app}"; Flags: nowait postinstall 
 
 [UninstallRun]
 ; Remove Firewall rule (ONLY if it was a Server)
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Inventory API Port 3000"""; Flags: runhidden; Components: backend
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Inventory API"""; Flags: runhidden; Components: backend
 
 ; Remove Scheduled Task
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""InventoryBackendServer"" /F"; Flags: runhidden; Components: backend
@@ -86,7 +86,7 @@ var
   ResultCode: Integer;
 begin
   Exec('taskkill.exe', '/F /IM inventory.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Exec('taskkill.exe', '/F /IM server.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('taskkill.exe', '/F /IM inventory_server.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(1000);
   Result := '';
 end;

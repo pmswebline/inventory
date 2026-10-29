@@ -3,8 +3,8 @@ const { zipAndEncrypt } = require("../utils/zip");
 const path = require("path");
 const fs = require("fs").promises;
 const loadConfig = require("../utils/decryptConfig");
+const { findPgBinary } = require("../utils/pgBinFinder");
 
-const pgDumpPath = "C:\\Program Files\\PostgreSQL\\18\\bin\\pg_dump.exe";
 const isCompiled = typeof process.pkg !== "undefined";
 const baseDir = isCompiled ? path.dirname(process.execPath) : path.join(__dirname, "..");
 
@@ -14,6 +14,7 @@ function makeBackupStem() {
 
 function createBackup(dbName, backupStem) {
     const config = loadConfig();
+    const pgDumpPath = findPgBinary("pg_dump.exe");
 
     return new Promise((resolve, reject) => {
         const file = path.join(baseDir, "backups", `${backupStem}.sql`);
@@ -23,6 +24,8 @@ function createBackup(dbName, backupStem) {
         };
 
         const args = [
+            "-h", config.db_host || "127.0.0.1",
+            "-p", String(config.db_port || 5432),
             "-U", config.db_user,
             "-F", "p",
             "-c",

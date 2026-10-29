@@ -7,6 +7,8 @@ import 'package:printing/printing.dart';
 import '../../controllers/inventory/supplier_controller.dart';
 import '../../controllers/modify/receiving_modify_controller.dart';
 import '../../controllers/settings/property_info_controller.dart';
+import '../../core/api/api_client.dart';
+import '../../core/api/endpoints.dart';
 import '../../models/common/property_info_model.dart';
 import '../../models/inventory/supplier_model.dart';
 
@@ -23,103 +25,131 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
   final propertyCtrl = PropertyInfoController();
 
   PropertyInfo? propertyInfo;
-
   DateTime selectedDate = DateTime.now();
+  final dateCtrl = TextEditingController();
 
   int? grnId;
+  String? selectedGrnNo;
   int? supplierId;
 
   List items = [];
+  bool isLoading = false;
 
   @override
   void initState() {
     super.initState();
+    dateCtrl.text = DateFormat('dd-MMM-yyyy').format(selectedDate);
     _init();
   }
 
   Future<void> _init() async {
+    setState(() => isLoading = true);
     await supplierCtrl.load();
     await propertyCtrl.load();
     propertyInfo = propertyCtrl.data;
     await _loadGRN();
+    setState(() => isLoading = false);
   }
 
   Future<void> _loadGRN() async {
     final date = DateFormat('yyyy-MM-dd').format(selectedDate);
+    setState(() => isLoading = true);
     await ctrl.loadGRNByDate(date);
-    setState(() {});
+    setState(() {
+      isLoading = false;
+      if (grnId != null && !ctrl.grns.any((e) => e['id'] == grnId)) {
+        grnId = null;
+        selectedGrnNo = null;
+        items = [];
+        supplierId = null;
+      }
+    });
   }
 
-  Future<void> _loadDetails(int id) async {
+  Future<void> _loadDetails(int id, String grnNo) async {
+    setState(() {
+      grnId = id;
+      selectedGrnNo = grnNo;
+      isLoading = true;
+    });
+
     await ctrl.loadGRNDetails(id);
 
     supplierId = ctrl.grnDetails['supplier_id'];
-
     items = List.from(ctrl.items);
 
-    setState(() {});
+    setState(() => isLoading = false);
   }
 
   double get total {
     double t = 0;
     for (var i in items) {
-      t += double.parse(i['qty'].toString()) *
-          double.parse(i['rate'].toString());
+      t += (double.tryParse(i['qty'].toString()) ?? 0) *
+          (double.tryParse(i['rate'].toString()) ?? 0);
     }
     return t;
   }
 
   Future<void> _save() async {
     if (grnId == null) {
-      _msg("Select GRN");
+      _msg("Please select a GRN first");
       return;
     }
 
-    await ctrl.modifyGRN(
-      id: grnId!,
-      supplierId: supplierId!,
-      items: items,
-    );
+    if (items.isEmpty) {
+      _msg("At least one item is required");
+      return;
+    }
 
-    _msg("Receiving Updated");
+    try {
+      await ctrl.modifyGRN(
+        id: grnId!,
+        supplierId: supplierId ?? 0,
+        items: items,
+      );
+
+      _msg("Receiving (GRN) Updated Successfully");
+      await _loadGRN();
+      if (grnId != null) {
+        await _loadDetails(grnId!, selectedGrnNo ?? '');
+      }
+    } catch (e) {
+      _msg("Update failed: ${e.toString()}");
+    }
   }
 
   void _msg(String m) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
   }
 
-  /// ================= PRINT =================
-
   void _print() {
     if (grnId == null) {
       _msg("Select GRN first");
       return;
     }
-
     _printReceiving();
   }
 
   Future<void> _printReceiving() async {
     final pdf = pw.Document();
 
-    final supplier = supplierCtrl.list.firstWhere((e) => e.id == supplierId);
+    final supplier = supplierCtrl.list.cast<Supplier?>().firstWhere(
+          (e) => e?.id == supplierId,
+          orElse: () => null,
+        );
 
     final property = propertyCtrl.data;
-
     final grn = ctrl.grnDetails;
-
     final poNumber = grn['po_no'] ?? '';
+    final receiptDate = DateTime.tryParse(grn['receipt_date'] ?? '') ?? DateTime.now();
 
-    final receiptDate = DateTime.parse(grn['receipt_date']);
-
-    /// TOTAL CALCULATIONS
     double subTotal = 0;
     double gstTotal = 0;
 
     for (var i in items) {
-      final qty = double.parse(i['qty'].toString());
-      final rate = double.parse(i['rate'].toString());
-      final tax = double.parse(i['tax'].toString());
+      final qty = double.tryParse(i['qty'].toString()) ?? 0;
+      final rate = double.tryParse(i['rate'].toString()) ?? 0;
+      final tax = double.tryParse((i['tax'] ?? 0).toString()) ?? 0;
 
       subTotal += qty * rate;
       gstTotal += (qty * rate) * tax / 100;
@@ -132,7 +162,6 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(24),
         build: (context) => [
-          /// ================= HEADER =================
           pw.Row(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
@@ -141,15 +170,15 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      property!.propertyName,
+                      property?.propertyName ?? '',
                       style: pw.TextStyle(
                         fontSize: 18,
                         fontWeight: pw.FontWeight.bold,
                       ),
                     ),
-                    pw.Text(property.address),
-                    pw.Text("GSTIN: ${property.gstNo}"),
-                    pw.Text("Mobile: ${property.mobile}"),
+                    pw.Text(property?.address ?? ''),
+                    pw.Text("GSTIN: ${property?.gstNo ?? ''}"),
+                    pw.Text("Mobile: ${property?.mobile ?? ''}"),
                   ],
                 ),
               ),
@@ -170,10 +199,7 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
               ),
             ],
           ),
-
           pw.SizedBox(height: 20),
-
-          /// ================= GRN INFO =================
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
@@ -190,7 +216,7 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.Text("Supplier: ${supplier.supplierName}"),
+                  pw.Text("Supplier: ${supplier?.supplierName ?? (grn['supplier_name'] ?? 'N/A')}"),
                   pw.Text(
                     "Bill No: ${grn['supplier_bill_no'] ?? ''}",
                   ),
@@ -198,10 +224,7 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
               ),
             ],
           ),
-
           pw.SizedBox(height: 20),
-
-          /// ================= ITEM TABLE =================
           pw.Table(
             border: pw.TableBorder.all(width: 0.5),
             columnWidths: {
@@ -214,7 +237,6 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
               6: const pw.FlexColumnWidth(1),
             },
             children: [
-              /// HEADER
               pw.TableRow(
                 decoration: const pw.BoxDecoration(color: PdfColors.grey300),
                 children: [
@@ -227,21 +249,17 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
                   _cell("Amount"),
                 ],
               ),
-
-              /// ITEMS
               ...List.generate(items.length, (i) {
                 final r = items[i];
-
-                final qty = double.parse(r['qty'].toString());
-                final rate = double.parse(r['rate'].toString());
-                final tax = double.parse(r['tax'].toString());
-
+                final qty = double.tryParse(r['qty'].toString()) ?? 0;
+                final rate = double.tryParse(r['rate'].toString()) ?? 0;
+                final tax = double.tryParse((r['tax'] ?? 0).toString()) ?? 0;
                 final amount = qty * rate;
 
                 return pw.TableRow(
                   children: [
                     _cell("${i + 1}"),
-                    _cell(r['item_name']),
+                    _cell(r['item_name'] ?? ''),
                     _cell(r['unit'] ?? ""),
                     _cell(qty.toString()),
                     _cell(rate.toStringAsFixed(2)),
@@ -252,10 +270,7 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
               })
             ],
           ),
-
           pw.SizedBox(height: 20),
-
-          /// ================= TOTALS =================
           pw.Align(
             alignment: pw.Alignment.centerRight,
             child: pw.Container(
@@ -270,16 +285,9 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
               ),
             ),
           ),
-
           pw.SizedBox(height: 30),
-
-          /// ================= FOOTER =================
-          pw.Text(
-            "Goods received in good condition.",
-          ),
-
+          pw.Text("Goods received in good condition."),
           pw.SizedBox(height: 40),
-
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
@@ -292,17 +300,6 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
                 pw.SizedBox(height: 30),
               ]),
             ],
-          ),
-
-          pw.Align(
-            alignment: pw.Alignment.centerRight,
-            child: pw.Text(
-              "REPRINT",
-              style: pw.TextStyle(
-                color: PdfColors.red,
-                fontWeight: pw.FontWeight.bold,
-              ),
-            ),
           ),
         ],
       ),
@@ -330,222 +327,461 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
     return pw.Row(
       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
       children: [
-        pw.Text(label,
-            style: pw.TextStyle(
-                fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
-        pw.Text(value.toStringAsFixed(2),
-            style: pw.TextStyle(
-                fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
+        pw.Text(
+          label,
+          style: pw.TextStyle(
+            fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+          ),
+        ),
+        pw.Text(
+          value.toStringAsFixed(2),
+          style: pw.TextStyle(
+            fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+          ),
+        ),
       ],
     );
   }
 
-  /// ================= UI =================
-
+  // ================= UI BUILD =================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xffF5F7FB),
+      backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(
-        title: const Text("Modify Receiving"),
-        actions: [
-          IconButton(icon: const Icon(Icons.print), onPressed: _print),
-          IconButton(icon: const Icon(Icons.save), onPressed: _save),
-        ],
+        title: const Text("Modify Receiving (GRN)"),
+        centerTitle: true,
       ),
       body: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            /// FILTER CARD
-            Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    /// DATE
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.calendar_today),
-                      label: Text(
-                        DateFormat('dd-MMM-yyyy').format(selectedDate),
-                      ),
-                      onPressed: () async {
-                        final d = await showDatePicker(
-                          context: context,
-                          initialDate: selectedDate,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime.now(),
-                        );
-
-                        if (d != null) {
-                          selectedDate = d;
-                          await _loadGRN();
-                        }
-                      },
-                    ),
-
-                    const SizedBox(width: 20),
-
-                    /// GRN
-                    Expanded(
-                      child: DropdownButtonFormField<int>(
-                        decoration: const InputDecoration(
-                          labelText: "GRN No",
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.all(Radius.circular(10)),
-                          ),
-                        ),
-                        items: ctrl.grns.map<DropdownMenuItem<int>>((e) {
-                          return DropdownMenuItem(
-                            value: e['id'],
-                            child: Text(e['grn_no']),
-                          );
-                        }).toList(),
-                        onChanged: (v) {
-                          grnId = v;
-                          if (v != null) _loadDetails(v);
-                        },
-                      ),
-                    ),
-
-                    const SizedBox(width: 20),
-
-                    /// SUPPLIER
-                    Expanded(
-                      child: DropdownButtonFormField<int>(
-                        initialValue: supplierId,
-                        decoration: const InputDecoration(
-                          labelText: "Supplier",
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.all(Radius.circular(10)),
-                          ),
-                        ),
-                        items: supplierCtrl.list
-                            .map((Supplier s) => DropdownMenuItem(
-                                  value: s.id,
-                                  child: Text(s.supplierName),
-                                ))
-                            .toList(),
-                        onChanged: (v) {
-                          setState(() {
-                            supplierId = v;
-                          });
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            /// ITEMS TABLE
+            _headerCard(),
+            const SizedBox(height: 12),
             Expanded(
-              child: Card(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    headingRowColor:
-                        WidgetStateProperty.all(Colors.grey.shade100),
-                    columnSpacing: 40,
-                    columns: const [
-                      DataColumn(label: Text("S.No")),
-                      DataColumn(label: Text("Item")),
-                      DataColumn(label: Text("Unit")),
-                      DataColumn(label: Text("Qty")),
-                      DataColumn(label: Text("Rate")),
-                      DataColumn(label: Text("Amount")),
-                    ],
-                    rows: List.generate(items.length, (i) {
-                      final item = items[i];
-
-                      final amount = double.parse(item['qty'].toString()) *
-                          double.parse(item['rate'].toString());
-
-                      return DataRow(
-                        color: WidgetStateProperty.resolveWith((states) {
-                          return i.isEven
-                              ? const Color(0xffFAFBFD)
-                              : Colors.white;
-                        }),
-                        cells: [
-                          DataCell(Text("${i + 1}")),
-                          DataCell(Text(item['item_name'])),
-                          DataCell(Text(item['unit'] ?? "")),
-                          DataCell(
-                            SizedBox(
-                              width: 80,
-                              child: TextFormField(
-                                initialValue: item['qty'].toString(),
-                                decoration: const InputDecoration(
-                                  border: InputBorder.none,
-                                ),
-                                onChanged: (v) {
-                                  item['qty'] = double.tryParse(v) ?? 0;
-                                  setState(() {});
-                                },
-                              ),
-                            ),
-                          ),
-                          DataCell(
-                            SizedBox(
-                              width: 80,
-                              child: TextFormField(
-                                initialValue: item['rate'].toString(),
-                                decoration: const InputDecoration(
-                                  border: InputBorder.none,
-                                ),
-                                onChanged: (v) {
-                                  item['rate'] = double.tryParse(v) ?? 0;
-                                  setState(() {});
-                                },
-                              ),
-                            ),
-                          ),
-                          DataCell(Text(amount.toStringAsFixed(2))),
-                        ],
-                      );
-                    }),
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            /// TOTAL
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    "Total Amount",
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                  /// 1 SIDE: DOCUMENTS LIST
+                  Expanded(
+                    flex: 2,
+                    child: _documentsCard(),
                   ),
-                  const Spacer(),
-                  Text(
-                    "₹ ${total.toStringAsFixed(2)}",
-                    style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.bold),
-                  )
+                  const SizedBox(width: 12),
+
+                  /// 2ND SIDE: ITEMS ON CHECK WITH EDITABLE QTY, RATE, EXPIRY DATE
+                  Expanded(
+                    flex: 4,
+                    child: _itemsTableCard(),
+                  ),
                 ],
               ),
-            )
+            ),
+            const SizedBox(height: 12),
+            _footer(),
           ],
         ),
       ),
     );
   }
+
+  // ================= HEADER CARD =================
+  Widget _headerCard() {
+    return _card(
+      title: 'Search Receiving (GRN)',
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 16,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _dateField(),
+          FilledButton.icon(
+            icon: const Icon(Icons.search),
+            onPressed: _loadGRN,
+            label: const Text('Search'),
+          ),
+          if (supplierCtrl.list.isNotEmpty)
+            SizedBox(
+              width: 240,
+              child: DropdownButtonFormField<int>(
+                initialValue: supplierId,
+                decoration: const InputDecoration(
+                  labelText: "Supplier",
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: supplierCtrl.list
+                    .map((Supplier s) => DropdownMenuItem(
+                          value: s.id,
+                          child: Text(s.supplierName, overflow: TextOverflow.ellipsis),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  setState(() {
+                    supplierId = v;
+                  });
+                },
+              ),
+            ),
+          _amountChip('GRNs Found', ctrl.grns.length.toDouble()),
+          if (grnId != null) _amountChip('GRN Total', total),
+        ],
+      ),
+    );
+  }
+
+  // ================= DOCUMENTS CARD (LEFT) =================
+  Widget _documentsCard() {
+    return _card(
+      title: 'Documents (${ctrl.grns.length})',
+      isExpanded: true,
+      child: ctrl.grns.isEmpty
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Text(
+                  'No GRNs found for this date',
+                  style: TextStyle(color: Colors.grey),
+                ),
+              ),
+            )
+          : ListView.separated(
+              itemCount: ctrl.grns.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final grn = ctrl.grns[index];
+                final id = int.tryParse(grn['id'].toString()) ?? 0;
+                final isSelected = grnId == id;
+                final supId = grn['supplier_id'];
+                final sup = supplierCtrl.list.cast<Supplier?>().firstWhere(
+                      (s) => s?.id == supId,
+                      orElse: () => null,
+                    );
+
+                return InkWell(
+                  onTap: () => _loadDetails(id, grn['grn_no'] ?? ''),
+                  borderRadius: BorderRadius.circular(10),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: isSelected ? const Color(0xFFE8F0FE) : Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isSelected ? Theme.of(context).primaryColor : Colors.grey.shade200,
+                        width: isSelected ? 2 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isSelected ? Icons.check_circle : Icons.inventory_2_outlined,
+                          color: isSelected ? Theme.of(context).primaryColor : Colors.grey.shade600,
+                          size: 22,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                grn['grn_no'] ?? '',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: isSelected ? Theme.of(context).primaryColor : Colors.black87,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                "Supplier: ${sup?.supplierName ?? (grn['supplier_name'] ?? 'N/A')}",
+                                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+
+  // ================= ITEMS TABLE CARD (RIGHT) =================
+  Widget _itemsTableCard() {
+    return _card(
+      title: grnId != null
+          ? 'Items for $selectedGrnNo (${items.length})'
+          : 'Document Items',
+      isExpanded: true,
+      child: grnId == null
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.touch_app_outlined, size: 48, color: Colors.grey.shade400),
+                  const SizedBox(height: 12),
+                  const Text(
+                    "Select a GRN from the left list to view and edit items",
+                    style: TextStyle(color: Colors.grey, fontSize: 14),
+                  ),
+                ],
+              ),
+            )
+          : items.isEmpty
+              ? const Center(
+                  child: Text("No items in this GRN", style: TextStyle(color: Colors.grey)),
+                )
+              : SingleChildScrollView(
+                  scrollDirection: Axis.vertical,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: DataTable(
+                      headingRowColor: WidgetStateProperty.all(Colors.grey.shade100),
+                      columnSpacing: 20,
+                      columns: const [
+                        DataColumn(label: Text("S.No")),
+                        DataColumn(label: Text("Item")),
+                        DataColumn(label: Text("Unit")),
+                        DataColumn(label: Text("Qty")),
+                        DataColumn(label: Text("Rate")),
+                        DataColumn(label: Text("Expiry Date")),
+                        DataColumn(label: Text("Amount")),
+                        DataColumn(label: Text("Action")),
+                      ],
+                      rows: List.generate(items.length, (i) {
+                        final item = items[i];
+                        final itemName = item['item_name'] ?? (item['item_master'] != null ? item['item_master']['item_name'] : '');
+                        final unit = item['unit'] ?? (item['item_master'] != null ? item['item_master']['unit'] : '');
+                        final qty = double.tryParse(item['qty'].toString()) ?? 0;
+                        final rate = double.tryParse(item['rate'].toString()) ?? 0;
+                        final amount = qty * rate;
+                        final expiryStr = item['expiry_date'] != null && item['expiry_date'].toString().isNotEmpty
+                            ? DateFormat('dd-MMM-yyyy').format(DateTime.tryParse(item['expiry_date'].toString()) ?? DateTime.now())
+                            : 'Set Date';
+
+                        return DataRow(
+                          color: WidgetStateProperty.resolveWith(
+                            (states) => i.isEven ? const Color(0xFFFAFAFA) : Colors.white,
+                          ),
+                          cells: [
+                            DataCell(Text("${i + 1}")),
+                            DataCell(Text(itemName.toString(), style: const TextStyle(fontWeight: FontWeight.w500))),
+                            DataCell(Text(unit.toString())),
+                            DataCell(
+                              SizedBox(
+                                width: 85,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.shade50,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.grey.shade300),
+                                  ),
+                                  child: TextFormField(
+                                    initialValue: item['qty'].toString(),
+                                    keyboardType: TextInputType.number,
+                                    decoration: const InputDecoration(
+                                      border: InputBorder.none,
+                                      isDense: true,
+                                    ),
+                                    onChanged: (v) {
+                                      item['qty'] = double.tryParse(v) ?? 0;
+                                      setState(() {});
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                            DataCell(
+                              SizedBox(
+                                width: 95,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.shade50,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.grey.shade300),
+                                  ),
+                                  child: TextFormField(
+                                    initialValue: item['rate'].toString(),
+                                    keyboardType: TextInputType.number,
+                                    decoration: const InputDecoration(
+                                      border: InputBorder.none,
+                                      isDense: true,
+                                    ),
+                                    onChanged: (v) {
+                                      item['rate'] = double.tryParse(v) ?? 0;
+                                      setState(() {});
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                            /// EXPIRY DATE CELL
+                            DataCell(
+                              InkWell(
+                                onTap: () async {
+                                  final initialDate = item['expiry_date'] != null
+                                      ? (DateTime.tryParse(item['expiry_date'].toString()) ?? DateTime.now().add(const Duration(days: 180)))
+                                      : DateTime.now().add(const Duration(days: 180));
+                                  final picked = await showDatePicker(
+                                    context: context,
+                                    initialDate: initialDate,
+                                    firstDate: DateTime(2020),
+                                    lastDate: DateTime(2050),
+                                  );
+                                  if (picked != null) {
+                                    setState(() {
+                                      item['expiry_date'] = DateFormat('yyyy-MM-dd').format(picked);
+                                    });
+                                  }
+                                },
+                                borderRadius: BorderRadius.circular(8),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.blue.shade50,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.blue.shade200),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.calendar_month_outlined, size: 16, color: Colors.blue.shade700),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        expiryStr,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.blue.shade900,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            DataCell(
+                              Text(
+                                amount.toStringAsFixed(2),
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            DataCell(
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                tooltip: "Remove Item",
+                                onPressed: () {
+                                  if (items.length == 1) {
+                                    _msg("At least 1 item is required");
+                                    return;
+                                  }
+                                  setState(() {
+                                    items.removeAt(i);
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
+                        );
+                      }),
+                    ),
+                  ),
+                ),
+    );
+  }
+
+  // ================= FOOTER =================
+  Widget _footer() {
+    return Row(
+      children: [
+        if (grnId != null) ...[
+          OutlinedButton.icon(
+            icon: const Icon(Icons.print),
+            label: const Text('Reprint GRN'),
+            onPressed: _print,
+          ),
+        ],
+        const Spacer(),
+        FilledButton.icon(
+          icon: const Icon(Icons.save),
+          label: const Text('Save Changes'),
+          onPressed: grnId == null ? null : _save,
+        ),
+        const SizedBox(width: 12),
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    );
+  }
+
+  // ================= HELPERS =================
+  Widget _card({String? title, required Widget child, bool isExpanded = false}) => Material(
+        color: Colors.white,
+        elevation: 1,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              if (title != null) ...[
+                Text(
+                  title,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const Divider(),
+              ],
+              isExpanded ? Expanded(child: child) : child,
+            ],
+          ),
+        ),
+      );
+
+  Widget _dateField() => SizedBox(
+        width: 170,
+        child: TextField(
+          controller: dateCtrl,
+          readOnly: true,
+          decoration: const InputDecoration(
+            labelText: 'Date',
+            border: OutlineInputBorder(),
+            isDense: true,
+            suffixIcon: Icon(Icons.calendar_today, size: 18),
+          ),
+          onTap: () async {
+            final d = await showDatePicker(
+              context: context,
+              initialDate: selectedDate,
+              firstDate: DateTime(2020),
+              lastDate: DateTime.now(),
+            );
+            if (d != null) {
+              setState(() {
+                selectedDate = d;
+                dateCtrl.text = DateFormat('dd-MMM-yyyy').format(d);
+              });
+              await _loadGRN();
+            }
+          },
+        ),
+      );
+
+  Widget _amountChip(String label, double value) => Chip(
+        backgroundColor: Colors.blue.shade50,
+        side: BorderSide(color: Colors.blue.shade200),
+        label: Text(
+          '$label: ${value.toStringAsFixed(2)}',
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue.shade800),
+        ),
+      );
 }

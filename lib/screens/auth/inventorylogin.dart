@@ -5,7 +5,9 @@ import 'package:inventory/screens/settings/outlet_setup_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../controllers/security/password_recovery_controller.dart';
+import '../../core/auth/token_storage.dart';
 import '../dashboard/invdash.dart';
+import '../hrms/hrms_dashboard.dart';
 
 class InventoryLoginScreen extends StatefulWidget {
   const InventoryLoginScreen({super.key});
@@ -31,6 +33,7 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
     'ADMIN',
     'STORE',
     'ACCOUNTS',
+    'HR',
   ];
 
   bool _isloading = false;
@@ -112,12 +115,18 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
         }
 
         if (!mounted) return;
+        final perms = await _loadPermissions();
+        final hasInventory = _hasAnyInventoryPermission(perms);
+        final hasHrms =
+            _hasAnyHrmsPermission(perms) || _role == 'HR' || _role == 'ACCOUNTS';
+
+        final destination = UserInventoryDashboard(
+          outletCode: _selectedOutlet.toString(),
+        );
+
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (_) =>
-                UserInventoryDashboard(outletCode: _selectedOutlet.toString()),
-          ),
+          MaterialPageRoute(builder: (_) => destination),
         );
       } else if (result.licenseStatus == 'EXPIRED') {
         _showExpiredDialog(result.message);
@@ -142,6 +151,61 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
         setState(() {});
       }
     }
+  }
+
+  Future<List<String>> _loadPermissions() async {
+    try {
+      return await TokenStorage.getPermissions();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  bool _hasAnyInventoryPermission(List<String> perms) {
+    const inventoryCodes = {
+      'ITEM_REQUEST',
+      'PURCHASE_ORDER',
+      'APPROVALS',
+      'STOCK_IN',
+      'STOCK_OUT',
+      'RETURN',
+      'SUPPLIER_RETURN',
+      'DAMAGE',
+      'SUPPLIER_PAYMENT',
+      'ITEM_MASTER',
+      'SUPPLIER_MASTER',
+      'STOCK_LOCATION',
+      'REPORTS',
+      'STOCK_BALANCE',
+      'DAMAGE_SUMMARY',
+      'STOCK_IN_REPORT',
+      'STOCK_OUT_REPORT',
+      'CLOSING_REPORT',
+      'PURCHASE_REPORT',
+      'RETURN_REPORT',
+      'REQUEST_REPORT',
+      'DAMAGE_REPORT',
+      'SUPPLIER_RETURN_REPORT',
+      'USER_MANAGEMENT',
+      'SETTINGS',
+    };
+    return perms.any(inventoryCodes.contains);
+  }
+
+  bool _hasAnyHrmsPermission(List<String> perms) {
+    const hrmsCodes = {
+      'EMPLOYEE_MANAGEMENT',
+      'HRMS_MASTERS',
+      'ATTENDANCE_ENTRY',
+      'ATTENDANCE_APPROVAL',
+      'PAYROLL',
+      'LEAVE_APPROVAL',
+      'BONUS_INCREMENT',
+      'HRMS_USERS',
+      'LOAN_MANAGEMENT',
+      'HRMS_REPORTS',
+    };
+    return perms.any(hrmsCodes.contains);
   }
 
   Future<void> _showExpiryWarningDialog(int daysRemaining) async {

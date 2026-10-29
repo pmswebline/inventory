@@ -28,14 +28,19 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
   final propertyCtrl = PropertyInfoController();
   PropertyInfo? propertyInfo;
   DateTime selectedDate = DateTime.now();
+  final dateCtrl = TextEditingController();
+
   int? selectedPoId;
+  String? selectedPoNo;
   int? supplierId;
 
   List items = [];
+  bool isLoading = false;
 
   @override
   void initState() {
     super.initState();
+    dateCtrl.text = DateFormat('dd-MMM-yyyy').format(selectedDate);
     _loadPOs();
     _loadPropertyInfo();
     supplierCtrl.load();
@@ -50,17 +55,33 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
 
   Future<void> _loadPOs() async {
     final date = DateFormat('yyyy-MM-dd').format(selectedDate);
+    setState(() => isLoading = true);
     await ctrl.loadPOByDate(date);
-    setState(() {});
+    setState(() {
+      isLoading = false;
+      if (selectedPoId != null &&
+          !ctrl.purchaseOrders.any((e) => e['id'] == selectedPoId)) {
+        selectedPoId = null;
+        selectedPoNo = null;
+        items = [];
+        supplierId = null;
+      }
+    });
   }
 
-  Future<void> _loadDetails(int id) async {
+  Future<void> _loadDetails(int id, String poNo) async {
+    setState(() {
+      selectedPoId = id;
+      selectedPoNo = poNo;
+      isLoading = true;
+    });
+
     await ctrl.loadPODetails(id);
 
     supplierId = ctrl.poDetails['supplier_id'];
     items = List.from(ctrl.items);
 
-    setState(() {});
+    setState(() => isLoading = false);
   }
 
   double get total {
@@ -74,46 +95,54 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
 
   Future<void> _save() async {
     if (selectedPoId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Select Purchase Order")),
-      );
+      _msg("Please select a Purchase Order first");
       return;
     }
 
     if (items.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("At least 1 item is required")),
-      );
+      _msg("At least 1 item is required");
       return;
     }
 
     await ctrl.modifyPO(
       poId: selectedPoId!,
-      supplierId: supplierId!,
+      supplierId: supplierId ?? 0,
       items: items,
     );
 
-    if (!mounted) return;
+    _msg("Purchase Order Updated Successfully");
+    await _loadPOs();
+    if (selectedPoId != null) {
+      await _loadDetails(selectedPoId!, selectedPoNo ?? '');
+    }
+  }
 
+  void _msg(String m) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Purchase Order Updated")),
+      SnackBar(content: Text(m)),
     );
+  }
+
+  void _reprint() {
+    if (selectedPoId == null) {
+      _msg("Select Purchase Order");
+      return;
+    }
+    reprintPO(selectedPoId!);
   }
 
   Future<void> _cancelPO() async {
     if (selectedPoId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Select Purchase Order")),
-      );
+      _msg("Select Purchase Order");
       return;
     }
 
     final ok = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Cancel Purchase Order'),
+            title: const Text('Cancel PO'),
             content: const Text(
-              'Cancel this PO? It is allowed only if no item is received.',
+              'Cancel this Purchase Order? It is allowed only if no receiving is done.',
             ),
             actions: [
               TextButton(
@@ -131,67 +160,44 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
 
     if (!ok) return;
 
-    await ApiClient.post(
-      '${ApiEndpoints.purchaseOrders}/$selectedPoId/cancel',
-      {},
-    );
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Purchase Order cancelled")),
-    );
-
+    await ApiClient.put('${ApiEndpoints.purchaseOrders}/$selectedPoId/cancel', {});
+    _msg("PO Cancelled");
     await _loadPOs();
     setState(() {
       selectedPoId = null;
-      supplierId = null;
+      selectedPoNo = null;
       items = [];
+      supplierId = null;
     });
   }
 
-  void _reprint() {
-    if (selectedPoId == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text("Select PO first")));
-      return;
-    }
-
-    reprintPO(selectedPoId!);
+  Future<void> reprintPO(int id) async {
+    final res = await ApiClient.get('${ApiEndpoints.purchaseOrders}/$id');
+    final po = PurchaseOrder.fromJson(res['data']);
+    await _printPO(po);
   }
 
-  Future<void> reprintPO(int poId) async {
-    final res = await ApiClient.get(
-      '${ApiEndpoints.purchaseOrders}/$poId/print',
+  Future<void> _printPO(PurchaseOrder po) async {
+    final pdf = pw.Document();
+    final property = propertyCtrl.data;
+
+    final subTotal = po.items.fold<double>(
+      0,
+      (sum, i) => sum + (i.qty * i.rate),
     );
 
-    if (res['success'] != true) {
-      throw Exception("Failed to fetch PO");
-    }
+    final totalGst = po.items.fold<double>(
+      0,
+      (sum, i) => sum + ((i.qty * i.rate) * i.tax / 100),
+    );
 
-    final po = PurchaseOrder.fromJson(res['data']);
-
-    await _printPurchaseOrder(po);
-  }
-
-  Future<void> _printPurchaseOrder(PurchaseOrder po) async {
-    final pdf = pw.Document();
-
-    final supplier = supplierCtrl.list.firstWhere((e) => e.id == po.supplierId);
-
-    final subTotal =
-        po.items.fold<double>(0, (sum, item) => sum + (item.qty * item.rate));
-
-    final grandTotal = subTotal;
-
-    final property = propertyInfo;
+    final netAmount = subTotal + totalGst;
 
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(24),
         build: (context) => [
-          /// ================= HEADER =================
-
           pw.Row(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
@@ -206,10 +212,9 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                         fontWeight: pw.FontWeight.bold,
                       ),
                     ),
-                    pw.Text("${property?.address}"),
-                    pw.Text("Mobile: ${property?.mobile}"),
-                    pw.Text("Email: ${property?.email}"),
-                    pw.Text("GSTIN: ${property?.gstNo}"),
+                    pw.Text(property?.address ?? ''),
+                    pw.Text("GSTIN: ${property?.gstNo ?? ''}"),
+                    pw.Text("Email: ${property?.email ?? ''}"),
                   ],
                 ),
               ),
@@ -225,120 +230,96 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                     fontWeight: pw.FontWeight.bold,
                   ),
                 ),
-              ),
+              )
             ],
           ),
-          pw.Align(
-            alignment: pw.Alignment.centerRight,
-            child: pw.Text(
-              "REPRINT",
-              style: pw.TextStyle(
-                color: PdfColors.red,
-                fontSize: 10,
-                fontWeight: pw.FontWeight.bold,
-              ),
-            ),
-          ),
-          pw.SizedBox(height: 10),
           pw.SizedBox(height: 20),
-
-          /// ================= SUPPLIER & PO INFO =================
           pw.Row(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.Text("To,",
-                      style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text(supplier.supplierName),
-                  pw.Text(supplier.address ?? ""),
-                  pw.Text("GSTIN: ${supplier.taxIdNumber ?? ""}"),
+                  pw.Text(
+                    "Supplier: ${po.supplierName}",
+                    style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                  ),
+                  pw.Text("GSTIN: ${po.supplierGst}"),
+                  pw.Text("Phone: ${po.supplierPhone}"),
                 ],
               ),
               pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
                   pw.Text("PO No: ${po.poNo}"),
                   pw.Text(
-                      "Date: ${DateFormat('dd-MMM-yyyy').format(po.poDate)}"),
+                    "Date: ${DateFormat('dd-MM-yyyy').format(DateTime.parse(po.poDate))}",
+                  ),
                 ],
               ),
             ],
           ),
-
           pw.SizedBox(height: 20),
-
-          /// ================= ITEM TABLE =================
           pw.Table(
-            border: pw.TableBorder.all(width: 0.5),
-            columnWidths: {
-              0: const pw.FixedColumnWidth(30),
-              1: const pw.FlexColumnWidth(2),
-              2: const pw.FlexColumnWidth(2),
-              3: const pw.FlexColumnWidth(1),
-              4: const pw.FlexColumnWidth(1),
-              5: const pw.FlexColumnWidth(1),
-              6: const pw.FlexColumnWidth(1),
+            border: pw.TableBorder.all(),
+            columnWidths: const {
+              0: pw.FixedColumnWidth(30),
+              1: pw.FlexColumnWidth(3),
+              2: pw.FixedColumnWidth(40),
+              3: pw.FixedColumnWidth(50),
+              4: pw.FixedColumnWidth(60),
+              5: pw.FixedColumnWidth(40),
+              6: pw.FixedColumnWidth(70),
             },
             children: [
               pw.TableRow(
                 decoration: const pw.BoxDecoration(color: PdfColors.grey300),
                 children: [
                   _tableCell("S.No", bold: true),
-                  _tableCell("Item"),
-                  _tableCell("Brand"),
-                  _tableCell("Unit"),
-                  _tableCell("Qty"),
-                  _tableCell("Rate"),
-                  _tableCell("Amount"),
+                  _tableCell("Item Description", bold: true),
+                  _tableCell("Unit", bold: true),
+                  _tableCell("Qty", bold: true),
+                  _tableCell("Rate", bold: true),
+                  _tableCell("GST %", bold: true),
+                  _tableCell("Amount", bold: true),
                 ],
               ),
               ...List.generate(po.items.length, (i) {
                 final item = po.items[i];
+                final itemTotal = item.qty * item.rate;
+
                 return pw.TableRow(
                   children: [
                     _tableCell("${i + 1}"),
                     _tableCell(item.itemName),
-                    _tableCell(item.brand),
                     _tableCell(item.unit),
-                    _tableCell(item.qty.toString()),
+                    _tableCell(item.qty.toStringAsFixed(2)),
                     _tableCell(item.rate.toStringAsFixed(2)),
-                    _tableCell(item.amount.toStringAsFixed(2)),
+                    _tableCell("${item.tax}%"),
+                    _tableCell(itemTotal.toStringAsFixed(2)),
                   ],
                 );
               }),
             ],
           ),
-
-          pw.SizedBox(height: 20),
-
-          /// ================= TOTAL SECTION =================
-          pw.Align(
-            alignment: pw.Alignment.centerRight,
-            child: pw.Container(
-              width: 250,
-              child: pw.Column(
-                children: [
-                  _totalRow("Sub Total", subTotal),
-                  //  _totalRow("GST", totalGST),
-                  pw.Divider(),
-                  _totalRow("Grand Total", grandTotal, bold: true),
-                ],
+          pw.SizedBox(height: 15),
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.end,
+            children: [
+              pw.SizedBox(
+                width: 200,
+                child: pw.Column(
+                  children: [
+                    _totalRow("Sub Total", subTotal),
+                    _totalRow("GST Total", totalGst),
+                    pw.Divider(),
+                    _totalRow("Net Amount", netAmount, bold: true),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
-
-          pw.SizedBox(height: 30),
-
-          /// ================= FOOTER =================
-          pw.Text(
-            "Thank you for your business. Please supply the above items as per agreed terms.",
-          ),
-
           pw.SizedBox(height: 40),
-
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
@@ -346,7 +327,7 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                 children: [
                   pw.Text("Authorized Signature"),
                   pw.SizedBox(height: 30),
-                  pw.Text(property!.legalName,
+                  pw.Text(property?.legalName ?? '',
                       style: const pw.TextStyle(fontSize: 7)),
                 ],
               ),
@@ -394,279 +375,399 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
     );
   }
 
+  // ================= UI BUILD =================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xffF5F7FB),
+      backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(
-        elevation: 0,
         title: const Text("Modify Purchase Order"),
-        actions: [
-          TextButton.icon(
-            onPressed: _cancelPO,
-            icon: const Icon(Icons.cancel_outlined),
-            label: const Text("Cancel PO"),
-          ),
-          const SizedBox(width: 8),
-          TextButton.icon(
-            onPressed: _reprint,
-            icon: const Icon(Icons.print),
-            label: const Text("Reprint"),
-          ),
-          const SizedBox(width: 8),
-          ElevatedButton.icon(
-            onPressed: _save,
-            icon: const Icon(Icons.save),
-            label: const Text("Update PO"),
-          ),
-          const SizedBox(width: 16),
-        ],
+        centerTitle: true,
       ),
       body: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            /// SECTION TITLE
-            const Text(
-              "Purchase Order Details",
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            /// ================= FILTER BAR =================
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: Colors.grey.shade200),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  /// DATE
-                  SizedBox(
-                    width: 220,
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.calendar_today, size: 16),
-                      label: Text(
-                        DateFormat('dd-MMM-yyyy').format(selectedDate),
-                      ),
-                      onPressed: () async {
-                        final d = await showDatePicker(
-                          context: context,
-                          initialDate: selectedDate,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime.now(),
-                        );
-
-                        if (d != null) {
-                          selectedDate = d;
-                          await _loadPOs();
-                        }
-                      },
-                    ),
-                  ),
-
-                  const SizedBox(width: 16),
-
-                  /// PO
-                  Expanded(
-                    child: DropdownButtonFormField<int>(
-                      decoration: const InputDecoration(
-                        labelText: "Purchase Order",
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                      items: ctrl.purchaseOrders
-                          .map((e) => DropdownMenuItem<int>(
-                                value: e['id'],
-                                child: Text(e['po_no']),
-                              ))
-                          .toList(),
-                      onChanged: (v) {
-                        selectedPoId = v;
-                        if (v != null) _loadDetails(v);
-                      },
-                    ),
-                  ),
-
-                  const SizedBox(width: 16),
-
-                  /// SUPPLIER
-                  Expanded(
-                    child: DropdownButtonFormField<int>(
-                      initialValue: supplierId,
-                      decoration: const InputDecoration(
-                        labelText: "Supplier",
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                      items: supplierCtrl.list
-                          .map((Supplier s) => DropdownMenuItem(
-                                value: s.id,
-                                child: Text(s.supplierName),
-                              ))
-                          .toList(),
-                      onChanged: (v) {
-                        setState(() {
-                          supplierId = v;
-                        });
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            /// ================= GRID TITLE =================
-            const Text(
-              "Items",
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-
-            const SizedBox(height: 10),
-
-            /// ================= MODERN GRID =================
+            _headerCard(),
+            const SizedBox(height: 12),
             Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: Colors.grey.shade200),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    headingRowColor:
-                        WidgetStateProperty.all(Colors.grey.shade100),
-                    columnSpacing: 40,
-                    columns: const [
-                      DataColumn(label: Text("S.No")),
-                      DataColumn(label: Text("Item")),
-                      DataColumn(label: Text("Qty")),
-                      DataColumn(label: Text("Rate")),
-                      DataColumn(label: Text("Amount")),
-                      DataColumn(label: Text("")),
-                    ],
-                    rows: List.generate(items.length, (i) {
-                      final item = items[i];
-
-                      final amount = (double.parse(item['qty'].toString()) *
-                          double.parse(item['rate'].toString()));
-
-                      return DataRow(
-                        color: WidgetStateProperty.resolveWith((states) {
-                          if (i.isEven) {
-                            return const Color(0xffFAFBFD);
-                          }
-                          return Colors.white;
-                        }),
-                        cells: [
-                          DataCell(Text("${i + 1}")),
-                          DataCell(Text(item['item_name'])),
-                          DataCell(
-                            SizedBox(
-                              width: 80,
-                              child: TextFormField(
-                                initialValue: item['qty'].toString(),
-                                decoration: const InputDecoration(
-                                  border: OutlineInputBorder(),
-                                  isDense: true,
-                                ),
-                                onChanged: (v) {
-                                  item['qty'] = double.tryParse(v) ?? 0;
-                                  setState(() {});
-                                },
-                              ),
-                            ),
-                          ),
-                          DataCell(
-                            SizedBox(
-                              width: 90,
-                              child: TextFormField(
-                                initialValue: item['rate'].toString(),
-                                decoration: const InputDecoration(
-                                  border: OutlineInputBorder(),
-                                  isDense: true,
-                                ),
-                                onChanged: (v) {
-                                  item['rate'] = double.tryParse(v) ?? 0;
-                                  setState(() {});
-                                },
-                              ),
-                            ),
-                          ),
-                          DataCell(
-                            Text(
-                              amount.toStringAsFixed(2),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          DataCell(
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline),
-                              color: Colors.red,
-                              onPressed: () {
-                                items.removeAt(i);
-                                setState(() {});
-                              },
-                            ),
-                          ),
-                        ],
-                      );
-                    }),
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            /// ================= TOTAL BAR =================
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 14,
-              ),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: Colors.grey.shade200),
-                borderRadius: BorderRadius.circular(10),
-              ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    "Total Amount",
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                    ),
+                  /// 1 SIDE: DOCUMENTS LIST
+                  Expanded(
+                    flex: 2,
+                    child: _documentsCard(),
                   ),
-                  const Spacer(),
-                  Text(
-                    "₹ ${total.toStringAsFixed(2)}",
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  const SizedBox(width: 12),
+
+                  /// 2ND SIDE: ITEMS ON CHECK
+                  Expanded(
+                    flex: 4,
+                    child: _itemsTableCard(),
                   ),
                 ],
               ),
             ),
+            const SizedBox(height: 12),
+            _footer(),
           ],
         ),
       ),
     );
   }
+
+  // ================= HEADER CARD =================
+  Widget _headerCard() {
+    return _card(
+      title: 'Search Purchase Orders',
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 16,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _dateField(),
+          FilledButton.icon(
+            icon: const Icon(Icons.search),
+            onPressed: _loadPOs,
+            label: const Text('Search'),
+          ),
+          if (supplierCtrl.list.isNotEmpty)
+            SizedBox(
+              width: 240,
+              child: DropdownButtonFormField<int>(
+                initialValue: supplierId,
+                decoration: const InputDecoration(
+                  labelText: "Supplier",
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: supplierCtrl.list
+                    .map((Supplier s) => DropdownMenuItem(
+                          value: s.id,
+                          child: Text(s.supplierName, overflow: TextOverflow.ellipsis),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  setState(() {
+                    supplierId = v;
+                  });
+                },
+              ),
+            ),
+          _amountChip('POs Found', ctrl.purchaseOrders.length.toDouble()),
+          if (selectedPoId != null) _amountChip('PO Total', total),
+        ],
+      ),
+    );
+  }
+
+  // ================= DOCUMENTS CARD (LEFT) =================
+  Widget _documentsCard() {
+    return _card(
+      title: 'Documents (${ctrl.purchaseOrders.length})',
+      isExpanded: true,
+      child: ctrl.purchaseOrders.isEmpty
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Text(
+                  'No POs found for this date',
+                  style: TextStyle(color: Colors.grey),
+                ),
+              ),
+            )
+          : ListView.separated(
+              itemCount: ctrl.purchaseOrders.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final po = ctrl.purchaseOrders[index];
+                final id = int.tryParse(po['id'].toString()) ?? 0;
+                final isSelected = selectedPoId == id;
+                final supId = po['supplier_id'];
+                final sup = supplierCtrl.list.cast<Supplier?>().firstWhere(
+                      (s) => s?.id == supId,
+                      orElse: () => null,
+                    );
+
+                return InkWell(
+                  onTap: () => _loadDetails(id, po['po_no'] ?? ''),
+                  borderRadius: BorderRadius.circular(10),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: isSelected ? const Color(0xFFE8F0FE) : Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isSelected ? Theme.of(context).primaryColor : Colors.grey.shade200,
+                        width: isSelected ? 2 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isSelected ? Icons.check_circle : Icons.shopping_bag_outlined,
+                          color: isSelected ? Theme.of(context).primaryColor : Colors.grey.shade600,
+                          size: 22,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                po['po_no'] ?? '',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: isSelected ? Theme.of(context).primaryColor : Colors.black87,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                "Supplier: ${sup?.supplierName ?? (po['supplier_name'] ?? 'N/A')}",
+                                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+
+  // ================= ITEMS TABLE CARD (RIGHT) =================
+  Widget _itemsTableCard() {
+    return _card(
+      title: selectedPoId != null
+          ? 'Items for $selectedPoNo (${items.length})'
+          : 'Document Items',
+      isExpanded: true,
+      child: selectedPoId == null
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.touch_app_outlined, size: 48, color: Colors.grey.shade400),
+                  const SizedBox(height: 12),
+                  const Text(
+                    "Select a Purchase Order from the left list to view and edit items",
+                    style: TextStyle(color: Colors.grey, fontSize: 14),
+                  ),
+                ],
+              ),
+            )
+          : items.isEmpty
+              ? const Center(
+                  child: Text("No items in this PO", style: TextStyle(color: Colors.grey)),
+                )
+              : SingleChildScrollView(
+                  scrollDirection: Axis.vertical,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: DataTable(
+                      headingRowColor: WidgetStateProperty.all(Colors.grey.shade100),
+                      columnSpacing: 24,
+                      columns: const [
+                        DataColumn(label: Text("S.No")),
+                        DataColumn(label: Text("Item")),
+                        DataColumn(label: Text("Qty")),
+                        DataColumn(label: Text("Rate")),
+                        DataColumn(label: Text("Amount")),
+                        DataColumn(label: Text("Action")),
+                      ],
+                      rows: List.generate(items.length, (i) {
+                        final item = items[i];
+                        final itemName = item['item_name'] ?? (item['item_master'] != null ? item['item_master']['item_name'] : '');
+                        final qty = double.tryParse(item['qty'].toString()) ?? 0;
+                        final rate = double.tryParse(item['rate'].toString()) ?? 0;
+                        final amount = qty * rate;
+
+                        return DataRow(
+                          color: WidgetStateProperty.resolveWith(
+                            (states) => i.isEven ? const Color(0xFFFAFAFA) : Colors.white,
+                          ),
+                          cells: [
+                            DataCell(Text("${i + 1}")),
+                            DataCell(Text(itemName.toString(), style: const TextStyle(fontWeight: FontWeight.w500))),
+                            DataCell(
+                              SizedBox(
+                                width: 85,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.shade50,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.grey.shade300),
+                                  ),
+                                  child: TextFormField(
+                                    initialValue: item['qty'].toString(),
+                                    keyboardType: TextInputType.number,
+                                    decoration: const InputDecoration(
+                                      border: InputBorder.none,
+                                      isDense: true,
+                                    ),
+                                    onChanged: (v) {
+                                      item['qty'] = double.tryParse(v) ?? 0;
+                                      setState(() {});
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                            DataCell(
+                              SizedBox(
+                                width: 95,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.shade50,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.grey.shade300),
+                                  ),
+                                  child: TextFormField(
+                                    initialValue: item['rate'].toString(),
+                                    keyboardType: TextInputType.number,
+                                    decoration: const InputDecoration(
+                                      border: InputBorder.none,
+                                      isDense: true,
+                                    ),
+                                    onChanged: (v) {
+                                      item['rate'] = double.tryParse(v) ?? 0;
+                                      setState(() {});
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                            DataCell(
+                              Text(
+                                amount.toStringAsFixed(2),
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            DataCell(
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                tooltip: "Remove Item",
+                                onPressed: () {
+                                  if (items.length == 1) {
+                                    _msg("At least 1 item is required");
+                                    return;
+                                  }
+                                  setState(() {
+                                    items.removeAt(i);
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
+                        );
+                      }),
+                    ),
+                  ),
+                ),
+    );
+  }
+
+  // ================= FOOTER =================
+  Widget _footer() {
+    return Row(
+      children: [
+        if (selectedPoId != null) ...[
+          OutlinedButton.icon(
+            icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+            label: const Text('Cancel PO', style: TextStyle(color: Colors.red)),
+            onPressed: _cancelPO,
+          ),
+          const SizedBox(width: 12),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.print),
+            label: const Text('Reprint'),
+            onPressed: _reprint,
+          ),
+        ],
+        const Spacer(),
+        FilledButton.icon(
+          icon: const Icon(Icons.save),
+          label: const Text('Save Changes'),
+          onPressed: selectedPoId == null ? null : _save,
+        ),
+        const SizedBox(width: 12),
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    );
+  }
+
+  // ================= HELPERS =================
+  Widget _card({String? title, required Widget child, bool isExpanded = false}) => Material(
+        color: Colors.white,
+        elevation: 1,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              if (title != null) ...[
+                Text(
+                  title,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const Divider(),
+              ],
+              isExpanded ? Expanded(child: child) : child,
+            ],
+          ),
+        ),
+      );
+
+  Widget _dateField() => SizedBox(
+        width: 170,
+        child: TextField(
+          controller: dateCtrl,
+          readOnly: true,
+          decoration: const InputDecoration(
+            labelText: 'Date',
+            border: OutlineInputBorder(),
+            isDense: true,
+            suffixIcon: Icon(Icons.calendar_today, size: 18),
+          ),
+          onTap: () async {
+            final d = await showDatePicker(
+              context: context,
+              initialDate: selectedDate,
+              firstDate: DateTime(2020),
+              lastDate: DateTime.now(),
+            );
+            if (d != null) {
+              setState(() {
+                selectedDate = d;
+                dateCtrl.text = DateFormat('dd-MMM-yyyy').format(d);
+              });
+              await _loadPOs();
+            }
+          },
+        ),
+      );
+
+  Widget _amountChip(String label, double value) => Chip(
+        backgroundColor: Colors.blue.shade50,
+        side: BorderSide(color: Colors.blue.shade200),
+        label: Text(
+          '$label: ${value.toStringAsFixed(2)}',
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue.shade800),
+        ),
+      );
 }

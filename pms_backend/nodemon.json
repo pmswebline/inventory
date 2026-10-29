@@ -1,7 +1,18 @@
 {
+    "watch": [
+        "**/*.js"
+    ],
     "ignore": [
         "data/*",
         "logs/*",
-        "*.log"
+        "*.log",
+        "*.json",
+        "*.enc",
+        "*.vbs",
+        "*.exe",
+        "server_config.json",
+        "client.json",
+        "sync_status.json",
+        "backup_status.json"
     ]
 }

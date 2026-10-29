@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+const http = require('http');
 const { apiLimiter } = require('./middlewares/rateLimit.middleware');
 const app = express();
 const loadConfig = require("./utils/decryptConfig");
@@ -136,11 +137,11 @@ if (!fs.existsSync(licensePath)) {
         await propertyDb.authenticate();
 
         console.log('✅ Database connected');
-        await runMigrations(propertyDb);
-
-        console.log('✅ Database migrations complete');
         await propertyDb.sync({ alter: false });
         console.log('✅ Models synced');
+
+        await runMigrations(propertyDb);
+        console.log('✅ Database migrations complete');
         await initializeAllBackups();
     } catch (err) {
         console.error('❌ Database connection failed', err);
@@ -148,12 +149,12 @@ if (!fs.existsSync(licensePath)) {
     }
 })();
 
-
 // routes
 
 app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/public', require('./routes/public.routes'));
 app.use('/api/inventory', require('./routes/inventory.routes'));
+app.use('/api/hrms', require('./routes/hrms.routes'));
 app.use('/api/purchase-orders', require('./routes/purchase.routes'));
 app.use('/api/receiving', require('./routes/receiving.routes'));
 app.use('/api/suppliers', require('./routes/supplier.routes'));
@@ -173,15 +174,60 @@ app.use((err, req, res, next) => {
     res.status(500).json({ success: false, message: 'Server error' });
 });
 
-// server
-const PORT = process.env.PORT || 3000;
+// Helper: automatically persist active port to server_config.json so frontend connects seamlessly
+function updateServerConfigPort(assignedPort) {
+    try {
+        const configPath = path.join(rootDir, 'server_config.json');
+        let configData = {};
+        if (fs.existsSync(configPath)) {
+            try {
+                configData = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+            } catch (e) {
+                configData = {};
+            }
+        }
+        const newBaseUrl = `http://127.0.0.1:${assignedPort}`;
+        if (configData.baseUrl === newBaseUrl) {
+            return;
+        }
+        configData.baseUrl = newBaseUrl;
+        fs.writeFileSync(configPath, JSON.stringify(configData, null, 2), 'utf8');
+        console.log(`✅ [SYSTEM] server_config.json updated to: ${configData.baseUrl}`);
+    } catch (err) {
+        console.error('⚠️ [SYSTEM] Could not update server_config.json:', err.message);
+    }
+}
+
+// Server port auto-detection & collision fallback
+const DEFAULT_PORT = parseInt(process.env.PORT, 10) || 3000;
 const HOST = license.allowed_mode === 'ONLINE' ? '0.0.0.0' : '0.0.0.0';
 
-app.listen(PORT, HOST, () => {
-    console.log(`PMS API running on http://${HOST}:${PORT}`);
-});
+function startListening(portToTry, maxPort) {
+    const serverInstance = http.createServer(app);
 
+    serverInstance.on('error', (err) => {
+        if (err.code === 'EADDRINUSE') {
+            console.warn(`⚠️ [PORT CONFLICT] Port ${portToTry} is already in use by another program.`);
+            if (portToTry < maxPort) {
+                console.log(`🔄 Attempting next port ${portToTry + 1}...`);
+                startListening(portToTry + 1, maxPort);
+            } else {
+                console.error(`❌ [PORT CONFLICT] All ports from ${DEFAULT_PORT} to ${maxPort} are in use.`);
+                process.exit(1);
+            }
+        } else {
+            console.error('❌ Server startup error:', err);
+            process.exit(1);
+        }
+    });
 
+    serverInstance.listen(portToTry, HOST, () => {
+        console.log(`🚀 PMS API running on http://${HOST}:${portToTry}`);
+        updateServerConfigPort(portToTry);
+    });
+}
+
+startListening(DEFAULT_PORT, DEFAULT_PORT + 20);
 
 function initializeAllBackups() {
     console.log("🔄 Initializing background backups for all registered outlets...");

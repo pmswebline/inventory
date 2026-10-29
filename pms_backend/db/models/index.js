@@ -104,6 +104,37 @@ propertyDb.models.item_subcategories =
 propertyDb.models.brands =
     require('../../models/property/brand.model')(propertyDb, DataTypes);
 
+// HRMS
+propertyDb.models.hrms_employees =
+    require('../../models/property/hrms/employee.model')(propertyDb, DataTypes);
+propertyDb.models.hrms_departments =
+    require('../../models/property/hrms/department.model')(propertyDb, DataTypes);
+propertyDb.models.hrms_designations =
+    require('../../models/property/hrms/designation.model')(propertyDb, DataTypes);
+propertyDb.models.hrms_leave_types =
+    require('../../models/property/hrms/leaveType.model')(propertyDb, DataTypes);
+propertyDb.models.hrms_shifts =
+    require('../../models/property/hrms/shift.model')(propertyDb, DataTypes);
+propertyDb.models.hrms_salary_components =
+    require('../../models/property/hrms/salaryComponent.model')(propertyDb, DataTypes);
+propertyDb.models.hrms_salary_grades =
+    require('../../models/property/hrms/salaryGrade.model')(propertyDb, DataTypes);
+propertyDb.models.hrms_holidays =
+    require('../../models/property/hrms/holiday.model')(propertyDb, DataTypes);
+propertyDb.models.hrms_attendance_records =
+    require('../../models/property/hrms/attendance.model')(propertyDb, DataTypes);
+propertyDb.models.hrms_attendance_logs =
+    require('../../models/property/hrms/attendanceLog.model')(propertyDb, DataTypes);
+propertyDb.models.hrms_leave_requests =
+    require('../../models/property/hrms/leaveRequest.model')(propertyDb, DataTypes);
+propertyDb.models.hrms_payroll_runs =
+    require('../../models/property/hrms/payrollRun.model')(propertyDb, DataTypes);
+propertyDb.models.hrms_payroll_items =
+    require('../../models/property/hrms/payrollItem.model')(propertyDb, DataTypes);
+propertyDb.models.hrms_employee_loans =
+    require('../../models/property/hrms/loan.model')(propertyDb, DataTypes);
+propertyDb.models.hrms_bonus_adjustments =
+    require('../../models/property/hrms/bonusAdjustment.model')(propertyDb, DataTypes);
 
 propertyDb.models.system_notification =
     require('../../models/property/system_notification.model')(propertyDb, DataTypes);

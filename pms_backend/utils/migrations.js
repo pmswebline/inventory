@@ -619,7 +619,7 @@ COMMIT;
       await db.query(`
 BEGIN;
 
-ALTER TABLE item_master ADD COLUMN tax INT;
+ALTER TABLE item_master ADD COLUMN IF NOT EXISTS tax INT;
 
      COMMIT;
 
@@ -636,9 +636,9 @@ ALTER TABLE item_master ADD COLUMN tax INT;
       await db.query(`
 BEGIN;
 
-ALTER TABLE purchase_order_items ADD COLUMN tax INT;
+ALTER TABLE purchase_order_items ADD COLUMN IF NOT EXISTS tax INT;
 
-ALTER TABLE request_items ADD COLUMN tax INT;
+ALTER TABLE request_items ADD COLUMN IF NOT EXISTS tax INT;
 
      COMMIT;
 
@@ -653,7 +653,7 @@ ALTER TABLE request_items ADD COLUMN tax INT;
       await db.query(`
         BEGIN;
         -- Changed to snake_case to match your other columns
-        ALTER TABLE system_settings ADD COLUMN is_cloud_enabled BOOLEAN DEFAULT FALSE;
+        ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS is_cloud_enabled BOOLEAN DEFAULT FALSE;
         COMMIT;
       `);
     }
@@ -829,6 +829,53 @@ ALTER TABLE request_items ADD COLUMN tax INT;
         FROM supplier_return_headers srh
         WHERE sri.return_id = srh.id
           AND sri.outlet_id IS NULL;
+
+        COMMIT;
+      `);
+    }
+  },
+  {
+    version: 14,
+    description: "Add HRMS employee profile columns",
+    up: async (db) => {
+      await db.query(`
+        BEGIN;
+
+        CREATE TABLE IF NOT EXISTS hrms_employees (
+          id SERIAL PRIMARY KEY,
+          outlet_id INT NOT NULL,
+          user_id INT,
+          employee_code VARCHAR(50) NOT NULL,
+          employee_name VARCHAR(100) NOT NULL,
+          father_name VARCHAR(100),
+          dob DATE,
+          phone VARCHAR(20),
+          email VARCHAR(100),
+          join_date DATE,
+          salary_grade_id INT,
+          shift_id INT,
+          leave_policy_id INT,
+          loan_limit DECIMAL(14, 2) DEFAULT 0,
+          salary_amount DECIMAL(14, 2) DEFAULT 0,
+          address TEXT,
+          status VARCHAR(20) DEFAULT 'ACTIVE',
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+
+        ALTER TABLE IF EXISTS hrms_employees ADD COLUMN IF NOT EXISTS designation_id INT;
+        ALTER TABLE IF EXISTS hrms_employees ADD COLUMN IF NOT EXISTS department_id INT;
+        ALTER TABLE IF EXISTS hrms_employees ADD COLUMN IF NOT EXISTS designation VARCHAR(255);
+        ALTER TABLE IF EXISTS hrms_employees ADD COLUMN IF NOT EXISTS department VARCHAR(255);
+        ALTER TABLE IF EXISTS hrms_employees ADD COLUMN IF NOT EXISTS city VARCHAR(255);
+        ALTER TABLE IF EXISTS hrms_employees ADD COLUMN IF NOT EXISTS state VARCHAR(255);
+        ALTER TABLE IF EXISTS hrms_employees ADD COLUMN IF NOT EXISTS pincode VARCHAR(50);
+        ALTER TABLE IF EXISTS hrms_employees ADD COLUMN IF NOT EXISTS bank_name VARCHAR(255);
+        ALTER TABLE IF EXISTS hrms_employees ADD COLUMN IF NOT EXISTS ifsc VARCHAR(50);
+        ALTER TABLE IF EXISTS hrms_employees ADD COLUMN IF NOT EXISTS bank_account VARCHAR(100);
+        ALTER TABLE IF EXISTS hrms_employees ADD COLUMN IF NOT EXISTS epf_no VARCHAR(100);
+        ALTER TABLE IF EXISTS hrms_employees ADD COLUMN IF NOT EXISTS pan_no VARCHAR(100);
+        ALTER TABLE IF EXISTS hrms_employees ADD COLUMN IF NOT EXISTS aadhar_no VARCHAR(100);
 
         COMMIT;
       `);
