@@ -1,4 +1,4 @@
-exports.getStockOutReport = async (req, res) => {
+﻿exports.getStockOutReport = async (req, res) => {
     try {
         const { from_date, to_date, type, department, item_id } = req.query;
         const outlet_id = req.user.outlet_id;
@@ -64,6 +64,7 @@ SUM(ii.qty) * AVG(ii.rate) AS total_amount,
             `
             SELECT
                 ih.issue_no,
+                ih.indent_no,
                 ih.issue_date,
                 ih.department,
                 im.item_name,

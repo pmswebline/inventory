@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:excel/excel.dart' as exc;
 import 'package:flutter/material.dart';
@@ -113,13 +113,13 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
             runSpacing: 18,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              // 📅 From Date
+              // ðŸ“… From Date
               _modernDateField('From Date', _fromCtrl, _pickFromDate),
 
-              // 📅 To Date
+              // ðŸ“… To Date
               _modernDateField('To Date', _toCtrl, _pickToDate),
 
-              // 📊 Report Type
+              // ðŸ“Š Report Type
               SizedBox(
                 width: 230,
                 child: DropdownButtonFormField<String>(
@@ -145,10 +145,10 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
                 ),
               ),
 
-              // 🔎 Detail Filters
+              // ðŸ”Ž Detail Filters
               if (ctrl.reportType == 'detail' &&
                   ctrl.originalData.isNotEmpty) ...[
-                // 🏢 Department
+                // ðŸ¢ Department
                 SizedBox(
                   width: 230,
                   child: DropdownButtonFormField<String?>(
@@ -173,7 +173,7 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
                   ),
                 ),
 
-                // 📦 Item
+                // ðŸ“¦ Item
                 SizedBox(
                   width: 230,
                   child: DropdownButtonFormField<String?>(
@@ -199,7 +199,7 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
                 ),
               ],
 
-              // ▶ Generate Button
+              // â–¶ Generate Button
               SizedBox(
                 height: 48,
                 child: ElevatedButton.icon(
@@ -301,7 +301,21 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
     );
   }
 
+  Map<String, List<dynamic>> get groupedByIssue {
+    final map = <String, List<dynamic>>{};
+    for (final item in ctrl.data) {
+      final key = item['issue_no']?.toString() ?? 'Unknown';
+      map.putIfAbsent(key, () => []);
+      map[key]!.add(item);
+    }
+    return map;
+  }
+
   Widget _tableSection() {
+    if (ctrl.reportType == 'detail') {
+      return _buildGroupedDetailSection();
+    }
+
     return SingleChildScrollView(
       scrollDirection: Axis.vertical,
       child: SingleChildScrollView(
@@ -314,6 +328,180 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
             (i) => _buildRow(ctrl.data[i], i),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildGroupedDetailSection() {
+    final groups = groupedByIssue;
+    if (groups.isEmpty) {
+      return const Center(
+        child: Text(
+          'No Data Found',
+          style: TextStyle(color: Colors.grey),
+        ),
+      );
+    }
+
+    return ListView(
+      children: groups.entries.map((entry) {
+        final issueNo = entry.key;
+        final items = entry.value;
+        final first = items.first;
+        final indentNo = (first['indent_no'] != null && first['indent_no'].toString().trim().isNotEmpty)
+            ? first['indent_no'].toString()
+            : '-';
+        final issueDate = first['issue_date'] != null
+            ? first['issue_date'].toString().split('T')[0]
+            : '';
+        final dept = first['department']?.toString() ?? '';
+        final issueTotal = items.fold<double>(
+          0,
+          (sum, i) => sum + (double.tryParse(i['net_amount'].toString()) ?? 0),
+        );
+        final issueQty = items.fold<double>(
+          0,
+          (sum, i) => sum + (double.tryParse(i['qty'].toString()) ?? 0),
+        );
+
+        return Card(
+          margin: const EdgeInsets.only(bottom: 16),
+          elevation: 0.5,
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: Colors.grey.shade300),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Group Header: Issue No, Indent No, Date, Dept, Issue Net
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _infoBadge(Icons.receipt_long, "Issue No", issueNo, Colors.indigo),
+                        _infoBadge(Icons.assignment, "Indent No", indentNo, Colors.teal),
+                        if (issueDate.isNotEmpty)
+                          _infoBadge(Icons.calendar_today, "Date", issueDate, Colors.blueGrey),
+                        if (dept.isNotEmpty)
+                          _infoBadge(Icons.business, "Dept", dept, Colors.deepPurple),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.green.shade50,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.green.shade300),
+                      ),
+                      child: Text(
+                        "Issue Net: ₹${issueTotal.toStringAsFixed(2)}",
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: Colors.green.shade800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const Divider(height: 1),
+                const SizedBox(height: 8),
+
+                // Table of items for this issue
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: DataTable(
+                    headingRowColor: WidgetStateProperty.all(Colors.blueGrey.shade50),
+                    columns: const [
+                      DataColumn(label: Text('Item')),
+                      DataColumn(label: Text('Brand')),
+                      DataColumn(label: Text('Unit')),
+                      DataColumn(label: Text('Qty')),
+                      DataColumn(label: Text('Rate')),
+                      DataColumn(label: Text('Amount')),
+                      DataColumn(label: Text('GST %')),
+                      DataColumn(label: Text('GST')),
+                      DataColumn(label: Text('Net')),
+                    ],
+                    rows: items.map((e) {
+                      return DataRow(
+                        cells: [
+                          DataCell(Text(e['item_name'] ?? '')),
+                          DataCell(Text(e['brand'] ?? '')),
+                          DataCell(Text(e['unit'] ?? '')),
+                          DataCell(Text(e['qty']?.toString() ?? '0')),
+                          DataCell(Text(double.parse(e['rate'].toString()).toStringAsFixed(2))),
+                          DataCell(Text(double.parse(e['amount'].toString()).toStringAsFixed(2))),
+                          DataCell(Text(double.parse(e['tax'].toString()).toStringAsFixed(2))),
+                          DataCell(Text(double.parse(e['gst'].toString()).toStringAsFixed(2))),
+                          DataCell(Text(
+                            double.parse(e['net_amount'].toString()).toStringAsFixed(2),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          )),
+                        ],
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    "Items: ${items.length}  |  Total Qty: ${issueQty.toStringAsFixed(2)}  |  Total Net: ₹${issueTotal.toStringAsFixed(2)}",
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey.shade700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _infoBadge(IconData icon, String label, String value, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withOpacity(0.2)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 5),
+          Text(
+            "$label: ",
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.grey.shade700,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 12,
+              color: color,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -483,6 +671,10 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
             "Net"
           ]
         : [
+            "Issue No",
+            "Indent No",
+            "Date",
+            "Department",
             "Item",
             "Brand",
             "Unit",
@@ -491,8 +683,7 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
             "Amount",
             "GST %",
             "GST",
-            "Net",
-            "Department"
+            "Net"
           ];
 
     // ===== Header =====
@@ -539,17 +730,19 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
         setCell(
             8, exc.DoubleCellValue(double.parse(e['net_amount'].toString())));
       } else {
-        setCell(0, exc.TextCellValue(e['item_name'] ?? ''));
-        setCell(1, exc.TextCellValue(e['brand'] ?? ''));
-        setCell(2, exc.TextCellValue(e['unit'] ?? ''));
-        setCell(3, exc.DoubleCellValue(double.parse(e['qty'].toString())));
-        setCell(4, exc.DoubleCellValue(double.parse(e['rate'].toString())));
-        setCell(5, exc.DoubleCellValue(double.parse(e['amount'].toString())));
-        setCell(6, exc.DoubleCellValue(double.parse(e['tax'].toString())));
-        setCell(7, exc.DoubleCellValue(double.parse(e['gst'].toString())));
-        setCell(
-            8, exc.DoubleCellValue(double.parse(e['net_amount'].toString())));
-        setCell(9, exc.TextCellValue(e['department'] ?? ''));
+        setCell(0, exc.TextCellValue(e['issue_no']?.toString() ?? ''));
+        setCell(1, exc.TextCellValue(e['indent_no']?.toString() ?? '-'));
+        setCell(2, exc.TextCellValue(e['issue_date'] != null ? e['issue_date'].toString().split('T')[0] : ''));
+        setCell(3, exc.TextCellValue(e['department'] ?? ''));
+        setCell(4, exc.TextCellValue(e['item_name'] ?? ''));
+        setCell(5, exc.TextCellValue(e['brand'] ?? ''));
+        setCell(6, exc.TextCellValue(e['unit'] ?? ''));
+        setCell(7, exc.DoubleCellValue(double.tryParse(e['qty'].toString()) ?? 0));
+        setCell(8, exc.DoubleCellValue(double.tryParse(e['rate'].toString()) ?? 0));
+        setCell(9, exc.DoubleCellValue(double.tryParse(e['amount'].toString()) ?? 0));
+        setCell(10, exc.DoubleCellValue(double.tryParse(e['tax'].toString()) ?? 0));
+        setCell(11, exc.DoubleCellValue(double.tryParse(e['gst'].toString()) ?? 0));
+        setCell(12, exc.DoubleCellValue(double.tryParse(e['net_amount'].toString()) ?? 0));
       }
 
       row++;
@@ -615,16 +808,17 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
                   "Net"
                 ]
               : [
+                  "Issue No",
+                  "Indent No",
                   "Item",
                   "Brand",
                   "Unit",
                   "Qty",
                   "Rate",
-                  "Net",
                   "Amount",
-                  "Tax",
-                  "Gst",
-                  "Department"
+                  "GST",
+                  "Net",
+                  "Dept"
                 ];
 
           return [
@@ -654,13 +848,14 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
                   ];
                 } else {
                   return [
+                    e['issue_no']?.toString() ?? '',
+                    e['indent_no']?.toString() ?? '-',
                     e['item_name'] ?? '',
                     e['brand'] ?? '',
                     e['unit'] ?? '',
                     e['qty'].toString(),
                     double.parse(e['rate'].toString()).toStringAsFixed(2),
                     double.parse(e['amount'].toString()).toStringAsFixed(2),
-                    double.parse(e['tax'].toString()).toStringAsFixed(2),
                     double.parse(e['gst'].toString()).toStringAsFixed(2),
                     double.parse(e['net_amount'].toString()).toStringAsFixed(2),
                     e['department'] ?? '',
