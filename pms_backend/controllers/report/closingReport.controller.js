@@ -1,4 +1,4 @@
-exports.getClosingReport = async (req, res) => {
+﻿exports.getClosingReport = async (req, res) => {
   try {
     const outlet_id = req.user.outlet_id;
     const { from_date, to_date } = req.query;
@@ -11,7 +11,7 @@ exports.getClosingReport = async (req, res) => {
         im.item_group AS "group",
         im.item_name  AS name,
         im.unit       AS unit,
-        COALESCE(AVG(im.rate),0) AS "avgRate",
+        COALESCE(im.rate, 0) AS "avgRate",
 
         /* Opening Balance (Before from_date) */
         (
@@ -73,7 +73,8 @@ exports.getClosingReport = async (req, res) => {
         im.item_group,
         im.item_name,
         im.unit,
-        im.opening_balance
+        im.opening_balance,
+        im.rate
 
       ORDER BY im.item_group, im.item_name
     `, {
@@ -94,9 +95,11 @@ exports.getClosingReport = async (req, res) => {
         - Number(r.damage)
         - Number(r.Suppreturn);
 
+      const amount = Math.round(closing * Number(r.avgRate) * 100) / 100;
       return {
         ...r,
-        closing
+        closing,
+        amount
       };
     });
 

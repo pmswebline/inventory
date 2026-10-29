@@ -882,6 +882,19 @@ ALTER TABLE request_items ADD COLUMN IF NOT EXISTS tax INT;
     }
   },
 
+  {
+    version: 15,
+    description: "Add opening_rate to item_master for Weighted Average Rate",
+    up: async (db) => {
+      await db.query(`
+        BEGIN;
+        ALTER TABLE item_master ADD COLUMN IF NOT EXISTS opening_rate NUMERIC(12,2);
+        UPDATE item_master SET opening_rate = rate WHERE opening_rate IS NULL;
+        COMMIT;
+      `);
+    }
+  },
+
 ];
 
 module.exports = migrations;

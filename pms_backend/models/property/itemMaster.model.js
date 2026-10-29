@@ -1,4 +1,4 @@
-module.exports = (sequelize, DataTypes) => {
+﻿module.exports = (sequelize, DataTypes) => {
 
     console.log({
         response: "itemamster___"
@@ -48,6 +48,10 @@ module.exports = (sequelize, DataTypes) => {
             },
 
             rate: {
+                type: DataTypes.DECIMAL(12, 2),
+                defaultValue: 0
+            },
+            opening_rate: {
                 type: DataTypes.DECIMAL(12, 2),
                 defaultValue: 0
             },

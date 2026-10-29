@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 
 import '../../controllers/reports/stock_balance_controller.dart';
@@ -95,7 +95,7 @@ class _StockBalanceScreenState extends State<StockBalanceScreen> {
         _kpiCard('Low Stock', ctrl.lowStockCount.toString(), Icons.warning,
             Colors.red),
         const SizedBox(width: 12),
-        _kpiCard('Stock Value', '₹${ctrl.totalValue.toStringAsFixed(0)}',
+        _kpiCard('Stock Value', 'â‚¹${ctrl.totalValue.toStringAsFixed(0)}',
             Icons.currency_rupee, Colors.purple),
       ],
     );
@@ -186,7 +186,7 @@ class _StockBalanceScreenState extends State<StockBalanceScreen> {
                     DataColumn(label: Text('Unit')),
                     DataColumn(label: Text('Reorder')),
                     DataColumn(label: Text('Balance')),
-                    DataColumn(label: Text('Rate')),
+                    DataColumn(label: Text('Avg Rate')),
                     DataColumn(label: Text('Value')),
                   ],
                   rows: ctrl.items.map((e) {

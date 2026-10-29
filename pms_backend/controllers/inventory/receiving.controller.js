@@ -1,7 +1,54 @@
-const audit = require('../../services/audit.service');
+﻿const audit = require('../../services/audit.service');
 const { insertLedger } = require('../../services/stockLedger.service');
 const { Op } = require('sequelize');
 const { buildDocumentNumber } = require('../../services/numbering.service');
+
+/**
+ * Recalculate Weighted Average Rate (WAR) for affected items and store in item_master.rate
+ * WAR = (opening_balance x opening_rate + SUM_grn(qty x rate)) / (opening_balance + SUM_grn_qty)
+ */
+async function updateWeightedAvgRate(db, outlet_id, itemCodes, transaction = null) {
+    if (!itemCodes || itemCodes.length === 0) return;
+    const uniqueCodes = [...new Set(itemCodes.filter(Boolean))];
+    if (uniqueCodes.length === 0) return;
+
+    const placeholders = uniqueCodes.map((_, i) => `:code${i}`).join(', ');
+    const replacements = { outlet_id };
+    uniqueCodes.forEach((c, i) => { replacements[`code${i}`] = c; });
+
+    const queryOptions = { replacements };
+    if (transaction) queryOptions.transaction = transaction;
+
+    await db.query(`
+        WITH grn_agg AS (
+            SELECT
+                im2.item_code,
+                COALESCE(SUM(gri.qty), 0)            AS total_qty,
+                COALESCE(SUM(gri.qty * gri.rate), 0) AS total_val
+            FROM item_master im2
+            LEFT JOIN goods_receipt_items gri
+                ON gri.item_code = im2.item_code AND gri.outlet_id = im2.outlet_id
+            LEFT JOIN goods_receipts gr
+                ON gr.id = gri.grn_id AND gr.status != 'CANCELLED'
+            WHERE im2.outlet_id = :outlet_id
+              AND im2.item_code IN (${placeholders})
+            GROUP BY im2.item_code
+        )
+        UPDATE item_master im
+        SET rate = ROUND(
+            CASE
+                WHEN (COALESCE(im.opening_balance, 0) + ga.total_qty) > 0
+                THEN (
+                    (COALESCE(im.opening_balance, 0) * COALESCE(im.opening_rate, im.rate, 0))
+                    + ga.total_val
+                ) / (COALESCE(im.opening_balance, 0) + ga.total_qty)
+                ELSE COALESCE(im.opening_rate, im.rate, 0)
+            END, 2)
+        FROM grn_agg ga
+        WHERE im.item_code = ga.item_code
+          AND im.outlet_id = :outlet_id;
+    `, queryOptions);
+}
 
 const normalizeItemStatus = (status, fallback = 'CLOSED') => {
     const value = String(status || fallback).toUpperCase();
@@ -25,6 +72,7 @@ const deriveHeaderStatus = (items = [], fallback = 'OPEN') => {
 
     return 'PARTIAL';
 };
+
 exports.createReceiving = async (req, res) => {
     const t = await req.propertyDb.transaction();
 
@@ -61,7 +109,7 @@ exports.createReceiving = async (req, res) => {
 
         const netAmount = total + gst;
 
-        // 1️⃣ CREATE GRN
+        // 1. CREATE GRN
         const grn = await req.propertyDb.models.goods_receipts.create({
             outlet_id,
             grn_no: grnNumber.number,
@@ -77,14 +125,14 @@ exports.createReceiving = async (req, res) => {
             created_by: user_id
         }, { transaction: t });
 
-        // 2️⃣ GRN ITEMS + STOCK LEDGER
+        // 2. GRN ITEMS + STOCK LEDGER
         for (const i of items) {
             await req.propertyDb.models.goods_receipt_items.create({
                 grn_id: grn.id,
                 outlet_id,
                 item_id: i.item_id,
-                item_code: i.code,
-                item_name: i.name,
+                item_code: i.code || i.item_code,
+                item_name: i.name || i.item_name,
                 brand: i.brand,
                 unit: i.unit,
                 qty: i.qty,
@@ -93,14 +141,13 @@ exports.createReceiving = async (req, res) => {
                 amount: i.qty * i.rate,
                 gst_amount: (i.qty * i.rate) * (i.tax || 0) / 100,
                 ...(i.expiry_date !== undefined ? { expiry_date: i.expiry_date } : {}),
-                expiry_date: i.expiry_date,
                 status: normalizeItemStatus(i.status, 'CLOSED')
             }, { transaction: t });
 
             await insertLedger({
                 db: req.propertyDb,
                 outlet_id,
-                item_code: i.code,
+                item_code: i.code || i.item_code,
                 txn_date: receipt_date,
                 txn_type: 'IN',
                 ref_no: grnNumber.number,
@@ -109,10 +156,7 @@ exports.createReceiving = async (req, res) => {
             });
         }
 
-
-
-
-        // 3️⃣ CREATE SUPPLIER BILL (UNPAID)
+        // 3. CREATE SUPPLIER BILL (UNPAID)
         await req.propertyDb.models.supplier_bills.create({
             outlet_id,
             supplier_id,
@@ -124,7 +168,6 @@ exports.createReceiving = async (req, res) => {
         }, { transaction: t });
 
         if (po_no && po_no.toString().trim() !== '') {
-
             for (const i of items) {
                 await req.propertyDb.models.purchase_order_items.update(
                     { status: normalizeItemStatus(i.status, 'CLOSED') },
@@ -160,6 +203,11 @@ exports.createReceiving = async (req, res) => {
                 }
             );
         }
+
+        // 4. AUTO UPDATE WEIGHTED AVERAGE RATE ON ITEM MASTER
+        const itemCodes_create = items.map(i => i.code || i.item_code).filter(Boolean);
+        await updateWeightedAvgRate(req.propertyDb, outlet_id, itemCodes_create, t);
+
         await audit.log({
             req,
             module: 'RECEIVING',
@@ -168,6 +216,7 @@ exports.createReceiving = async (req, res) => {
             recordId: grn.id,
             newData: req.body
         });
+
         await t.commit();
 
         res.json({
@@ -179,10 +228,10 @@ exports.createReceiving = async (req, res) => {
         });
 
     } catch (err) {
-        console.error("❌ FULL ERROR:", err);
+        console.error("FULL ERROR:", err);
 
         if (err.errors) {
-            console.error("❌ VALIDATION DETAILS:");
+            console.error("VALIDATION DETAILS:");
             err.errors.forEach(e => {
                 console.error("Field:", e.path);
                 console.error("Message:", e.message);
@@ -198,9 +247,7 @@ exports.createReceiving = async (req, res) => {
             details: err.errors || null
         });
     }
-
 };
-
 
 exports.updateReceivingItem = async (req, res) => {
     const t = await req.propertyDb.transaction();
@@ -235,7 +282,7 @@ exports.updateReceivingItem = async (req, res) => {
         // STOCK LEDGER ADJUSTMENT
         if (diffQty !== 0) {
             if (diffQty > 0) {
-                // MORE RECEIVED → STOCK IN
+                // MORE RECEIVED -> STOCK IN
                 await req.propertyDb.models.stock_ledger.create({
                     outlet_id: item.outlet_id,
                     item_code: item.item_code,
@@ -246,7 +293,7 @@ exports.updateReceivingItem = async (req, res) => {
                     qty_out: 0
                 }, { transaction: t });
             } else {
-                // LESS RECEIVED → STOCK OUT (REVERSAL)
+                // LESS RECEIVED -> STOCK OUT (REVERSAL)
                 await req.propertyDb.models.stock_ledger.create({
                     outlet_id: item.outlet_id,
                     item_code: item.item_code,
@@ -258,6 +305,9 @@ exports.updateReceivingItem = async (req, res) => {
                 }, { transaction: t });
             }
         }
+
+        // AUTO UPDATE WEIGHTED AVERAGE RATE ON ITEM MASTER
+        await updateWeightedAvgRate(req.propertyDb, item.outlet_id, [item.item_code], t);
 
         await t.commit();
 
@@ -279,16 +329,12 @@ exports.updateReceivingItem = async (req, res) => {
     }
 };
 
-
 exports.modifyReceiving = async (req, res) => {
-
     const t = await req.propertyDb.transaction();
 
     try {
-
         const { id } = req.params;
         const { supplier_id, items } = req.body;
-
         const outlet_id = req.user.outlet_id;
 
         const grn = await req.propertyDb.models.goods_receipts.findOne({
@@ -306,7 +352,7 @@ exports.modifyReceiving = async (req, res) => {
             });
         }
 
-        /// UPDATE SUPPLIER
+        // UPDATE SUPPLIER
         await grn.update(
             { supplier_id },
             { transaction: t }
@@ -316,7 +362,6 @@ exports.modifyReceiving = async (req, res) => {
         let gst = 0;
 
         for (const i of items) {
-
             const item = await req.propertyDb.models.goods_receipt_items.findOne({
                 where: {
                     id: i.id,
@@ -330,7 +375,7 @@ exports.modifyReceiving = async (req, res) => {
             const oldQty = item.qty;
             const diffQty = i.qty - oldQty;
 
-            /// UPDATE ITEM
+            // UPDATE ITEM
             await item.update({
                 qty: i.qty,
                 rate: i.rate,
@@ -339,11 +384,9 @@ exports.modifyReceiving = async (req, res) => {
                 ...(i.expiry_date !== undefined ? { expiry_date: i.expiry_date } : {})
             }, { transaction: t });
 
-            /// LEDGER ADJUSTMENT
+            // LEDGER ADJUSTMENT
             if (diffQty !== 0) {
-
                 if (diffQty > 0) {
-
                     await insertLedger({
                         db: req.propertyDb,
                         outlet_id,
@@ -354,9 +397,7 @@ exports.modifyReceiving = async (req, res) => {
                         qty_in: diffQty,
                         transaction: t
                     });
-
                 } else {
-
                     await insertLedger({
                         db: req.propertyDb,
                         outlet_id,
@@ -367,27 +408,23 @@ exports.modifyReceiving = async (req, res) => {
                         qty_out: Math.abs(diffQty),
                         transaction: t
                     });
-
                 }
-
             }
 
             total += i.qty * i.rate;
-            gst += (i.qty * i.rate) * i.tax / 100;
-
+            gst += (i.qty * i.rate) * (i.tax || 0) / 100;
         }
 
         const netAmount = total + gst;
 
-        /// UPDATE GRN TOTAL
+        // UPDATE GRN TOTAL
         await grn.update({
             total_amount: total,
             total_gst: gst,
             net_amount: netAmount
         }, { transaction: t });
+
         const Bill = req.propertyDb.models.supplier_bills;
-
-
         const bill = await Bill.findOne({
             where: {
                 bill_no: grn.supplier_bill_no,
@@ -396,33 +433,28 @@ exports.modifyReceiving = async (req, res) => {
             transaction: t
         });
 
-        if (!bill) {
-            throw new Error('Supplier bill not found');
+        if (bill) {
+            const totalPaid = Number(bill.paid_amount || 0);
+            const totalBill = Number(netAmount);
+
+            let status = 'UNPAID';
+            if (totalPaid >= totalBill) {
+                status = 'PAID';
+            } else if (totalPaid > 0) {
+                status = 'PARTIAL';
+            }
+
+            await req.propertyDb.models.supplier_bills.update({
+                bill_amount: netAmount,
+                status: status
+            }, {
+                where: {
+                    bill_no: grn.supplier_bill_no,
+                    supplier_id: supplier_id
+                },
+                transaction: t
+            });
         }
-
-        // 2️⃣ Calculate status
-        const totalPaid = Number(bill.paid_amount || 0);
-        const totalBill = Number(netAmount);
-
-        let status = 'UNPAID';
-
-        if (totalPaid >= totalBill) {
-            status = 'PAID';
-        } else if (totalPaid > 0) {
-            status = 'PARTIAL';
-        }
-        /// UPDATE SUPPLIER BILL
-        await req.propertyDb.models.supplier_bills.update({
-            bill_amount: netAmount,
-            status: status
-        }, {
-            where: {
-                bill_no: grn.supplier_bill_no,
-                supplier_id: supplier_id
-            },
-            transaction: t
-        });
-
 
         await req.propertyDb.models.system_notifications.create({
             outlet_id: req.user.outlet_id,
@@ -433,6 +465,15 @@ exports.modifyReceiving = async (req, res) => {
             entity_id: 0
         }, { transaction: t });
 
+        // AUTO UPDATE WEIGHTED AVERAGE RATE ON ITEM MASTER
+        const grnItemsForWar = await req.propertyDb.models.goods_receipt_items.findAll({
+            where: { grn_id: grn.id, outlet_id },
+            attributes: ['item_code'],
+            transaction: t
+        });
+        const itemCodes_mod = [...new Set(grnItemsForWar.map(x => x.item_code).filter(Boolean))];
+        await updateWeightedAvgRate(req.propertyDb, outlet_id, itemCodes_mod, t);
+
         await t.commit();
 
         res.json({
@@ -441,23 +482,16 @@ exports.modifyReceiving = async (req, res) => {
         });
 
     } catch (err) {
-
         await t.rollback();
-
         res.status(500).json({
             success: false,
             error: err.message
         });
-
     }
-
 };
 
-
 exports.getReceivingByDate = async (req, res) => {
-
     try {
-
         const outlet_id = req.user.outlet_id;
         const { date } = req.query;
 
@@ -491,20 +525,15 @@ exports.getReceivingByDate = async (req, res) => {
         });
 
     } catch (err) {
-
         res.status(500).json({
             success: false,
             error: err.message
         });
-
     }
-
 };
 
 exports.getReceivingDetails = async (req, res) => {
-
     try {
-
         const outlet_id = req.user.outlet_id;
         const { id } = req.params;
 
@@ -531,15 +560,13 @@ exports.getReceivingDetails = async (req, res) => {
         });
 
     } catch (err) {
-
         res.status(500).json({
             success: false,
             error: err.message
         });
-
     }
-
 };
+
 exports.deleteReceivingItem = async (req, res) => {
     const t = await req.propertyDb.transaction();
 
@@ -567,6 +594,10 @@ exports.deleteReceivingItem = async (req, res) => {
         }, { transaction: t });
 
         await item.destroy({ transaction: t });
+
+        // AUTO UPDATE WEIGHTED AVERAGE RATE ON ITEM MASTER
+        await updateWeightedAvgRate(req.propertyDb, item.outlet_id, [item.item_code], t);
+
         await t.commit();
 
         await audit.log({
@@ -585,7 +616,6 @@ exports.deleteReceivingItem = async (req, res) => {
         res.status(500).json({ success: false, error: err.message });
     }
 };
-
 
 exports.updateReceiving = async (req, res) => {
     const t = await req.propertyDb.transaction();
@@ -654,6 +684,11 @@ exports.cancelReceiving = async (req, res) => {
         }
 
         await grn.update({ status: 'CANCELLED' }, { transaction: t });
+
+        // AUTO UPDATE WEIGHTED AVERAGE RATE ON ITEM MASTER
+        const cancelledItemCodes = grn.goods_receipt_items.map(x => x.item_code).filter(Boolean);
+        await updateWeightedAvgRate(req.propertyDb, grn.outlet_id, cancelledItemCodes, t);
+
         await t.commit();
 
         await audit.log({
@@ -672,7 +707,6 @@ exports.cancelReceiving = async (req, res) => {
     }
 };
 
-
 exports.listReceiving = async (req, res) => {
     const data = await req.propertyDb.models.goods_receipts.findAll({
         where: { outlet_id: req.user.outlet_id },
@@ -681,6 +715,7 @@ exports.listReceiving = async (req, res) => {
 
     res.json({ success: true, data });
 };
+
 exports.getReceiving = async (req, res) => {
     const grn = await req.propertyDb.models.goods_receipts.findOne({
         where: {
@@ -694,9 +729,6 @@ exports.getReceiving = async (req, res) => {
 
     res.json({ success: true, data: grn });
 };
-
-
-
 
 exports.getNextGrnNo = async (req, res) => {
     try {

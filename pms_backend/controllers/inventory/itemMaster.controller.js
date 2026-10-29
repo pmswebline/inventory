@@ -1,4 +1,4 @@
-const audit = require('../../services/audit.service');
+﻿const audit = require('../../services/audit.service');
 const { Op } = require('sequelize');
 
 
@@ -30,6 +30,7 @@ exports.createItem = async (req, res) => {
             brand,
             unit,
             rate,
+            opening_rate: rate,
             opening_balance,
             min_level,
             max_level,
@@ -173,6 +174,7 @@ exports.bulkImportItems = async (req, res) => {
                 brand: row.brand,
                 unit: row.unit,
                 rate: parseFloat(row.rate) || 0,
+                opening_rate: parseFloat(row.rate) || 0,
                 tax: parseInt(row.tax) || 0,
                 opening_balance: parseFloat(row.opening_balance) || 0,
                 min_level: parseInt(row.min_level) || 0,
