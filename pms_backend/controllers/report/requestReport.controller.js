@@ -1,4 +1,4 @@
-const { Op } = require('sequelize');
+﻿const { Op } = require('sequelize');
 
 exports.getRequestReport = async (req, res) => {
     try {
@@ -14,24 +14,24 @@ exports.getRequestReport = async (req, res) => {
 
         const where = { outlet_id };
 
-        // 📅 Date filter
+        // ðŸ“… Date filter
         if (from_date && to_date) {
             where.request_date = {
                 [Op.between]: [from_date, to_date]
             };
         }
 
-        // 📌 Status filter
+        // ðŸ“Œ Status filter
         if (status) {
             where.status = status;
         }
 
-        // 🏢 Department filter
+        // ðŸ¢ Department filter
         if (department) {
             where.department = department;
         }
 
-        // 🔎 Search by request no
+        // ðŸ”Ž Search by request no
         if (search) {
             where.request_no = {
                 [Op.iLike]: `%${search}%`
@@ -48,7 +48,7 @@ exports.getRequestReport = async (req, res) => {
                         {
                             model: req.propertyDb.models.item_master,
                             as: 'item_master',
-                            attributes: ['item_name']
+                            attributes: ['item_name', 'brand']
                         }
                     ]
                 }
@@ -56,7 +56,7 @@ exports.getRequestReport = async (req, res) => {
             order: [['request_date', 'DESC']]
         });
 
-        // 🔁 Format response grouped by header
+        // ðŸ” Format response grouped by header
         const formatted = headers.map(h => {
 
             let totalQty = 0;
@@ -69,6 +69,7 @@ exports.getRequestReport = async (req, res) => {
 
                 return {
                     item_name: i.item_master?.item_name || '',
+                    brand: i.item_master?.brand || '',
                     qty: Number(i.qty),
                     rate: Number(i.rate),
                     amount

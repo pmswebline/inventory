@@ -9,6 +9,7 @@ import '../../controllers/purchase/purchase_order_modify_controller.dart';
 import '../../controllers/settings/property_info_controller.dart'
     show PropertyInfoController;
 import '../../core/api/api_client.dart';
+import '../../core/auth/token_storage.dart';
 import '../../core/api/endpoints.dart';
 import '../../models/common/property_info_model.dart';
 import '../../models/inventory/purchase_order_model.dart';
@@ -26,6 +27,7 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
   final ctrl = PurchaseOrderModifyController();
   final supplierCtrl = SupplierController();
   final propertyCtrl = PropertyInfoController();
+  String _currentUserName = '';
   PropertyInfo? propertyInfo;
   DateTime selectedDate = DateTime.now();
   final dateCtrl = TextEditingController();
@@ -48,6 +50,11 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
 
   Future<void> _loadPropertyInfo() async {
     await propertyCtrl.load();
+    TokenStorage.getUser().then((u) {
+      if (u != null && mounted) {
+        setState(() => _currentUserName = u['username']?.toString() ?? u['name']?.toString() ?? '');
+      }
+    });
     setState(() {
       propertyInfo = propertyCtrl.data;
     });
@@ -588,6 +595,7 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                       columns: const [
                         DataColumn(label: Text("S.No")),
                         DataColumn(label: Text("Item")),
+                        DataColumn(label: Text("Brand")),
                         DataColumn(label: Text("Qty")),
                         DataColumn(label: Text("Rate")),
                         DataColumn(label: Text("Amount")),
@@ -596,6 +604,7 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                       rows: List.generate(items.length, (i) {
                         final item = items[i];
                         final itemName = item['item_name'] ?? (item['item_master'] != null ? item['item_master']['item_name'] : '');
+                        final brand = item['brand'] ?? (item['item_master'] != null ? item['item_master']['brand'] : '') ?? '';
                         final qty = double.tryParse(item['qty'].toString()) ?? 0;
                         final rate = double.tryParse(item['rate'].toString()) ?? 0;
                         final amount = qty * rate;
@@ -607,6 +616,7 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                           cells: [
                             DataCell(Text("${i + 1}")),
                             DataCell(Text(itemName.toString(), style: const TextStyle(fontWeight: FontWeight.w500))),
+                            DataCell(Text(brand.toString())),
                             DataCell(
                               SizedBox(
                                 width: 85,

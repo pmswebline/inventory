@@ -1,3 +1,4 @@
+import '../../core/auth/token_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -21,6 +22,7 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
   final ctrl = IssueModifyController();
   final issueCtrl = IssueController();
   final propertyCtrl = PropertyInfoController();
+  String _currentUserName = '';
   DateTime selectedDate = DateTime.now();
   final dateCtrl = TextEditingController();
   PropertyInfo? propertyInfo;
@@ -43,6 +45,11 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
     setState(() => isLoading = true);
     await issueCtrl.getdepartment();
     await propertyCtrl.load();
+    TokenStorage.getUser().then((u) {
+      if (u != null && mounted) {
+        setState(() => _currentUserName = u['username']?.toString() ?? u['name']?.toString() ?? '');
+      }
+    });
     propertyInfo = propertyCtrl.data;
     await _loadIssues();
     setState(() => isLoading = false);
@@ -210,12 +217,13 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
           pw.Table(
             border: pw.TableBorder.all(width: 0.5),
             columnWidths: {
-              0: const pw.FixedColumnWidth(30),
+              0: const pw.FixedColumnWidth(25),
               1: const pw.FlexColumnWidth(2),
-              2: const pw.FlexColumnWidth(1),
+              2: const pw.FlexColumnWidth(1.5),
               3: const pw.FlexColumnWidth(1),
               4: const pw.FlexColumnWidth(1),
               5: const pw.FlexColumnWidth(1),
+              6: const pw.FlexColumnWidth(1),
             },
             children: [
               pw.TableRow(
@@ -223,6 +231,7 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
                 children: [
                   _cell("S.No", bold: true),
                   _cell("Item"),
+                  _cell("Brand"),
                   _cell("Unit"),
                   _cell("Qty"),
                   _cell("Rate"),
@@ -234,11 +243,13 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
                 final qty = double.tryParse(r['qty'].toString()) ?? 0;
                 final rate = double.tryParse(r['rate'].toString()) ?? 0;
                 final amount = qty * rate;
+                final brand = r['brand'] ?? (r['item_master'] != null ? r['item_master']['brand'] : '') ?? '';
 
                 return pw.TableRow(
                   children: [
                     _cell("${i + 1}"),
                     _cell(r['item_name'] ?? ''),
+                    _cell(brand.toString()),
                     _cell(r['unit'] ?? ""),
                     _cell(qty.toString()),
                     _cell(rate.toStringAsFixed(2)),
@@ -515,6 +526,7 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
                       columns: const [
                         DataColumn(label: Text("S.No")),
                         DataColumn(label: Text("Item")),
+                        DataColumn(label: Text("Brand")),
                         DataColumn(label: Text("Unit")),
                         DataColumn(label: Text("Qty")),
                         DataColumn(label: Text("Rate")),
@@ -524,6 +536,7 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
                       rows: List.generate(items.length, (i) {
                         final item = items[i];
                         final itemName = item['item_name'] ?? (item['item_master'] != null ? item['item_master']['item_name'] : '');
+                        final brand = item['brand'] ?? (item['item_master'] != null ? item['item_master']['brand'] : '') ?? '';
                         final unit = item['unit'] ?? (item['item_master'] != null ? item['item_master']['unit'] : '');
                         final qty = double.tryParse(item['qty'].toString()) ?? 0;
                         final rate = double.tryParse(item['rate'].toString()) ?? 0;
@@ -536,6 +549,7 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
                           cells: [
                             DataCell(Text("${i + 1}")),
                             DataCell(Text(itemName.toString(), style: const TextStyle(fontWeight: FontWeight.w500))),
+                            DataCell(Text(brand.toString())),
                             DataCell(Text(unit.toString())),
                             DataCell(
                               SizedBox(

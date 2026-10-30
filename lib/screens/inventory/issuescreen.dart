@@ -12,6 +12,7 @@ import '../../controllers/inventory/request_controller.dart';
 import '../../controllers/settings/property_info_controller.dart'
     show PropertyInfoController;
 import '../../core/api/api_client.dart';
+import '../../core/auth/token_storage.dart';
 import '../../models/inventory/issue_item_model.dart';
 import '../../models/inventory/item_model.dart';
 import '../../models/inventory/stock_location_model.dart';
@@ -39,6 +40,7 @@ class _IssueScreenState extends State<IssueScreen> {
   List<Item> _filteredBrands = [];
   final itemCtrl = ItemController();
   final propertyCtrl = PropertyInfoController();
+  String _currentUserName = '';
 
   // ================= ITEM ENTRY =================
   final _code = TextEditingController();
@@ -99,6 +101,11 @@ class _IssueScreenState extends State<IssueScreen> {
     _loadNextGrn();
     _loadRequests();
     _loadPropertyInfo();
+    TokenStorage.getUser().then((u) {
+      if (u != null && mounted) {
+        setState(() => _currentUserName = u['username']?.toString() ?? u['name']?.toString() ?? '');
+      }
+    });
 
     // NEW: Auto-focus the first field when screen loads
     WidgetsBinding.instance.addPostFrameCallback((_) {

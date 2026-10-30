@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:excel/excel.dart' as exc;
 import 'package:flutter/material.dart';
@@ -125,13 +125,13 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
             runSpacing: 18,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              // 📅 From Date
+              // ðŸ“… From Date
               _modernDateField('From Date', _fromCtrl, _pickFromDate),
 
-              // 📅 To Date
+              // ðŸ“… To Date
               _modernDateField('To Date', _toCtrl, _pickToDate),
 
-              // 🔍 Search
+              // ðŸ” Search
               SizedBox(
                 width: 280,
                 child: TextField(
@@ -152,7 +152,7 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                 ),
               ),
 
-              // 🏢 Supplier Filter
+              // ðŸ¢ Supplier Filter
               if (ctrl.originalData.isNotEmpty)
                 SizedBox(
                   width: 240,
@@ -178,7 +178,7 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                   ),
                 ),
 
-              // 📦 Item Filter
+              // ðŸ“¦ Item Filter
               if (ctrl.originalData.isNotEmpty)
                 SizedBox(
                   width: 240,
@@ -204,7 +204,7 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                   ),
                 ),
 
-              // ▶ Generate Button
+              // â–¶ Generate Button
               SizedBox(
                 height: 48,
                 child: ElevatedButton.icon(
@@ -303,7 +303,7 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // 🔷 HEADER
+                      // ðŸ”· HEADER
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -347,7 +347,7 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                                     TextStyle(fontSize: 12, color: Colors.grey),
                               ),
                               Text(
-                                "₹${invoiceTotal.toStringAsFixed(2)}",
+                                "${invoiceTotal.toStringAsFixed(2)}",
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
@@ -362,7 +362,7 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                       const Divider(),
                       const SizedBox(height: 10),
 
-                      // 🔷 TABLE
+                      // ðŸ”· TABLE
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: DataTable(
@@ -374,6 +374,7 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                           ),
                           columns: const [
                             DataColumn(label: Text('Item')),
+                            DataColumn(label: Text('Brand')),
                             DataColumn(label: Text('Unit')),
                             DataColumn(label: Text('Qty')),
                             DataColumn(label: Text('Rate')),
@@ -386,6 +387,7 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                             return DataRow(
                               cells: [
                                 DataCell(Text(e.itemName)),
+                                DataCell(Text(e.brand)),
                                 DataCell(Text(e.unit)),
                                 DataCell(Text(e.qty.toString())),
                                 DataCell(Text(e.rate.toStringAsFixed(2))),
@@ -406,7 +408,7 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
 
                       const SizedBox(height: 10),
 
-                      // 🔷 FOOTER TOTAL
+                      // ðŸ”· FOOTER TOTAL
                       Align(
                         alignment: Alignment.centerRight,
                         child: Container(
@@ -417,7 +419,7 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            "Invoice Total : ₹${invoiceTotal.toStringAsFixed(2)}",
+                            "Invoice Total : ${invoiceTotal.toStringAsFixed(2)}",
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -466,7 +468,7 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
   //         ),
   //         _modernStatTile(
   //           title: "Total Net",
-  //           value: "₹${ctrl.totalNet.toStringAsFixed(2)}",
+  //           value: "${ctrl.totalNet.toStringAsFixed(2)}",
   //           color: Colors.green,
   //           isAmount: true,
   //         ),
@@ -646,6 +648,7 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
     sheet.setColumnWidth(5, 10);
     sheet.setColumnWidth(6, 10);
     sheet.setColumnWidth(7, 15);
+sheet.setColumnWidth(8, 15);
 
     // ================= GROUP LOOP =================
     for (final entry in ctrl.groupFilteredByInvoice.entries) {
@@ -710,13 +713,14 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
         }
 
         setCell(0, exc.TextCellValue(e.itemName));
-        setCell(1, exc.TextCellValue(e.unit));
-        setCell(2, exc.DoubleCellValue(e.qty));
-        setCell(3, exc.DoubleCellValue(e.rate));
-        setCell(4, exc.DoubleCellValue(e.amount));
-        setCell(5, exc.DoubleCellValue(e.gst));
-        setCell(6, exc.DoubleCellValue(e.gstAmount));
-        setCell(7, exc.DoubleCellValue(e.netAmount));
+        setCell(1, exc.TextCellValue(e.brand));
+        setCell(2, exc.TextCellValue(e.unit));
+        setCell(3, exc.DoubleCellValue(e.qty));
+        setCell(4, exc.DoubleCellValue(e.rate));
+        setCell(5, exc.DoubleCellValue(e.amount));
+        setCell(6, exc.DoubleCellValue(e.gst));
+        setCell(7, exc.DoubleCellValue(e.gstAmount));
+        setCell(8, exc.DoubleCellValue(e.netAmount));
 
         invoiceTotal += e.netAmount;
         row++;
@@ -816,6 +820,7 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                   5: pw.FlexColumnWidth(1),
                   6: pw.FlexColumnWidth(1),
                   7: pw.FlexColumnWidth(1),
+                  8: pw.FlexColumnWidth(1),
                 },
                 children: [
                   // Header row

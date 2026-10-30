@@ -27,6 +27,7 @@ exports.getGrnItems = async (req, res) => {
           COALESCE(gri.item_id, im.id) AS item_id,
           im.item_code,
           im.item_name,
+          COALESCE(gri.brand, im.brand, '') AS brand,
           im.unit,
           gri.qty,
           gri.rate,

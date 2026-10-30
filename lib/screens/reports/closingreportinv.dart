@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:excel/excel.dart' as exc;
 import 'package:flutter/material.dart';
@@ -163,7 +163,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
           _roundedDateField("From Date", fromDate, _pickFromDate),
           _roundedDateField("To Date", toDate, _pickToDate),
 
-          // 🔍 Search
+          // ðŸ” Search
           SizedBox(
             width: 260,
             child: TextField(
@@ -186,7 +186,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
             ),
           ),
 
-          // 🏷 Group Filter
+          // ðŸ· Group Filter
           SizedBox(
             width: 220,
             child: DropdownButtonFormField<String?>(
@@ -212,7 +212,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
             ),
           ),
 
-          // 📦 Item Filter
+          // ðŸ“¦ Item Filter
           SizedBox(
             width: 220,
             child: DropdownButtonFormField<String?>(
@@ -237,7 +237,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
             ),
           ),
 
-          // ▶ Generate Button
+          // â–¶ Generate Button
           SizedBox(
             height: 48,
             child: ElevatedButton.icon(
@@ -311,6 +311,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
       // ---------- Table Header ----------
       final headers = [
         "Item",
+        "Brand",
         "Avg Rate",
         "Opening",
         "Receive",
@@ -357,15 +358,16 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
         }
 
         setCell(0, exc.TextCellValue(e.name));
-        setCell(1, exc.DoubleCellValue(e.avgRate));
-        setCell(2, exc.DoubleCellValue(e.opening));
-        setCell(3, exc.DoubleCellValue(e.receive));
-        setCell(4, exc.DoubleCellValue(e.issue));
-        setCell(5, exc.DoubleCellValue(e.damage));
-        setCell(6, exc.DoubleCellValue(e.returned));
-        setCell(7, exc.DoubleCellValue(e.suppreturn));
-        setCell(8, exc.DoubleCellValue(e.closing));
-        setCell(9, exc.DoubleCellValue(e.amount));
+        setCell(1, exc.TextCellValue(e.brand));
+        setCell(2, exc.DoubleCellValue(e.avgRate));
+        setCell(3, exc.DoubleCellValue(e.opening));
+        setCell(4, exc.DoubleCellValue(e.receive));
+        setCell(5, exc.DoubleCellValue(e.issue));
+        setCell(6, exc.DoubleCellValue(e.damage));
+        setCell(7, exc.DoubleCellValue(e.returned));
+        setCell(8, exc.DoubleCellValue(e.suppreturn));
+        setCell(9, exc.DoubleCellValue(e.closing));
+        setCell(10, exc.DoubleCellValue(e.amount));
 
         groupTotal += e.amount;
         row++;
@@ -373,7 +375,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
 
       // ---------- Group Total ----------
       final totalLabelCell = sheet
-          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 8, rowIndex: row));
+          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 10, rowIndex: row));
 
       totalLabelCell.value = exc.TextCellValue('Group Total');
       totalLabelCell.cellStyle = exc.CellStyle(
@@ -381,7 +383,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
       );
 
       final totalValueCell = sheet
-          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 9, rowIndex: row));
+          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 10, rowIndex: row));
 
       totalValueCell.value = exc.DoubleCellValue(groupTotal);
       totalValueCell.cellStyle = exc.CellStyle(
@@ -397,7 +399,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
 
     final file = File(filePath);
 
-// If file exists → delete it first
+// If file exists â†’ delete it first
     if (await file.exists()) {
       await file.delete();
     }
@@ -482,6 +484,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
                 cellAlignment: pw.Alignment.centerLeft,
                 headers: const [
                   "Item",
+                  "Brand",
                   "Avg Rate",
                   "Opening",
                   "Receive",
@@ -498,6 +501,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
 
                   return [
                     e.name,
+                    e.brand,
                     e.avgRate.toString(),
                     e.opening.toString(),
                     e.receive.toString(),
@@ -619,6 +623,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
                 headingRowColor: WidgetStateProperty.all(Colors.grey.shade200),
                 columns: const [
                   DataColumn(label: Text("Item")),
+                  DataColumn(label: Text("Brand")),
                   DataColumn(label: Text("Avg Rate")),
                   DataColumn(label: Text("Opening")),
                   DataColumn(label: Text("Receive")),
@@ -633,6 +638,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
                   return DataRow(
                     cells: [
                       DataCell(Text(e.name)),
+                      DataCell(Text(e.brand)),
                       DataCell(Text(e.avgRate.toString())),
                       DataCell(Text(e.opening.toString())),
                       DataCell(Text(e.receive.toString())),

@@ -2,6 +2,7 @@ class IssueItem {
   final int itemId;
   final String itemCode;
   final String itemName;
+  final String brand;
   final String unit;
   final double qty;
   final double rate;
@@ -13,6 +14,7 @@ class IssueItem {
     required this.itemId,
     required this.itemCode,
     required this.itemName,
+    this.brand = '',
     required this.unit,
     required this.qty,
     required this.rate,
@@ -29,6 +31,7 @@ class IssueItem {
       'item_id': itemId,
       'item_code': itemCode,
       'item_name': itemName,
+      'brand': brand,
       'unit': unit,
       'qty': qty,
       'rate': rate,

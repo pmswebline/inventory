@@ -8,6 +8,7 @@ import '../../controllers/inventory/issue_controller.dart';
 import '../../controllers/modify/request_modify-controller.dart';
 import '../../controllers/settings/property_info_controller.dart';
 import '../../core/api/api_client.dart';
+import '../../core/auth/token_storage.dart';
 import '../../core/api/endpoints.dart';
 import '../../models/common/property_info_model.dart';
 import '../../models/inventory/request_detail_model.dart';
@@ -24,6 +25,7 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
   final ctrl = RequestModifyController();
   final issueCtrl = IssueController();
   final propertyCtrl = PropertyInfoController();
+  String _currentUserName = '';
   PropertyInfo? propertyInfo;
   DateTime selectedDate = DateTime.now();
   final dateCtrl = TextEditingController();
@@ -45,6 +47,11 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
 
   Future<void> _loadPropertyInfo() async {
     await propertyCtrl.load();
+    TokenStorage.getUser().then((u) {
+      if (u != null && mounted) {
+        setState(() => _currentUserName = u['username']?.toString() ?? u['name']?.toString() ?? '');
+      }
+    });
     setState(() {
       propertyInfo = propertyCtrl.data;
     });
@@ -543,6 +550,7 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                       columns: const [
                         DataColumn(label: Text("S.No")),
                         DataColumn(label: Text("Item")),
+                        DataColumn(label: Text("Brand")),
                         DataColumn(label: Text("Unit")),
                         DataColumn(label: Text("Qty")),
                         DataColumn(label: Text("Rate")),
@@ -554,6 +562,9 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                         final itemName = item['item_master'] != null
                             ? item['item_master']['item_name']
                             : (item['item_name'] ?? '');
+                        final brand = item['item_master'] != null
+                            ? (item['item_master']['brand'] ?? '')
+                            : (item['brand'] ?? '');
                         final unit = item['item_master'] != null
                             ? item['item_master']['unit']
                             : (item['unit'] ?? '');
@@ -568,6 +579,7 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                           cells: [
                             DataCell(Text("${i + 1}")),
                             DataCell(Text(itemName.toString(), style: const TextStyle(fontWeight: FontWeight.w500))),
+                            DataCell(Text(brand.toString())),
                             DataCell(Text(unit.toString())),
                             DataCell(
                               SizedBox(

@@ -1,10 +1,11 @@
-exports.getStockBalance = async (req, res) => {
+﻿exports.getStockBalance = async (req, res) => {
     try {
         const outlet_id = req.user.outlet_id;
         const [rows] = await req.propertyDb.query(`
   SELECT
     im.item_name       AS name,
     im.item_group      AS category,
+    COALESCE(im.brand, '') AS brand,
     im.unit,
     im.min_level       AS reorder,
     im.rate,
@@ -28,6 +29,7 @@ exports.getStockBalance = async (req, res) => {
     im.id,
     im.item_name,
     im.item_group,
+    im.brand,
     im.unit,
     im.min_level,
     im.rate,

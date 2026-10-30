@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../controllers/reports/stock_ledger_report_controller.dart';
@@ -155,6 +155,7 @@ class _StockLedgerReportScreenState extends State<StockLedgerReportScreen> {
                   DataColumn(label: Text('Date')),
                   DataColumn(label: Text('Item Code')),
                   DataColumn(label: Text('Item Name')),
+                  DataColumn(label: Text('Brand')),
                   DataColumn(label: Text('Unit')),
                   DataColumn(label: Text('Txn Type')),
                   DataColumn(label: Text('Ref No')),
@@ -173,6 +174,7 @@ class _StockLedgerReportScreenState extends State<StockLedgerReportScreen> {
                       DataCell(Text(DateFormat('dd-MMM-yyyy').format(e.txnDate))),
                       DataCell(Text(e.itemCode)),
                       DataCell(Text(e.itemName)),
+                      DataCell(Text(e.brand)),
                       DataCell(Text(e.unit)),
                       DataCell(Text(e.txnType)),
                       DataCell(Text(e.refNo)),

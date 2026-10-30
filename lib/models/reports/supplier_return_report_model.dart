@@ -1,9 +1,10 @@
-class SupplierReturnReportItem {
+﻿class SupplierReturnReportItem {
   final String returnNo;
   final DateTime? returnDate;
   final String grnNo;
   final String supplier;
   final String itemName;
+  final String brand;
   final String itemCode;
   final double qty;
   final double rate;
@@ -16,6 +17,7 @@ class SupplierReturnReportItem {
     required this.grnNo,
     required this.supplier,
     required this.itemName,
+    required this.brand,
     required this.itemCode,
     required this.qty,
     required this.rate,
@@ -32,6 +34,7 @@ class SupplierReturnReportItem {
       grnNo: json['grn_no'] ?? '',
       supplier: json['supplier'] ?? '',
       itemName: json['item_name'] ?? '',
+      brand: json['brand'] ?? '',
       itemCode: json['item_code'] ?? '',
       qty: double.tryParse(json['qty'].toString()) ?? 0,
       rate: double.tryParse(json['rate'].toString()) ?? 0,

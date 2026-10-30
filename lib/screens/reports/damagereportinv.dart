@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 
@@ -70,7 +70,7 @@ class _DamageReportScreenState extends State<DamageReportScreen> {
       children: [
         _kpi('Total Qty', ctrl.totalQty.toString(), Icons.warning, Colors.red),
         const SizedBox(width: 12),
-        _kpi('Total Value', '₹${ctrl.totalValue.toStringAsFixed(0)}',
+        _kpi('Total Value', '${ctrl.totalValue.toStringAsFixed(0)}',
             Icons.currency_rupee, Colors.purple),
         const SizedBox(width: 12),
         _kpi('Today Damage', ctrl.todayQty.toString(), Icons.today,
@@ -179,6 +179,7 @@ class _DamageReportScreenState extends State<DamageReportScreen> {
                   columns: const [
                     DataColumn(label: Text('Date')),
                     DataColumn(label: Text('Item')),
+                    DataColumn(label: Text('Brand')),
                     DataColumn(label: Text('Category')),
                     DataColumn(label: Text('Qty')),
                     DataColumn(label: Text('Rate')),
@@ -196,6 +197,7 @@ class _DamageReportScreenState extends State<DamageReportScreen> {
                       cells: [
                         DataCell(Text(DateFormat('dd-MMM').format(e.date))),
                         DataCell(Text(e.item)),
+                        DataCell(Text(e.brand)),
                         DataCell(Text(e.category)),
                         DataCell(Text(e.qty.toString())),
                         DataCell(Text(e.rate.toStringAsFixed(2))),

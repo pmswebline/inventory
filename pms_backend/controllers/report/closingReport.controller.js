@@ -10,6 +10,7 @@
       SELECT
         im.item_group AS "group",
         im.item_name  AS name,
+        COALESCE(im.brand, '') AS brand,
         im.unit       AS unit,
         COALESCE(im.rate, 0) AS "avgRate",
 
@@ -72,6 +73,7 @@
       GROUP BY
         im.item_group,
         im.item_name,
+        im.brand,
         im.unit,
         im.opening_balance,
         im.rate

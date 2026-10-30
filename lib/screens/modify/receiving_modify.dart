@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../controllers/inventory/supplier_controller.dart';
+import '../../core/auth/token_storage.dart';
 import '../../controllers/modify/receiving_modify_controller.dart';
 import '../../controllers/settings/property_info_controller.dart';
 import '../../core/api/api_client.dart';
@@ -23,6 +24,7 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
   final ctrl = ReceivingModifyController();
   final supplierCtrl = SupplierController();
   final propertyCtrl = PropertyInfoController();
+  String _currentUserName = '';
 
   PropertyInfo? propertyInfo;
   DateTime selectedDate = DateTime.now();
@@ -46,6 +48,11 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
     setState(() => isLoading = true);
     await supplierCtrl.load();
     await propertyCtrl.load();
+    TokenStorage.getUser().then((u) {
+      if (u != null && mounted) {
+        setState(() => _currentUserName = u['username']?.toString() ?? u['name']?.toString() ?? '');
+      }
+    });
     propertyInfo = propertyCtrl.data;
     await _loadGRN();
     setState(() => isLoading = false);
@@ -546,6 +553,7 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
                       columns: const [
                         DataColumn(label: Text("S.No")),
                         DataColumn(label: Text("Item")),
+                        DataColumn(label: Text("Brand")),
                         DataColumn(label: Text("Unit")),
                         DataColumn(label: Text("Qty")),
                         DataColumn(label: Text("Rate")),
@@ -556,6 +564,7 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
                       rows: List.generate(items.length, (i) {
                         final item = items[i];
                         final itemName = item['item_name'] ?? (item['item_master'] != null ? item['item_master']['item_name'] : '');
+                        final brand = item['brand'] ?? (item['item_master'] != null ? item['item_master']['brand'] : '') ?? '';
                         final unit = item['unit'] ?? (item['item_master'] != null ? item['item_master']['unit'] : '');
                         final qty = double.tryParse(item['qty'].toString()) ?? 0;
                         final rate = double.tryParse(item['rate'].toString()) ?? 0;
@@ -571,6 +580,7 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
                           cells: [
                             DataCell(Text("${i + 1}")),
                             DataCell(Text(itemName.toString(), style: const TextStyle(fontWeight: FontWeight.w500))),
+                            DataCell(Text(brand.toString())),
                             DataCell(Text(unit.toString())),
                             DataCell(
                               SizedBox(

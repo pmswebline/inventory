@@ -95,7 +95,7 @@ class _StockBalanceScreenState extends State<StockBalanceScreen> {
         _kpiCard('Low Stock', ctrl.lowStockCount.toString(), Icons.warning,
             Colors.red),
         const SizedBox(width: 12),
-        _kpiCard('Stock Value', 'â‚¹${ctrl.totalValue.toStringAsFixed(0)}',
+        _kpiCard('Stock Value', '${ctrl.totalValue.toStringAsFixed(0)}',
             Icons.currency_rupee, Colors.purple),
       ],
     );
@@ -182,6 +182,7 @@ class _StockBalanceScreenState extends State<StockBalanceScreen> {
                       Theme.of(context).colorScheme.surfaceContainerHighest),
                   columns: const [
                     DataColumn(label: Text('Item')),
+                    DataColumn(label: Text('Brand')),
                     DataColumn(label: Text('Category')),
                     DataColumn(label: Text('Unit')),
                     DataColumn(label: Text('Reorder')),
@@ -198,6 +199,7 @@ class _StockBalanceScreenState extends State<StockBalanceScreen> {
                       ),
                       cells: [
                         DataCell(Text(e.name)),
+                        DataCell(Text(e.brand)),
                         DataCell(Text(e.category)),
                         DataCell(Text(e.unit)),
                         DataCell(Text(e.reorder.toString())),

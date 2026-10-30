@@ -1,4 +1,4 @@
-class ReturnItem {
+﻿class ReturnItem {
   final int issueItemId;
   final int itemId;
   int qty;
@@ -23,12 +23,14 @@ class ReturnItem {
 
 class ReturnItemReport {
   final String itemName;
+  final String brand;
   final double qty;
   final double rate;
   final double amount;
 
   ReturnItemReport({
     required this.itemName,
+    required this.brand,
     required this.qty,
     required this.rate,
     required this.amount,
@@ -37,6 +39,7 @@ class ReturnItemReport {
   factory ReturnItemReport.fromJson(Map<String, dynamic> json) {
     return ReturnItemReport(
       itemName: json['item_name'] ?? '',
+      brand: json['brand'] ?? '',
       qty: double.tryParse(json['qty'].toString()) ?? 0,
       rate: double.tryParse(json['rate'].toString()) ?? 0,
       amount: double.tryParse(json['amount'].toString()) ?? 0,

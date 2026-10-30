@@ -8,8 +8,32 @@ class AppConfig {
   static List<String> outlets = [];
   static late String _configPath;
 
+  static String get configPath => _configPath;
+
+  static String resolveAppDirectory() {
+    try {
+      final exeDir = File(Platform.resolvedExecutable).parent.path;
+      if (File(p.join(exeDir, 'server_config.json')).existsSync() ||
+          File(p.join(exeDir, 'inventory.exe')).existsSync()) {
+        return exeDir;
+      }
+    } catch (_) {}
+
+    final currentDir = Directory.current.path;
+    if (File(p.join(currentDir, 'server_config.json')).existsSync()) {
+      return currentDir;
+    }
+
+    if (Platform.isWindows && Directory(r'C:\Inventory').existsSync()) {
+      return r'C:\Inventory';
+    }
+
+    return currentDir;
+  }
+
   static Future<void> init() async {
-    _configPath = p.join(Directory.current.path, 'server_config.json');
+    final appDir = resolveAppDirectory();
+    _configPath = p.join(appDir, 'server_config.json');
     await loadConfig();
   }
 

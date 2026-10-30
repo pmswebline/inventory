@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../controllers/reports/supplier_return_report_controller.dart';
@@ -132,6 +132,7 @@ class _SupplierReturnReportScreenState
             DataColumn(label: Text('GRN No')),
             DataColumn(label: Text('Supplier')),
             DataColumn(label: Text('Item')),
+            DataColumn(label: Text('Brand')),
             DataColumn(label: Text('Code')),
             DataColumn(label: Text('Qty')),
             DataColumn(label: Text('Rate')),
@@ -146,6 +147,7 @@ class _SupplierReturnReportScreenState
                 DataCell(Text(r.grnNo)),
                 DataCell(Text(r.supplier)),
                 DataCell(Text(r.itemName)),
+                DataCell(Text(r.brand)),
                 DataCell(Text(r.itemCode)),
                 DataCell(Text(r.qty.toStringAsFixed(2))),
                 DataCell(Text(r.rate.toStringAsFixed(2))),

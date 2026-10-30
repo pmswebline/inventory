@@ -4,6 +4,7 @@ import '../core/auth/token_storage.dart';
 import '../core/config/app_config.dart';
 import '../core/config/server_check.dart';
 import '../models/auth/permission_service.dart';
+import '../models/common/serverBoot.dart';
 import 'auth/inventorylogin.dart';
 import 'dashboard/invdash.dart';
 import 'dashboard/server_config_screen.dart';
@@ -34,7 +35,15 @@ class _SplashScreenState extends State<SplashScreen> {
       return;
     }
 
-    final health = await checkServer();
+    var health = await checkServer();
+
+    // If server is not responding, attempt to wake it up before failing to error screen
+    if (health.action == 'SERVER_DOWN') {
+      final bool awoke = await ServerBootstrapper.ensureServerIsRunning();
+      if (awoke) {
+        health = await checkServer();
+      }
+    }
 
     if (!mounted) return;
 

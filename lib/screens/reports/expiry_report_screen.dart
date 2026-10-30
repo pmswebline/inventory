@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../controllers/reports/expiry_report_controller.dart';
@@ -127,6 +127,7 @@ class _ExpiryReportScreenState extends State<ExpiryReportScreen> {
           columns: const [
             DataColumn(label: Text('Item Code')),
             DataColumn(label: Text('Item Name')),
+            DataColumn(label: Text('Brand')),
             DataColumn(label: Text('Unit')),
             DataColumn(label: Text('Expiry Date')),
             DataColumn(label: Text('Days Left')),
@@ -138,6 +139,7 @@ class _ExpiryReportScreenState extends State<ExpiryReportScreen> {
               cells: [
                 DataCell(Text(r.itemCode)),
                 DataCell(Text(r.itemName)),
+                DataCell(Text(r.brand)),
                 DataCell(Text(r.unit)),
                 DataCell(Text(_formatDate(r.expiryDate))),
                 DataCell(_daysLeftChip(r.daysLeft)),

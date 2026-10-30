@@ -1,6 +1,7 @@
-class ExpiryReportItem {
+﻿class ExpiryReportItem {
   final String itemCode;
   final String itemName;
+  final String brand;
   final String unit;
   final DateTime? expiryDate;
   final double receivedQty;
@@ -10,6 +11,7 @@ class ExpiryReportItem {
   ExpiryReportItem({
     required this.itemCode,
     required this.itemName,
+    required this.brand,
     required this.unit,
     required this.expiryDate,
     required this.receivedQty,
@@ -21,6 +23,7 @@ class ExpiryReportItem {
     return ExpiryReportItem(
       itemCode: json['item_code'] ?? '',
       itemName: json['item_name'] ?? '',
+      brand: json['brand'] ?? '',
       unit: json['unit'] ?? '',
       expiryDate: json['expiry_date'] != null
           ? DateTime.tryParse(json['expiry_date'].toString())

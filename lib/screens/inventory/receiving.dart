@@ -15,6 +15,7 @@ import '../../controllers/inventory/supplier_controller.dart';
 import '../../controllers/purchase/purchase_order_controller.dart';
 import '../../controllers/settings/property_info_controller.dart';
 import '../../core/api/api_client.dart';
+import '../../core/auth/token_storage.dart';
 import '../../models/inventory/item_model.dart';
 import '../../models/inventory/receive_item_model.dart';
 import '../../models/inventory/stock_location_model.dart';
@@ -35,6 +36,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
   final depctrl = IssueController();
   final requestCtrl = RequestController();
   final propertyCtrl = PropertyInfoController();
+  String _currentUserName = '';
   String? _selectedItemName;
   int? _selectedBrandItemId;
   List<Item> _filteredBrands = [];
@@ -105,6 +107,11 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
     await depctrl.getdepartment();
     await itemCtrl.load();
     _loadPropertyInfo();
+    TokenStorage.getUser().then((u) {
+      if (u != null && mounted) {
+        setState(() => _currentUserName = u['username']?.toString() ?? u['name']?.toString() ?? '');
+      }
+    });
     poList = await poCtrl.list();
     setState(() {});
   }

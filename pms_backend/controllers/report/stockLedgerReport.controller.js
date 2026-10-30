@@ -1,4 +1,4 @@
-exports.getStockLedgerReport = async (req, res) => {
+﻿exports.getStockLedgerReport = async (req, res) => {
     try {
         const { from_date, to_date, search = '' } = req.query;
         const outlet_id = req.user.outlet_id;
@@ -11,6 +11,7 @@ exports.getStockLedgerReport = async (req, res) => {
         sl.txn_date,
         sl.item_code,
         COALESCE(im.item_name, sl.item_code) AS item_name,
+        COALESCE(im.brand, '') AS brand,
         COALESCE(im.unit, '') AS unit,
         sl.txn_type,
         sl.ref_no,

@@ -1,4 +1,4 @@
-exports.getSupplierReturnReport = async (req, res) => {
+﻿exports.getSupplierReturnReport = async (req, res) => {
     try {
         const { from_date, to_date, search = '' } = req.query;
         const outlet_id = req.user.outlet_id;
@@ -18,6 +18,7 @@ exports.getSupplierReturnReport = async (req, res) => {
               gr.grn_no,
               sm.supplier_name AS supplier,
               im.item_name,
+              COALESCE(im.brand, '') AS brand,
               sri.item_code,
               sri.qty,
               sri.rate,

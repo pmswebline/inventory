@@ -1,3 +1,4 @@
+import '../../core/auth/token_storage.dart';
 import 'package:dropdown_search/dropdown_search.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -36,6 +37,7 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
   List<Item> _filteredBrands = [];
   final itemCtrl = ItemController();
   final propertyCtrl = PropertyInfoController();
+  String _currentUserName = '';
 
   // NEW: State variable to prevent double-submits
   bool _isSaving = false;
@@ -99,6 +101,11 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
   Future<void> _loadInit() async {
     await ctrl.loadInitialData();
     _loadPropertyInfo();
+    TokenStorage.getUser().then((u) {
+      if (u != null && mounted) {
+        setState(() => _currentUserName = u['username']?.toString() ?? u['name']?.toString() ?? '');
+      }
+    });
     final nextNo = await ctrl.getNextRequestNo();
     _requestNo.text = nextNo;
     setState(() {});

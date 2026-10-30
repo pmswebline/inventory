@@ -1,3 +1,4 @@
+import '../../core/auth/token_storage.dart';
 import 'package:dropdown_search/dropdown_search.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -46,6 +47,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
   final _tax = TextEditingController();
   final depctrl = IssueController();
   final propertyCtrl = PropertyInfoController();
+  String _currentUserName = '';
   PropertyInfo? propertyInfo;
 
   int? _editIndex;
@@ -86,6 +88,11 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
     super.initState();
     _loadInitialData();
     _loadPropertyInfo();
+    TokenStorage.getUser().then((u) {
+      if (u != null && mounted) {
+        setState(() => _currentUserName = u['username']?.toString() ?? u['name']?.toString() ?? '');
+      }
+    });
 
     // NEW: Auto-focus the first field (Supplier) when screen loads
     WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -1,4 +1,4 @@
-exports.getExpiryReport = async (req, res) => {
+﻿exports.getExpiryReport = async (req, res) => {
     try {
         const { from_date, to_date, search = '' } = req.query;
         const outlet_id = req.user.outlet_id;
@@ -15,6 +15,7 @@ exports.getExpiryReport = async (req, res) => {
             SELECT
               im.item_code,
               im.item_name,
+              COALESCE(im.brand, '') AS brand,
               im.unit,
               gri.expiry_date,
               SUM(gri.qty) AS received_qty,
@@ -38,7 +39,7 @@ exports.getExpiryReport = async (req, res) => {
                 im.item_name ILIKE :search
                 OR im.item_code ILIKE :search
               )
-            GROUP BY im.item_code, im.item_name, im.unit, gri.expiry_date, im.opening_balance, sl.qty
+            GROUP BY im.item_code, im.item_name, im.brand, im.unit, gri.expiry_date, im.opening_balance, sl.qty
             ORDER BY gri.expiry_date ASC, im.item_name
             `,
             {

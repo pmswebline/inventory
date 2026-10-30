@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:excel/excel.dart' as exc;
 import 'package:flutter/material.dart';
@@ -125,7 +125,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
             runSpacing: 16,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              // 📅 From Date
+              // ðŸ“… From Date
               _modernDateField(
                 label: 'From Date',
                 controller: _fromCtrl,
@@ -143,7 +143,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
                 },
               ),
 
-              // 📅 To Date
+              // ðŸ“… To Date
               _modernDateField(
                 label: 'To Date',
                 controller: _toCtrl,
@@ -161,7 +161,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
                 },
               ),
 
-              // 📊 Status
+              // ðŸ“Š Status
               SizedBox(
                 width: 220,
                 child: DropdownButtonFormField<String?>(
@@ -185,7 +185,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
                 ),
               ),
 
-              // 🔍 Search
+              // ðŸ” Search
               SizedBox(
                 width: 260,
                 child: TextField(
@@ -203,7 +203,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
                 ),
               ),
 
-              // ▶ Apply Button
+              // â–¶ Apply Button
               SizedBox(
                 height: 48,
                 child: ElevatedButton.icon(
@@ -223,7 +223,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
                 ),
               ),
 
-              // 🔄 Reset Button
+              // ðŸ”„ Reset Button
               SizedBox(
                 height: 48,
                 child: OutlinedButton.icon(
@@ -388,7 +388,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          "₹ ${header.totalAmount.toStringAsFixed(2)}",
+                          "${header.totalAmount.toStringAsFixed(2)}",
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -417,6 +417,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
                     dataRowMaxHeight: 48,
                     columns: const [
                       DataColumn(label: Text('Item')),
+                      DataColumn(label: Text('Brand')),
                       DataColumn(label: Text('Qty')),
                       DataColumn(label: Text('Rate')),
                       DataColumn(label: Text('Amount')),
@@ -433,6 +434,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
                             item.itemName,
                             style: const TextStyle(fontWeight: FontWeight.w500),
                           )),
+                          DataCell(Text(item.brand)),
                           DataCell(Text(item.qty.toString())),
                           DataCell(Text(item.rate.toStringAsFixed(2))),
                           DataCell(Text(
@@ -540,7 +542,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
       row++;
 
       // ===== Table Header =====
-      final columns = ['Item', 'Qty', 'Rate', 'Amount'];
+      final columns = ['Item', 'Brand', 'Qty', 'Rate', 'Amount'];
 
       for (int i = 0; i < columns.length; i++) {
         final cell = sheet.cell(
@@ -581,11 +583,11 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
 
       // ===== Request Total =====
       sheet
-          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: row))
+          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row))
           .value = exc.TextCellValue('Request Total');
 
       sheet
-          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row))
+          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 4, rowIndex: row))
           .value = exc.DoubleCellValue(header.totalAmount);
 
       grandTotal += header.totalAmount;
@@ -595,11 +597,11 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
 
     // ===== Grand Total =====
     sheet
-        .cell(exc.CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: row))
+        .cell(exc.CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row))
         .value = exc.TextCellValue('Grand Total');
 
     sheet
-        .cell(exc.CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row))
+        .cell(exc.CellIndex.indexByColumnRow(columnIndex: 4, rowIndex: row))
         .value = exc.DoubleCellValue(grandTotal);
 
     final dir = await getApplicationDocumentsDirectory();
@@ -661,7 +663,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
 
             widgets.add(
               pw.Table.fromTextArray(
-                headers: const ['Item', 'Qty', 'Rate', 'Amount'],
+                headers: const ['Item', 'Brand', 'Qty', 'Rate', 'Amount'],
                 headerDecoration:
                     const pw.BoxDecoration(color: PdfColors.blueGrey700),
                 headerStyle: pw.TextStyle(
@@ -673,6 +675,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
                 data: header.items.map((item) {
                   return [
                     item.itemName,
+                    item.brand,
                     item.qty.toString(),
                     item.rate.toStringAsFixed(2),
                     item.amount.toStringAsFixed(2),

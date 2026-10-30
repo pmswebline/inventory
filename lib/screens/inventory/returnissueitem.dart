@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import '../../controllers/inventory/return_controller.dart';
 import '../../controllers/settings/property_info_controller.dart';
 import '../../models/inventory/issued_item_model.dart';
+import '../../core/auth/token_storage.dart';
 
 /// ================= SCREEN =================
 class ReturnIssuedItemScreen extends StatefulWidget {
@@ -24,6 +25,7 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
   final ReturnController returnCtrl = ReturnController();
   double remainingQty = 0;
   final propertyCtrl = PropertyInfoController();
+  String _currentUserName = '';
   // ---------------- INDENT ----------------
   List<String> indentList = [];
   String? selectedIndent;
@@ -51,6 +53,11 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
 
   Future<void> _loadPropertyInfo() async {
     await propertyCtrl.load();
+    TokenStorage.getUser().then((u) {
+      if (u != null && mounted) {
+        setState(() => _currentUserName = u['username']?.toString() ?? u['name']?.toString() ?? '');
+      }
+    });
   }
 
   // ================= SEARCH =================

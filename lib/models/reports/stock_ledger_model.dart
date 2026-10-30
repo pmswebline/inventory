@@ -1,8 +1,9 @@
-class StockLedgerModel {
+﻿class StockLedgerModel {
   final int id;
   final DateTime txnDate;
   final String itemCode;
   final String itemName;
+  final String brand;
   final String unit;
   final String txnType;
   final String refNo;
@@ -16,6 +17,7 @@ class StockLedgerModel {
     required this.txnDate,
     required this.itemCode,
     required this.itemName,
+    required this.brand,
     required this.unit,
     required this.txnType,
     required this.refNo,
@@ -31,6 +33,7 @@ class StockLedgerModel {
       txnDate: DateTime.tryParse(j['txn_date'].toString()) ?? DateTime.now(),
       itemCode: (j['item_code'] ?? '').toString(),
       itemName: (j['item_name'] ?? '').toString(),
+      brand: (j['brand'] ?? '').toString(),
       unit: (j['unit'] ?? '').toString(),
       txnType: (j['txn_type'] ?? '').toString(),
       refNo: (j['ref_no'] ?? '').toString(),

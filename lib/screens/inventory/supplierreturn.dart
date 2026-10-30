@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import '../../controllers/inventory/supplier_return_controller.dart';
 import '../../controllers/settings/property_info_controller.dart';
 import '../../models/inventory/grn_item_model.dart';
+import '../../core/auth/token_storage.dart';
 
 class SupplierReturnScreen extends StatefulWidget {
   const SupplierReturnScreen({super.key});
@@ -21,6 +22,7 @@ class _SupplierReturnScreenState extends State<SupplierReturnScreen> {
   final dateCtrl = TextEditingController();
   final SupplierReturnController returnCtrl = SupplierReturnController();
   final propertyCtrl = PropertyInfoController();
+  String _currentUserName = '';
 
   List<String> grnList = [];
   String? selectedGrn;
@@ -49,6 +51,11 @@ class _SupplierReturnScreenState extends State<SupplierReturnScreen> {
 
   Future<void> _loadPropertyInfo() async {
     await propertyCtrl.load();
+    TokenStorage.getUser().then((u) {
+      if (u != null && mounted) {
+        setState(() => _currentUserName = u['username']?.toString() ?? u['name']?.toString() ?? '');
+      }
+    });
   }
 
   void searchByDate() async {

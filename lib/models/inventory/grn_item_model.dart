@@ -3,6 +3,7 @@ class GrnItem {
   final int itemId;
   final String itemCode;
   final String itemName;
+  final String brand;
   final String unit;
   final double qty;
   final double rate;
@@ -13,6 +14,7 @@ class GrnItem {
     required this.itemId,
     required this.itemCode,
     required this.itemName,
+    this.brand = '',
     required this.unit,
     required this.qty,
     required this.rate,
@@ -25,6 +27,7 @@ class GrnItem {
       itemId: json['item_id'],
       itemCode: json['item_master']?['item_code'] ?? json['item_code'] ?? '',
       itemName: json['item_master']?['item_name'] ?? json['item_name'] ?? '',
+      brand: json['brand'] ?? json['item_master']?['brand'] ?? '',
       unit: json['item_master']?['unit'] ?? json['unit'] ?? '',
       qty: double.parse(json['qty'].toString()),
       rate: double.parse(json['rate'].toString()),

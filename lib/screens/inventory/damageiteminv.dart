@@ -1,3 +1,4 @@
+import '../../core/auth/token_storage.dart';
 import 'package:dropdown_search/dropdown_search.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -34,6 +35,7 @@ class _DamageItemScreenState extends State<DamageItemScreen> {
   final damageCtrl = DamageController();
   final itemCtrl = ItemController();
   final propertyCtrl = PropertyInfoController();
+  String _currentUserName = '';
   Item? _selectedItem;
   double _availableStock = 0;
   double _remainingStock = 0;
@@ -47,6 +49,11 @@ class _DamageItemScreenState extends State<DamageItemScreen> {
     itemCtrl.load();
     _loadNextDamageNo();
     _loadPropertyInfo();
+    TokenStorage.getUser().then((u) {
+      if (u != null && mounted) {
+        setState(() => _currentUserName = u['username']?.toString() ?? u['name']?.toString() ?? '');
+      }
+    });
   }
 
   Future<void> _loadPropertyInfo() async {

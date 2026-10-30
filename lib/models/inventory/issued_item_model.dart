@@ -3,6 +3,7 @@ class IssuedItem {
   final int itemId;
   final String itemCode;
   final String itemName;
+  final String brand;
   final String unit;
   final double qty;
   final double rate;
@@ -13,6 +14,7 @@ class IssuedItem {
     required this.itemId,
     required this.itemCode,
     required this.itemName,
+    this.brand = '',
     required this.unit,
     required this.qty,
     required this.rate,
@@ -27,6 +29,7 @@ class IssuedItem {
       itemId: json['item_id'],
       itemCode: json['item_master']['item_code'],
       itemName: json['item_master']['item_name'],
+      brand: json['item_master']?['brand'] ?? json['brand'] ?? '',
       unit: json['item_master']['unit'],
       qty: double.parse(json['qty'].toString()),
       rate: double.parse(json['rate'].toString()),

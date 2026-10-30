@@ -1,4 +1,4 @@
-const { Op, Sequelize } = require('sequelize');
+﻿const { Op, Sequelize } = require('sequelize');
 
 exports.getReturnReport = async (req, res) => {
     try {
@@ -13,14 +13,14 @@ exports.getReturnReport = async (req, res) => {
 
         const where = { outlet_id };
 
-        // 📅 Date filter
+        // ðŸ“… Date filter
         if (from_date && to_date) {
             where.return_date = {
                 [Op.between]: [from_date, to_date]
             };
         }
 
-        // 🔎 Search by return no
+        // ðŸ”Ž Search by return no
         if (search) {
             where.return_no = {
                 [Op.iLike]: `%${search}%`
@@ -37,7 +37,7 @@ exports.getReturnReport = async (req, res) => {
                         {
                             model: req.propertyDb.models.item_master,
                             as: 'item_master',
-                            attributes: ['item_name']
+                            attributes: ['item_name', 'brand']
                         }
                     ]
                 },
@@ -50,7 +50,7 @@ exports.getReturnReport = async (req, res) => {
             order: [['return_date', 'DESC']]
         });
 
-        // 🔁 Format grouped response
+        // ðŸ” Format grouped response
         const formatted = headers.map(h => {
 
             let totalQty = 0;
@@ -63,6 +63,7 @@ exports.getReturnReport = async (req, res) => {
 
                 return {
                     item_name: i.item_master?.item_name || '',
+                    brand: i.item_master?.brand || '',
                     qty: i.qty,
                     rate: i.rate,
                     amount

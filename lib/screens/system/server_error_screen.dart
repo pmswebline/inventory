@@ -32,7 +32,7 @@ class _ServerErrorScreenState extends State<ServerErrorScreen> {
             Text(
               "Could not connect to:\n${AppConfig.baseUrl}",
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.grey),
+              style: const TextStyle(color: Colors.grey, fontSize: 16),
             ),
             const SizedBox(height: 30),
             Row(
@@ -41,13 +41,16 @@ class _ServerErrorScreenState extends State<ServerErrorScreen> {
                 OutlinedButton.icon(
                   onPressed: _isRetrying
                       ? null
-                      : () {
-                          Navigator.push(
+                      : () async {
+                          await Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (_) => const ServerConfigScreen(),
                             ),
                           );
+                          if (mounted) {
+                            setState(() {});
+                          }
                         },
                   icon: const Icon(Icons.edit),
                   label: const Text("Edit Config"),
@@ -57,20 +60,39 @@ class _ServerErrorScreenState extends State<ServerErrorScreen> {
                   onPressed: _isRetrying
                       ? null
                       : () async {
+                          final navigator = Navigator.of(context);
+                          final messenger = ScaffoldMessenger.of(context);
+
                           setState(() {
                             _isRetrying = true;
                           });
 
-                          await ServerBootstrapper.ensureServerIsRunning();
+                          final started =
+                              await ServerBootstrapper.ensureServerIsRunning();
+                          await AppConfig.loadConfig();
 
-                          Navigator.push(
-                              context,
+                          if (!mounted) return;
+                          setState(() {
+                            _isRetrying = false;
+                          });
+
+                          if (started) {
+                            navigator.pushReplacement(
                               MaterialPageRoute(
-                                  builder: (context) => const SplashScreen()));
-                          if (mounted) {
-                            setState(() {
-                              _isRetrying = false;
-                            });
+                                builder: (context) => const SplashScreen(),
+                              ),
+                            );
+                          } else {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  "Could not connect to or wake up the server at ${AppConfig.baseUrl}.\n"
+                                  "Please check if the backend service is running or click 'Edit Config'.",
+                                ),
+                                backgroundColor: Colors.red.shade700,
+                                duration: const Duration(seconds: 4),
+                              ),
+                            );
                           }
                         },
                   icon: _isRetrying
@@ -83,7 +105,7 @@ class _ServerErrorScreenState extends State<ServerErrorScreen> {
                           ),
                         )
                       : const Icon(Icons.refresh),
-                  label: Text(_isRetrying ? "Retrying..." : "Retry Connection"),
+                  label: Text(_isRetrying ? "Waking up server..." : "Retry Connection"),
                 ),
               ],
             )

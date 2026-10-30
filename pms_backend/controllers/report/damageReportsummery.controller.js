@@ -1,4 +1,4 @@
-const { Op } = require('sequelize');
+﻿const { Op } = require('sequelize');
 
 exports.getDamageReport = async (req, res) => {
     try {
@@ -34,7 +34,7 @@ exports.getDamageReport = async (req, res) => {
                         {
                             model: req.propertyDb.models.item_master,
                             as: 'item',
-                            attributes: ['item_name', 'unit']
+                            attributes: ['item_name', 'brand', 'unit']
                         }
                     ]
                 }
