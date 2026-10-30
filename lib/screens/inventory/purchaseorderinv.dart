@@ -20,6 +20,7 @@ import '../../models/inventory/purchase_item_model.dart';
 import '../../models/inventory/purchase_order_model.dart';
 import '../../models/inventory/stock_location_model.dart';
 import '../../utils/date_picker_helper.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class PurchaseOrderScreen extends StatefulWidget {
   const PurchaseOrderScreen({super.key});
@@ -82,6 +83,8 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
 
   // ================= TOTAL =================
   double get totalAmount => _items.fold(0, (s, e) => s + e.amount);
+  double get totalGST => _items.fold(0, (s, e) => s + e.taxAmount);
+  double get grandTotal => totalAmount + totalGST;
 
   @override
   void initState() {
@@ -659,11 +662,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       return SizedBox(
           height: constraints.maxHeight,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.vertical,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
+          child: ScrollableDataTable(child: DataTable(
                 headingRowColor: WidgetStateProperty.all(
                   Theme.of(context).colorScheme.surfaceContainerHighest,
                 ),
@@ -676,7 +675,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
                   DataColumn(label: Text('Qty')),
                   DataColumn(label: Text('Rate')),
                   DataColumn(label: Text('Tax %')),
-                  DataColumn(label: Text('Amount')),
+                  DataColumn(label: Text('Amount (Incl. GST)')),
                   DataColumn(label: Text('Department')),
                   DataColumn(label: Text('Action')),
                 ],
@@ -707,7 +706,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
                       DataCell(Text(r.qty.toString())),
                       DataCell(Text(r.rate.toStringAsFixed(2))),
                       DataCell(Text(r.tax.toStringAsFixed(0))),
-                      DataCell(Text(r.amount.toStringAsFixed(2))),
+                      DataCell(Text(r.netAmount.toStringAsFixed(2))),
                       DataCell(Text(depname)),
                       DataCell(Row(
                         children: [
@@ -724,9 +723,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
                     ],
                   );
                 }),
-              ),
-            ),
-          ));
+              )));
     });
   }
 
@@ -737,7 +734,9 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
         children: [
           Chip(
             label: Text(
-              'Total : ${totalAmount.toStringAsFixed(2)}',
+              'Subtotal: ${totalAmount.toStringAsFixed(2)}   '
+              'Tax: ${totalGST.toStringAsFixed(2)}   '
+              'Total: ${grandTotal.toStringAsFixed(2)}',
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
@@ -855,16 +854,12 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
   }
 
   Future<void> _printPurchaseOrder() async {
+    await supplierCtrl.load();
     final pdf = pw.Document();
     final supplier = supplierCtrl.list.firstWhere((e) => e.id == _supplierId);
 
-    final totalGST = _items.fold<double>(
-        0,
-        (sum, item) =>
-            sum +
-            ((item.qty * item.rate) *
-                (double.tryParse(_tax.text.isEmpty ? "0" : _tax.text)! / 100)));
-    final grandTotal = totalAmount + totalGST;
+    final gst = totalGST;
+    final totalWithTax = grandTotal;
 
     final property = propertyInfo;
     pdf.addPage(
@@ -922,7 +917,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
                 children: [
                   pw.Text("To,",
                       style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text(supplier.supplierName),
+                  pw.Text("Supplier: ${supplier.supplierName}"),
                   pw.Text(supplier.address ?? ""),
                   pw.Text("GSTIN: ${supplier.taxIdNumber ?? ""}"),
                 ],
@@ -932,6 +927,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
                 children: [
                   pw.Text("PO No: ${_poNo.text}"),
                   pw.Text("Date: ${DateFormat('dd-MMM-yyyy').format(_date)}"),
+                  pw.Text("Created By: $_currentUserName"),
                 ],
               ),
             ],
@@ -950,6 +946,7 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
               4: const pw.FlexColumnWidth(1),
               5: const pw.FlexColumnWidth(1),
               6: const pw.FlexColumnWidth(1),
+              7: const pw.FlexColumnWidth(1),
             },
             children: [
               pw.TableRow(
@@ -961,7 +958,8 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
                   _tableCell("Unit"),
                   _tableCell("Qty"),
                   _tableCell("Rate"),
-                  _tableCell("Amount"),
+                  _tableCell("GST %"),
+                    _tableCell("Amount (Incl. GST)"),
                 ],
               ),
               ...List.generate(_items.length, (i) {
@@ -974,7 +972,8 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
                     _tableCell(item.unit),
                     _tableCell(item.qty.toString()),
                     _tableCell(item.rate.toStringAsFixed(2)),
-                    _tableCell(item.amount.toStringAsFixed(2)),
+                    _tableCell("${item.tax}%"),
+                    _tableCell(item.netAmount.toStringAsFixed(2)),
                   ],
                 );
               }),
@@ -991,9 +990,9 @@ class _PurchaseOrderScreenState extends State<PurchaseOrderScreen> {
               child: pw.Column(
                 children: [
                   _totalRow("Sub Total", totalAmount),
-                  //  _totalRow("GST", totalGST),
+                  _totalRow("GST", gst),
                   pw.Divider(),
-                  _totalRow("Grand Total", grandTotal, bold: true),
+                  _totalRow("Grand Total", totalWithTax, bold: true),
                 ],
               ),
             ),

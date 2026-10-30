@@ -10,6 +10,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../controllers/reports/request_report_controller.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class RequestReportScreen extends StatefulWidget {
   const RequestReportScreen({super.key});
@@ -283,7 +284,9 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           _chip('Total Qty', ctrl.totalQty, Colors.blue),
-          _chip('Total Amount', ctrl.grandTotal, Colors.green),
+          _chip('Subtotal', ctrl.subtotalTotal, Colors.blueGrey),
+          _chip('Tax', ctrl.taxTotal, Colors.orange),
+          _chip('Total', ctrl.grandTotal, Colors.green),
         ],
       ),
     );
@@ -388,7 +391,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          "${header.totalAmount.toStringAsFixed(2)}",
+                          "${header.netAmount.toStringAsFixed(2)}",
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -404,9 +407,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
                 const SizedBox(height: 14),
 
                 // ================= ITEMS TABLE =================
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
+                ScrollableDataTable(child: DataTable(
                     headingRowColor:
                         WidgetStateProperty.all(Colors.grey.shade100),
                     headingTextStyle: const TextStyle(
@@ -420,7 +421,8 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
                       DataColumn(label: Text('Brand')),
                       DataColumn(label: Text('Qty')),
                       DataColumn(label: Text('Rate')),
-                      DataColumn(label: Text('Amount')),
+                      DataColumn(label: Text('Tax %')),
+                      DataColumn(label: Text('Amount (Incl. Tax)')),
                     ],
                     rows: List.generate(header.items.length, (i) {
                       final item = header.items[i];
@@ -437,15 +439,15 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
                           DataCell(Text(item.brand)),
                           DataCell(Text(item.qty.toString())),
                           DataCell(Text(item.rate.toStringAsFixed(2))),
+                          DataCell(Text(item.tax.toStringAsFixed(2))),
                           DataCell(Text(
-                            item.amount.toStringAsFixed(2),
+                            item.netAmount.toStringAsFixed(2),
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           )),
                         ],
                       );
                     }),
-                  ),
-                ),
+                  )),
               ],
             ),
           ),
@@ -542,7 +544,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
       row++;
 
       // ===== Table Header =====
-      final columns = ['Item', 'Brand', 'Qty', 'Rate', 'Amount'];
+      final columns = ['Item', 'Brand', 'Qty', 'Rate', 'Tax %', 'Amount (Incl. Tax)'];
 
       for (int i = 0; i < columns.length; i++) {
         final cell = sheet.cell(
@@ -574,34 +576,42 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
         }
 
         setCell(0, exc.TextCellValue(item.itemName));
-        setCell(1, exc.DoubleCellValue(item.qty));
-        setCell(2, exc.DoubleCellValue(item.rate));
-        setCell(3, exc.DoubleCellValue(item.amount));
+        setCell(1, exc.TextCellValue(item.brand));
+        setCell(2, exc.DoubleCellValue(item.qty));
+        setCell(3, exc.DoubleCellValue(item.rate));
+        setCell(4, exc.DoubleCellValue(item.tax));
+        setCell(5, exc.DoubleCellValue(item.netAmount));
 
         row++;
       }
 
       // ===== Request Total =====
-      sheet
-          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row))
-          .value = exc.TextCellValue('Request Total');
-
-      sheet
-          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 4, rowIndex: row))
+      sheet.cell(exc.CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row))
+          .value = exc.TextCellValue('Subtotal');
+      sheet.cell(exc.CellIndex.indexByColumnRow(columnIndex: 5, rowIndex: row))
           .value = exc.DoubleCellValue(header.totalAmount);
-
-      grandTotal += header.totalAmount;
+      row++;
+      sheet.cell(exc.CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row))
+          .value = exc.TextCellValue('Tax');
+      sheet.cell(exc.CellIndex.indexByColumnRow(columnIndex: 5, rowIndex: row))
+          .value = exc.DoubleCellValue(header.totalTax);
+      row++;
+      sheet.cell(exc.CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row))
+          .value = exc.TextCellValue('Total');
+      sheet.cell(exc.CellIndex.indexByColumnRow(columnIndex: 5, rowIndex: row))
+          .value = exc.DoubleCellValue(header.netAmount);
+      grandTotal += header.netAmount;
 
       row += 2;
     }
 
     // ===== Grand Total =====
     sheet
-        .cell(exc.CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row))
+        .cell(exc.CellIndex.indexByColumnRow(columnIndex: 4, rowIndex: row))
         .value = exc.TextCellValue('Grand Total');
 
     sheet
-        .cell(exc.CellIndex.indexByColumnRow(columnIndex: 4, rowIndex: row))
+        .cell(exc.CellIndex.indexByColumnRow(columnIndex: 5, rowIndex: row))
         .value = exc.DoubleCellValue(grandTotal);
 
     final dir = await getApplicationDocumentsDirectory();
@@ -645,7 +655,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
           final widgets = <pw.Widget>[];
 
           for (final header in ctrl.list) {
-            grandTotal += header.totalAmount;
+            grandTotal += header.netAmount;
 
             widgets.add(
               pw.Container(
@@ -663,7 +673,7 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
 
             widgets.add(
               pw.Table.fromTextArray(
-                headers: const ['Item', 'Brand', 'Qty', 'Rate', 'Amount'],
+                headers: const ['Item', 'Brand', 'Qty', 'Rate', 'Tax %', 'Amount (Incl. Tax)'],
                 headerDecoration:
                     const pw.BoxDecoration(color: PdfColors.blueGrey700),
                 headerStyle: pw.TextStyle(
@@ -678,7 +688,8 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
                     item.brand,
                     item.qty.toString(),
                     item.rate.toStringAsFixed(2),
-                    item.amount.toStringAsFixed(2),
+                    item.tax.toStringAsFixed(2),
+                    item.netAmount.toStringAsFixed(2),
                   ];
                 }).toList(),
               ),
@@ -690,7 +701,9 @@ class _RequestReportScreenState extends State<RequestReportScreen> {
                 child: pw.Padding(
                   padding: const pw.EdgeInsets.only(top: 6),
                   child: pw.Text(
-                    'Request Total : ${header.totalAmount.toStringAsFixed(2)}',
+                    'Subtotal: ${header.totalAmount.toStringAsFixed(2)}   '
+                    'Tax: ${header.totalTax.toStringAsFixed(2)}   '
+                    'Total: ${header.netAmount.toStringAsFixed(2)}',
                     style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                   ),
                 ),

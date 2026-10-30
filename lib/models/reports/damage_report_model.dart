@@ -2,12 +2,14 @@ class DamageReportModel {
   final int damageId;
   final String damageNo;
   final DateTime date;
+  final String user;
   final List<DamageItemModel> items;
 
   DamageReportModel({
     required this.damageId,
     required this.damageNo,
     required this.date,
+    required this.user,
     required this.items,
   });
 
@@ -16,6 +18,9 @@ class DamageReportModel {
       damageId: json['id'],
       damageNo: json['damage_no'],
       date: DateTime.parse(json['damage_date']),
+      user: (json['creator']?['full_name'] as String?)?.trim().isNotEmpty == true
+          ? (json['creator']['full_name'] as String).trim()
+          : (json['creator']?['username'] as String?) ?? 'Unknown',
       items: (json['items'] as List)
           .map((e) => DamageItemModel.fromJson(e))
           .toList(),

@@ -22,6 +22,8 @@ class PurchaseItem {
   });
 
   double get amount => qty * rate;
+  double get taxAmount => amount * tax / 100;
+  double get netAmount => amount + taxAmount;
 
   factory PurchaseItem.fromJson(Map<String, dynamic> json) {
     return PurchaseItem(
@@ -33,7 +35,7 @@ class PurchaseItem {
       qty: double.parse(json['qty'].toString()),
       rate: double.parse(json['rate'].toString()),
       department: json['department'] ?? '',
-      tax: json['tax'] ?? '0',
+      tax: int.tryParse(json['tax']?.toString() ?? '') ?? 0,
     );
   }
 
@@ -46,6 +48,6 @@ class PurchaseItem {
         'qty': qty,
         'rate': rate,
         'department': department,
-        'tax': tax ?? 0
+        'tax': tax
       };
 }

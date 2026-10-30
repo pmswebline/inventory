@@ -28,6 +28,11 @@ exports.getDamageReport = async (req, res) => {
             where: whereHeader,
             include: [
                 {
+                    model: req.propertyDb.models.users,
+                    as: 'creator',
+                    attributes: ['full_name', 'username']
+                },
+                {
                     model: req.propertyDb.models.damage_items,
                     as: 'items',
                     include: [

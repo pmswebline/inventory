@@ -13,6 +13,7 @@ import '../../controllers/inventory/item_controller.dart';
 import '../../controllers/settings/property_info_controller.dart';
 import '../../models/inventory/item_model.dart';
 import '../../utils/date_picker_helper.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class DamageItemScreen extends StatefulWidget {
   const DamageItemScreen({super.key});
@@ -106,6 +107,7 @@ class _DamageItemScreenState extends State<DamageItemScreen> {
       itemId: selected.id,
       itemCode: selected.itemCode,
       itemName: selected.itemName,
+      brand: selected.brand,
       unit: selected.unit,
       qty: qty,
       remarks: _remarks.text,
@@ -331,7 +333,8 @@ class _DamageItemScreenState extends State<DamageItemScreen> {
               2: const pw.FlexColumnWidth(1),
               3: const pw.FlexColumnWidth(1),
               4: const pw.FlexColumnWidth(1),
-              5: const pw.FlexColumnWidth(2),
+              5: const pw.FlexColumnWidth(1),
+              6: const pw.FlexColumnWidth(2),
             },
             children: [
               pw.TableRow(
@@ -339,6 +342,7 @@ class _DamageItemScreenState extends State<DamageItemScreen> {
                 children: [
                   _cell("S.No", bold: true),
                   _cell("Item"),
+                  _cell("Brand"),
                   _cell("Unit"),
                   _cell("Qty"),
                   _cell("Rate"),
@@ -351,6 +355,7 @@ class _DamageItemScreenState extends State<DamageItemScreen> {
                   children: [
                     _cell("${i + 1}"),
                     _cell(d.itemName),
+                    _cell(d.brand),
                     _cell(d.unit),
                     _cell(d.qty.toString()),
                     _cell(d.rate.toStringAsFixed(2)),
@@ -603,17 +608,14 @@ class _DamageItemScreenState extends State<DamageItemScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       return SizedBox(
           height: constraints.maxHeight,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.vertical,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
+          child: ScrollableDataTable(child: DataTable(
                 headingRowColor: WidgetStateProperty.all(
                   Theme.of(context).colorScheme.surfaceContainerHighest,
                 ),
                 columns: const [
                   DataColumn(label: Text('S.No')),
                   DataColumn(label: Text('Item')),
+                  DataColumn(label: Text('Brand')),
                   DataColumn(label: Text('Unit')),
                   DataColumn(label: Text('Qty')),
                   DataColumn(label: Text('Rate')),
@@ -630,6 +632,7 @@ class _DamageItemScreenState extends State<DamageItemScreen> {
                     cells: [
                       DataCell(Text('${i + 1}')),
                       DataCell(Text(d.itemName)),
+                      DataCell(Text(d.brand)),
                       DataCell(Text(d.unit)),
                       DataCell(Text(d.qty.toString())),
                       DataCell(Text(d.rate.toStringAsFixed(2))),
@@ -651,9 +654,7 @@ class _DamageItemScreenState extends State<DamageItemScreen> {
                     ],
                   );
                 }),
-              ),
-            ),
-          ));
+              )));
     });
   }
 

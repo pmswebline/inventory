@@ -542,7 +542,12 @@ exports.getReceivingDetails = async (req, res) => {
             include: [
                 {
                     model: req.propertyDb.models.goods_receipt_items,
-                    as: 'items'
+                    as: 'items',
+                    include: [{
+                        model: req.propertyDb.models.item_master,
+                        as: 'item_master',
+                        attributes: ['item_name', 'item_code', 'brand', 'unit']
+                    }]
                 }
             ]
         });

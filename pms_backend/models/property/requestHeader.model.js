@@ -20,6 +20,10 @@ module.exports = (sequelize, DataTypes) => {
     });
 
     RequestHeader.associate = (models) => {
+        RequestHeader.belongsTo(models.users, {
+            foreignKey: 'created_by',
+            as: 'creator'
+        });
         RequestHeader.hasMany(models.request_items, {
             foreignKey: 'request_id',
             as: 'items'

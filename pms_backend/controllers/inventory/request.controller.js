@@ -18,7 +18,7 @@ exports.createRequest = async (req, res) => {
         } = req.body;
 
         const outlet_id = req.user.outlet_id;
-        const user_id = req.user.id;
+        const user_id = req.user.user_id || req.user.id;
         const requestNumber = await buildDocumentNumber(req.propertyDb, {
             outlet_id,
             outletCode: req.outlet_code || req.user?.outlet_code,
@@ -170,6 +170,7 @@ exports.updateRequestItem = async (req, res) => {
 
         await req.propertyDb.models.audit_logs.create({
             user_id,
+            outlet_id: req.user.outlet_id,
             module: 'REQUEST',
             action: 'UPDATE_ITEM',
             table_name: 'request_items',
@@ -210,6 +211,7 @@ exports.deleteRequestItem = async (req, res) => {
 
         await req.propertyDb.models.audit_logs.create({
             user_id,
+            outlet_id: req.user.outlet_id,
             module: 'REQUEST',
             action: 'DELETE_ITEM',
             table_name: 'request_items',
@@ -403,10 +405,15 @@ exports.getRequestsByDate = async (req, res) => {
                 outlet_id,
                 request_date: date,
                 status: {
-                    [Op.notIn]: ['CLOSED', 'CANCELLED']
+                    [Op.ne]: 'CANCELLED'
                 }
             },
-            attributes: ['id', 'request_no', 'department', 'request_date'],
+            attributes: ['id', 'request_no', 'department', 'request_date', 'status', 'created_by'],
+            include: [{
+                model: req.propertyDb.models.users,
+                as: 'creator',
+                attributes: ['full_name', 'username']
+            }],
             order: [['created_at', 'DESC']]
         });
 
@@ -435,6 +442,7 @@ exports.modifyRequest = async (req, res) => {
         const { department, items } = req.body;
 
         const outlet_id = req.user.outlet_id;
+        const user_id = req.user.user_id || req.user.id;
 
         const header = await req.propertyDb.models.request_headers.findOne({
             where: { id, outlet_id }
@@ -506,6 +514,16 @@ exports.modifyRequest = async (req, res) => {
             entity_id: id
         }, { transaction: t });
 
+        await req.propertyDb.models.audit_logs.create({
+            user_id,
+            outlet_id,
+            module: 'REQUEST',
+            action: 'MODIFY',
+            table_name: 'request_headers',
+            record_id: header.id,
+            new_data: { department, items }
+        }, { transaction: t });
+
         await t.commit();
 
         res.json({
@@ -543,6 +561,10 @@ exports.getRequestDetails = async (req, res) => {
                 as: 'item_master',
                 attributes: ['item_name', 'unit', 'brand']
             }]
+        }, {
+            model: req.propertyDb.models.users,
+            as: 'creator',
+            attributes: ['full_name', 'username']
         }]
     });
 

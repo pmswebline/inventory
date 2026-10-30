@@ -18,6 +18,8 @@ class RequestReportController extends ChangeNotifier {
   List<RequestReport> list = [];
 
   double grandTotal = 0;
+  double subtotalTotal = 0;
+  double taxTotal = 0;
   double totalQty = 0;
 
   // ================= INIT =================
@@ -54,15 +56,21 @@ class RequestReportController extends ChangeNotifier {
 
       // Calculate summary
       grandTotal = 0;
+      subtotalTotal = 0;
+      taxTotal = 0;
       totalQty = 0;
 
       for (var r in list) {
-        grandTotal += r.totalAmount;
+        subtotalTotal += r.totalAmount;
+        taxTotal += r.totalTax;
+        grandTotal += r.netAmount;
         totalQty += r.totalQty;
       }
     } catch (e) {
       list = [];
       grandTotal = 0;
+      subtotalTotal = 0;
+      taxTotal = 0;
       totalQty = 0;
     }
 

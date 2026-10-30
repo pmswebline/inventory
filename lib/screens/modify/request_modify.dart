@@ -37,6 +37,8 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
   List items = [];
   bool isLoading = false;
 
+  bool get _isClosed => (ctrl.requestDetails['status'] ?? '').toString().toUpperCase() == 'CLOSED';
+
   @override
   void initState() {
     super.initState();
@@ -111,6 +113,14 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
     }
     return t;
   }
+
+  double get taxTotal => items.fold<double>(0, (sum, item) {
+        final amount = (double.tryParse(item['qty'].toString()) ?? 0) *
+            (double.tryParse(item['rate'].toString()) ?? 0);
+        final tax = double.tryParse(item['tax']?.toString() ?? '') ?? 0;
+        return sum + amount * tax / 100;
+      });
+  double get grandTotal => total + taxTotal;
 
   Future<void> _save() async {
     if (requestId == null) {
@@ -199,10 +209,9 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
   Future<void> _printRequest(RequestDetail request) async {
     final pdf = pw.Document();
     final property = propertyCtrl.data;
-    final totalAmount = request.items.fold<double>(
-      0,
-      (sum, i) => sum + (i.qty * i.rate),
-    );
+    final subTotal = request.items.fold<double>(0, (sum, i) => sum + i.amount);
+    final totalTax = request.items.fold<double>(0, (sum, i) => sum + i.taxAmount);
+    final grandTotal = subTotal + totalTax;
 
     pdf.addPage(
       pw.MultiPage(
@@ -225,6 +234,8 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                     ),
                     pw.Text(property?.address ?? ''),
                     pw.Text("GSTIN: ${property?.gstNo ?? ''}"),
+                    if ((property?.email ?? '').isNotEmpty)
+                      pw.Text("Email: ${property?.email}"),
                   ],
                 ),
               ),
@@ -247,6 +258,7 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                 children: [
                   pw.Text("Requisition No: ${request.requestNo}"),
                   pw.Text("Department: ${request.department}"),
+                  pw.Text("Created By: ${request.createdBy}"),
                 ],
               ),
               pw.Column(
@@ -269,7 +281,9 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
               3: pw.FixedColumnWidth(40),
               4: pw.FixedColumnWidth(50),
               5: pw.FixedColumnWidth(60),
-              6: pw.FixedColumnWidth(70),
+              6: pw.FixedColumnWidth(60),
+              7: pw.FixedColumnWidth(45),
+              8: pw.FixedColumnWidth(75),
             },
             children: [
               pw.TableRow(
@@ -278,38 +292,48 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                   _cell("S.No", bold: true),
                   _cell("Code", bold: true),
                   _cell("Item Description", bold: true),
+                  _cell("Brand", bold: true),
                   _cell("Unit", bold: true),
                   _cell("Qty", bold: true),
                   _cell("Rate", bold: true),
-                  _cell("Amount", bold: true),
+                  _cell("Tax %", bold: true),
+                  _cell("Amount (Incl. Tax)", bold: true),
                 ],
               ),
               ...List.generate(request.items.length, (i) {
                 final item = request.items[i];
-                final amount = item.qty * item.rate;
+                final amount = item.netAmount;
 
                 return pw.TableRow(
                   children: [
                     _cell("${i + 1}"),
                     _cell(item.itemId.toString()),
                     _cell(item.name),
+                    _cell(item.brand),
                     _cell(item.unit),
                     _cell(item.qty.toStringAsFixed(2)),
                     _cell(item.rate.toStringAsFixed(2)),
+                    _cell('${item.tax}%'),
                     _cell(amount.toStringAsFixed(2)),
                   ],
                 );
               }),
-              pw.TableRow(
-                children: [
-                  pw.Container(),
-                  pw.Container(),
-                  pw.Container(),
-                  pw.Container(),
-                  pw.Container(),
-                  _cell("Total", bold: true),
-                  _cell(totalAmount.toStringAsFixed(2), bold: true),
-                ],
+            ],
+          ),
+          pw.SizedBox(height: 15),
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.end,
+            children: [
+              pw.SizedBox(
+                width: 200,
+                child: pw.Column(
+                  children: [
+                    _totalRow("Sub Total", subTotal),
+                    _totalRow("Tax Total", totalTax),
+                    pw.Divider(),
+                    _totalRow("Net Amount", grandTotal, bold: true),
+                  ],
+                ),
               ),
             ],
           ),
@@ -350,6 +374,19 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
           fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
         ),
       ),
+    );
+  }
+
+  pw.Widget _totalRow(String label, double value, {bool bold = false}) {
+    final style = pw.TextStyle(
+      fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+    );
+    return pw.Row(
+      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+      children: [
+        pw.Text(label, style: style),
+        pw.Text(value.toStringAsFixed(2), style: style),
+      ],
     );
   }
 
@@ -426,7 +463,7 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                     child: Text(d.locationName),
                   );
                 }).toList(),
-                onChanged: (v) {
+                onChanged: _isClosed ? null : (v) {
                   setState(() {
                     selectedDepartment = v;
                   });
@@ -462,6 +499,8 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                 final req = ctrl.requests[index];
                 final id = int.tryParse(req['id'].toString()) ?? 0;
                 final isSelected = requestId == id;
+                final creator = req['creator']?['full_name'] ??
+                    req['creator']?['username'] ?? 'Unknown';
 
                 return InkWell(
                   onTap: () => _loadDetails(id, req['request_no'] ?? ''),
@@ -501,6 +540,11 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                               Text(
                                 "Dept: ${req['department'] ?? 'General'}",
                                 style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                              ),
+                              Text(
+                                "Created by: $creator",
+                                style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),
@@ -554,7 +598,8 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                         DataColumn(label: Text("Unit")),
                         DataColumn(label: Text("Qty")),
                         DataColumn(label: Text("Rate")),
-                        DataColumn(label: Text("Amount")),
+                        DataColumn(label: Text("Tax %")),
+                        DataColumn(label: Text("Amount (Incl. Tax)")),
                         DataColumn(label: Text("Action")),
                       ],
                       rows: List.generate(items.length, (i) {
@@ -570,7 +615,9 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                             : (item['unit'] ?? '');
                         final qty = double.tryParse(item['qty'].toString()) ?? 0;
                         final rate = double.tryParse(item['rate'].toString()) ?? 0;
+                        final tax = double.tryParse(item['tax']?.toString() ?? '') ?? 0;
                         final amount = qty * rate;
+                        final netAmount = amount * (1 + tax / 100);
 
                         return DataRow(
                           color: WidgetStateProperty.resolveWith(
@@ -593,6 +640,7 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                                   ),
                                   child: TextFormField(
                                     initialValue: item['qty'].toString(),
+                                    enabled: !_isClosed,
                                     keyboardType: TextInputType.number,
                                     decoration: const InputDecoration(
                                       border: InputBorder.none,
@@ -618,6 +666,7 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                                   ),
                                   child: TextFormField(
                                     initialValue: item['rate'].toString(),
+                                    enabled: !_isClosed,
                                     keyboardType: TextInputType.number,
                                     decoration: const InputDecoration(
                                       border: InputBorder.none,
@@ -632,8 +681,11 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                               ),
                             ),
                             DataCell(
+                              Text(tax.toStringAsFixed(2)),
+                            ),
+                            DataCell(
                               Text(
-                                amount.toStringAsFixed(2),
+                                netAmount.toStringAsFixed(2),
                                 style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
                             ),
@@ -641,7 +693,7 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
                               IconButton(
                                 icon: const Icon(Icons.delete_outline, color: Colors.red),
                                 tooltip: "Remove Item",
-                                onPressed: () {
+                                onPressed: _isClosed ? null : () {
                                   if (items.length == 1) {
                                     _msg("At least one item is required");
                                     return;
@@ -666,10 +718,16 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
     return Row(
       children: [
         if (requestId != null) ...[
+          _amountChip('Subtotal', total),
+          _amountChip('Tax', taxTotal),
+          _amountChip('Total', grandTotal),
+        ],
+        const Spacer(),
+        if (requestId != null) ...[
           OutlinedButton.icon(
             icon: const Icon(Icons.cancel_outlined, color: Colors.red),
             label: const Text('Cancel Request', style: TextStyle(color: Colors.red)),
-            onPressed: _cancelRequest,
+            onPressed: _isClosed ? null : _cancelRequest,
           ),
           const SizedBox(width: 12),
           OutlinedButton.icon(
@@ -678,11 +736,10 @@ class _RequestModifyScreenState extends State<RequestModifyScreen> {
             onPressed: _reprint,
           ),
         ],
-        const Spacer(),
         FilledButton.icon(
           icon: const Icon(Icons.save),
           label: const Text('Save Changes'),
-          onPressed: requestId == null ? null : _save,
+          onPressed: requestId == null || _isClosed ? null : _save,
         ),
         const SizedBox(width: 12),
         OutlinedButton(

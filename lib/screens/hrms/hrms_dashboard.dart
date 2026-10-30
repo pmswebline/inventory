@@ -419,6 +419,8 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: SingleChildScrollView(
+            scrollDirection: Axis.vertical,
+            child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
           columns: const [
@@ -494,7 +496,7 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
             );
           }).toList(),
         ),
-      ),
+      )),
     );
   }
 
@@ -657,6 +659,8 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
           Expanded(
             child: Card(
               child: SingleChildScrollView(
+            scrollDirection: Axis.vertical,
+            child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: DataTable(
                   columns: [
@@ -686,7 +690,7 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
                     );
                   }).toList(),
                 ),
-              ),
+              )),
             ),
           ),
         ],
@@ -841,6 +845,8 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
       padding: const EdgeInsets.all(16),
       child: Card(
         child: SingleChildScrollView(
+            scrollDirection: Axis.vertical,
+            child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: DataTable(
             columns: const [
@@ -867,7 +873,7 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
               );
             }).toList(),
           ),
-        ),
+        )),
       ),
     );
   }
@@ -890,6 +896,8 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
           Expanded(
             child: Card(
               child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SingleChildScrollView(
                 child: DataTable(
                   columns: const [
                     DataColumn(label: Text('Employee')),
@@ -934,7 +942,7 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
                     );
                   }).toList(),
                 ),
-              ),
+              )),
             ),
           ),
         ],
@@ -1035,6 +1043,8 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
           Expanded(
             child: Card(
               child: SingleChildScrollView(
+            scrollDirection: Axis.vertical,
+            child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: DataTable(
                   columns: const [
@@ -1066,7 +1076,7 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
                     );
                   }).toList(),
                 ),
-              ),
+              )),
             ),
           ),
         ],
@@ -1093,6 +1103,8 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
           Expanded(
             child: Card(
               child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SingleChildScrollView(
                 child: DataTable(
                   columns: const [
                     DataColumn(label: Text('Type')),
@@ -1113,7 +1125,7 @@ class _HrmsDashboardScreenState extends State<HrmsDashboardScreen> {
                     );
                   }).toList(),
                 ),
-              ),
+              )),
             ),
           ),
         ],

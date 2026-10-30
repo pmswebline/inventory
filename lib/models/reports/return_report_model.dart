@@ -7,6 +7,8 @@ class ReturnReport {
   final String? issueNo;
   final double totalQty;
   final double totalAmount;
+  final double totalTax;
+  final double netAmount;
   final List<ReturnItemReport> items;
 
   ReturnReport({
@@ -16,6 +18,8 @@ class ReturnReport {
     required this.issueNo,
     required this.totalQty,
     required this.totalAmount,
+    required this.totalTax,
+    required this.netAmount,
     required this.items,
   });
 
@@ -27,6 +31,9 @@ class ReturnReport {
       issueNo: json['issue_no'],
       totalQty: double.tryParse(json['total_qty'].toString()) ?? 0,
       totalAmount: double.tryParse(json['total_amount'].toString()) ?? 0,
+      totalTax: double.tryParse(json['total_tax']?.toString() ?? '') ?? 0,
+      netAmount: double.tryParse(json['net_amount']?.toString() ?? '') ??
+          (double.tryParse(json['total_amount'].toString()) ?? 0),
       items: (json['items'] as List)
           .map((e) => ReturnItemReport.fromJson(e))
           .toList(),

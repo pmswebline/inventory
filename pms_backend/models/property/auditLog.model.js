@@ -1,5 +1,5 @@
 module.exports = (sequelize, DataTypes) => {
-    return sequelize.define('audit_logs', {
+    const audit_logs = sequelize.define('audit_logs', {
         outlet_id: DataTypes.INTEGER,
         user_id: DataTypes.INTEGER,
         module: DataTypes.STRING,
@@ -16,4 +16,13 @@ module.exports = (sequelize, DataTypes) => {
         createdAt: 'created_at',
         updatedAt: false
     });
+
+    audit_logs.associate = (models) => {
+        audit_logs.belongsTo(models.users, {
+            foreignKey: 'user_id',
+            as: 'user'
+        });
+    };
+
+    return audit_logs;
 };

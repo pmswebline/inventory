@@ -11,6 +11,7 @@ import '../../controllers/inventory/master_controller.dart';
 import '../../core/api/api_client.dart';
 import '../../models/inventory/item_model.dart';
 import '../../models/inventory/settings/master_model.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class ItemMasterScreen extends StatefulWidget {
   const ItemMasterScreen({super.key});
@@ -1066,11 +1067,7 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
       builder: (context, constraints) {
         return SizedBox(
           height: constraints.maxHeight,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.vertical,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
+          child: ScrollableDataTable(child: DataTable(
                 headingRowColor: WidgetStateProperty.all(
                   Theme.of(context).colorScheme.surfaceContainerHighest,
                 ),
@@ -1126,9 +1123,7 @@ class _ItemMasterScreenState extends State<ItemMasterScreen> {
                     ],
                   );
                 }),
-              ),
-            ),
-          ),
+              )),
         );
       },
     );

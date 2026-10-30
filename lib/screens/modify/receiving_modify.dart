@@ -34,6 +34,9 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
   String? selectedGrnNo;
   int? supplierId;
 
+  bool get _isCancelled =>
+      (ctrl.grnDetails['status'] ?? '').toString().toUpperCase() == 'CANCELLED';
+
   List items = [];
   bool isLoading = false;
 
@@ -96,6 +99,13 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
     }
     return t;
   }
+  double get gstTotal => items.fold<double>(0, (sum, item) {
+        final amount = (double.tryParse(item['qty'].toString()) ?? 0) *
+            (double.tryParse(item['rate'].toString()) ?? 0);
+        final tax = double.tryParse(item['tax']?.toString() ?? '') ?? 0;
+        return sum + amount * tax / 100;
+      });
+  double get netTotal => total + gstTotal;
 
   Future<void> _save() async {
     if (grnId == null) {
@@ -242,6 +252,7 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
               4: const pw.FlexColumnWidth(1),
               5: const pw.FlexColumnWidth(1),
               6: const pw.FlexColumnWidth(1),
+              7: const pw.FlexColumnWidth(1),
             },
             children: [
               pw.TableRow(
@@ -249,11 +260,12 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
                 children: [
                   _cell("S.No", bold: true),
                   _cell("Item"),
+                  _cell("Brand"),
                   _cell("Unit"),
                   _cell("Qty"),
                   _cell("Rate"),
                   _cell("GST"),
-                  _cell("Amount"),
+                  _cell("Amount (Incl. GST)"),
                 ],
               ),
               ...List.generate(items.length, (i) {
@@ -261,17 +273,23 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
                 final qty = double.tryParse(r['qty'].toString()) ?? 0;
                 final rate = double.tryParse(r['rate'].toString()) ?? 0;
                 final tax = double.tryParse((r['tax'] ?? 0).toString()) ?? 0;
+                final storedBrand = r['brand']?.toString().trim() ?? '';
+                final brand = storedBrand.isNotEmpty
+                    ? storedBrand
+                    : (r['item_master']?['brand'] ?? '').toString();
                 final amount = qty * rate;
+                final taxAmount = amount * tax / 100;
 
                 return pw.TableRow(
                   children: [
                     _cell("${i + 1}"),
-                    _cell(r['item_name'] ?? ''),
-                    _cell(r['unit'] ?? ""),
+                    _cell(r['item_name'] ?? r['item_master']?['item_name'] ?? ''),
+                    _cell(brand),
+                    _cell(r['unit'] ?? r['item_master']?['unit'] ?? ""),
                     _cell(qty.toString()),
                     _cell(rate.toStringAsFixed(2)),
                     _cell(tax.toStringAsFixed(2)),
-                    _cell(amount.toStringAsFixed(2)),
+                    _cell((amount + taxAmount).toStringAsFixed(2)),
                   ],
                 );
               })
@@ -431,7 +449,11 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
               ),
             ),
           _amountChip('GRNs Found', ctrl.grns.length.toDouble()),
-          if (grnId != null) _amountChip('GRN Total', total),
+          if (grnId != null) ...[
+            _amountChip('Subtotal', total),
+            _amountChip('GST', gstTotal),
+            _amountChip('Net Total', netTotal),
+          ],
         ],
       ),
     );
@@ -557,8 +579,9 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
                         DataColumn(label: Text("Unit")),
                         DataColumn(label: Text("Qty")),
                         DataColumn(label: Text("Rate")),
+                        DataColumn(label: Text("GST %")),
                         DataColumn(label: Text("Expiry Date")),
-                        DataColumn(label: Text("Amount")),
+                        DataColumn(label: Text("Amount (Incl. GST)")),
                         DataColumn(label: Text("Action")),
                       ],
                       rows: List.generate(items.length, (i) {
@@ -568,7 +591,9 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
                         final unit = item['unit'] ?? (item['item_master'] != null ? item['item_master']['unit'] : '');
                         final qty = double.tryParse(item['qty'].toString()) ?? 0;
                         final rate = double.tryParse(item['rate'].toString()) ?? 0;
+                        final tax = double.tryParse(item['tax']?.toString() ?? '') ?? 0;
                         final amount = qty * rate;
+                        final netAmount = amount * (1 + tax / 100);
                         final expiryStr = item['expiry_date'] != null && item['expiry_date'].toString().isNotEmpty
                             ? DateFormat('dd-MMM-yyyy').format(DateTime.tryParse(item['expiry_date'].toString()) ?? DateTime.now())
                             : 'Set Date';
@@ -632,6 +657,7 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
                                 ),
                               ),
                             ),
+                            DataCell(Text(tax.toStringAsFixed(2))),
                             /// EXPIRY DATE CELL
                             DataCell(
                               InkWell(
@@ -679,7 +705,7 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
                             ),
                             DataCell(
                               Text(
-                                amount.toStringAsFixed(2),
+                                netAmount.toStringAsFixed(2),
                                 style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
                             ),
@@ -711,18 +737,19 @@ class _ModifyReceivingScreenState extends State<ModifyReceivingScreen> {
   Widget _footer() {
     return Row(
       children: [
+        const Spacer(),
         if (grnId != null) ...[
           OutlinedButton.icon(
             icon: const Icon(Icons.print),
             label: const Text('Reprint GRN'),
             onPressed: _print,
           ),
+          const SizedBox(width: 12),
         ],
-        const Spacer(),
         FilledButton.icon(
           icon: const Icon(Icons.save),
           label: const Text('Save Changes'),
-          onPressed: grnId == null ? null : _save,
+          onPressed: grnId == null || _isCancelled ? null : _save,
         ),
         const SizedBox(width: 12),
         OutlinedButton(

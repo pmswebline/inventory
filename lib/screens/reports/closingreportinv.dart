@@ -10,6 +10,7 @@ import 'package:printing/printing.dart';
 
 import '../../controllers/reports/closing_report_controller.dart';
 import '../../models/closing_item_model.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class ClosingReportScreen extends StatefulWidget {
   const ClosingReportScreen({super.key});
@@ -617,9 +618,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
                 style:
                     const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
             const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
+            ScrollableDataTable(child: DataTable(
                 headingRowColor: WidgetStateProperty.all(Colors.grey.shade200),
                 columns: const [
                   DataColumn(label: Text("Item")),
@@ -654,8 +653,7 @@ class _ClosingReportScreenState extends State<ClosingReportScreen> {
                     ],
                   );
                 }).toList(),
-              ),
-            ),
+              )),
             Align(
               alignment: Alignment.centerRight,
               child: Padding(

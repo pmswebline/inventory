@@ -20,14 +20,6 @@ module.exports = (sequelize, DataTypes) => {
     });
 
     purchase_order.associate = (models) => {
-        purchase_order.hasMany(models.purchase_order_items, {
-            foreignKey: 'po_id',
-            as: 'items'
-        });
-    };
-
-    purchase_order.associate = (models) => {
-
         purchase_order.belongsTo(models.supplier_master, {
             foreignKey: 'supplier_id',
             as: 'supplier'
@@ -36,6 +28,10 @@ module.exports = (sequelize, DataTypes) => {
         purchase_order.hasMany(models.purchase_order_items, {
             foreignKey: 'po_id',
             as: 'items'
+        });
+        purchase_order.belongsTo(models.users, {
+            foreignKey: 'created_by',
+            as: 'creator'
         });
     };
 

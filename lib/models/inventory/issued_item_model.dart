@@ -8,6 +8,7 @@ class IssuedItem {
   final double qty;
   final double rate;
   final double tax;
+  final String remarks;
 
   IssuedItem({
     required this.issueItemId,
@@ -19,9 +20,12 @@ class IssuedItem {
     required this.qty,
     required this.rate,
     required this.tax,
+    this.remarks = '',
   });
 
   double get amount => qty * rate;
+  double get taxAmount => amount * tax / 100;
+  double get netAmount => amount + taxAmount;
 
   factory IssuedItem.fromJson(Map<String, dynamic> json) {
     return IssuedItem(
@@ -34,6 +38,7 @@ class IssuedItem {
       qty: double.parse(json['qty'].toString()),
       rate: double.parse(json['rate'].toString()),
       tax: double.parse(json['tax'].toString()),
+      remarks: json['remarks']?.toString() ?? '',
     );
   }
 }

@@ -19,6 +19,8 @@ class PurchaseReportController extends ChangeNotifier {
   List<PurchaseOrderReport> list = [];
 
   double totalAmount = 0;
+  double totalSubtotal = 0;
+  double totalTax = 0;
   int totalOrders = 0;
 
   List<Supplier> suppliers = [];
@@ -70,10 +72,9 @@ class PurchaseReportController extends ChangeNotifier {
 
     totalOrders = list.length;
 
-    totalAmount = list.fold(
-      0,
-      (sum, e) => sum + e.totalAmount,
-    );
+    totalSubtotal = list.fold(0, (sum, e) => sum + e.totalAmount);
+    totalTax = list.fold(0, (sum, e) => sum + e.taxAmount);
+    totalAmount = list.fold(0, (sum, e) => sum + e.netAmount);
     // } catch (e) {
 
     //   list = [];

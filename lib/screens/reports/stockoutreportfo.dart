@@ -10,6 +10,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../controllers/reports/stock_out_report_controller.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class StockOutReportScreen extends StatefulWidget {
   const StockOutReportScreen({super.key});
@@ -316,20 +317,14 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
       return _buildGroupedDetailSection();
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.vertical,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
+    return ScrollableDataTable(child: DataTable(
           headingRowColor: WidgetStateProperty.all(Colors.blueGrey.shade50),
           columns: _buildColumns(),
           rows: List.generate(
             ctrl.data.length,
             (i) => _buildRow(ctrl.data[i], i),
           ),
-        ),
-      ),
-    );
+        ));
   }
 
   Widget _buildGroupedDetailSection() {
@@ -417,9 +412,7 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
                 const SizedBox(height: 8),
 
                 // Table of items for this issue
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
+                ScrollableDataTable(child: DataTable(
                     headingRowColor: WidgetStateProperty.all(Colors.blueGrey.shade50),
                     columns: const [
                       DataColumn(label: Text('Item')),
@@ -450,8 +443,7 @@ class _StockOutReportScreenState extends State<StockOutReportScreen> {
                         ],
                       );
                     }).toList(),
-                  ),
-                ),
+                  )),
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerRight,

@@ -5,6 +5,7 @@ import 'package:inventory/screens/settings/outlet_setup_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../controllers/security/password_recovery_controller.dart';
+import '../../models/auth/user_roles.dart';
 import '../../core/auth/token_storage.dart';
 import '../dashboard/invdash.dart';
 import '../hrms/hrms_dashboard.dart';
@@ -29,12 +30,7 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
   late final AnimationController _logoCtrl;
   late final Animation<double> _logoAnim;
 
-  final List<String> _roles = [
-    'ADMIN',
-    'STORE',
-    'ACCOUNTS',
-    'HR',
-  ];
+  final List<String> _roles = UserRoles.all;
 
   bool _isloading = false;
   String currentVersion = "";

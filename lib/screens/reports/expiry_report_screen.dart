@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../controllers/reports/expiry_report_controller.dart';
 import '../../models/reports/expiry_report_model.dart';
 import '../../utils/date_picker_helper.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class ExpiryReportScreen extends StatefulWidget {
   const ExpiryReportScreen({super.key});
@@ -116,11 +117,7 @@ class _ExpiryReportScreenState extends State<ExpiryReportScreen> {
   }
 
   Widget _table(List<ExpiryReportItem> items) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.vertical,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
+    return ScrollableDataTable(child: DataTable(
           headingRowColor: WidgetStateProperty.all(
             Theme.of(context).colorScheme.surfaceContainerHighest,
           ),
@@ -148,9 +145,7 @@ class _ExpiryReportScreenState extends State<ExpiryReportScreen> {
               ],
             );
           }).toList(),
-        ),
-      ),
-    );
+        ));
   }
 
   Widget _daysLeftChip(int days) {

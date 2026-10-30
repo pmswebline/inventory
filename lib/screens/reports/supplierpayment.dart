@@ -11,8 +11,9 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../controllers/suppliers/supplier_bill_controller.dart';
-import '../../models/inventory/supplier_bill_model.dart'
-    show PaymentStatus, SupplierBill;
+import '../../models/inventory/supplier_bill_model.dart' show PaymentStatus, SupplierBill;
+import '../../widgets/scrollable_data_table.dart';
+
 
 class SupplierPaymentScreen extends StatefulWidget {
   const SupplierPaymentScreen({super.key});
@@ -306,11 +307,7 @@ class _SupplierPaymentScreenState extends State<SupplierPaymentScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       return SizedBox(
           height: constraints.maxHeight,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.vertical,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
+          child: ScrollableDataTable(child: DataTable(
                 headingRowColor: WidgetStateProperty.all(
                     Theme.of(context).colorScheme.surfaceContainerHighest),
                 columns: const [
@@ -346,9 +343,7 @@ class _SupplierPaymentScreenState extends State<SupplierPaymentScreen> {
                     ],
                   );
                 }).toList(),
-              ),
-            ),
-          ));
+              )));
     });
   }
 

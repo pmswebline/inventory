@@ -8,6 +8,8 @@ class RequestReport {
   final String status;
   final double totalQty;
   final double totalAmount;
+  final double totalTax;
+  final double netAmount;
   final List<RequestItemReport> items;
 
   RequestReport({
@@ -18,6 +20,8 @@ class RequestReport {
     required this.status,
     required this.totalQty,
     required this.totalAmount,
+    required this.totalTax,
+    required this.netAmount,
     required this.items,
   });
 
@@ -30,6 +34,9 @@ class RequestReport {
       status: json['status'] ?? '',
       totalQty: double.parse(json['total_qty'].toString()),
       totalAmount: double.parse(json['total_amount'].toString()),
+      totalTax: double.tryParse(json['total_tax'].toString()) ?? 0,
+      netAmount: double.tryParse(json['net_amount'].toString()) ??
+          (double.tryParse(json['total_amount'].toString()) ?? 0),
       items: (json['items'] as List)
           .map((e) => RequestItemReport.fromJson(e))
           .toList(),

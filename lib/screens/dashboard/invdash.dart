@@ -38,6 +38,7 @@ import '../modify/receiving_modify.dart';
 import '../modify/request_modify.dart';
 import '../modify/stock_out_modify.dart';
 import '../reports/closingreportinv.dart';
+import '../reports/audit_report_screen.dart';
 import '../reports/damage_report_screen.dart';
 import '../reports/damagereportinv.dart';
 import '../reports/expiry_report_screen.dart';
@@ -1111,6 +1112,14 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
                   MaterialPageRoute(
                       builder: (_) => const SupplierReturnReportScreen()));
             }),
+            if (_userRole.toUpperCase() == 'ADMIN')
+              _drawerItem(Icons.manage_search, 'Audit Report',
+                  permission: 'REPORTS', onTap: () {
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const AuditReportScreen()));
+              }),
 
             const Divider(),
           ],

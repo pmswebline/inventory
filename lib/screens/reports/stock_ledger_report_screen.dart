@@ -2,6 +2,7 @@
 import 'package:intl/intl.dart';
 
 import '../../controllers/reports/stock_ledger_report_controller.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class StockLedgerReportScreen extends StatefulWidget {
   const StockLedgerReportScreen({super.key});
@@ -147,9 +148,7 @@ class _StockLedgerReportScreenState extends State<StockLedgerReportScreen> {
         const SizedBox(height: 12),
         Expanded(
           child: Card(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
+            child: ScrollableDataTable(child: DataTable(
                 headingRowColor: WidgetStateProperty.all(Colors.grey.shade100),
                 columns: const [
                   DataColumn(label: Text('Date')),
@@ -202,8 +201,7 @@ class _StockLedgerReportScreenState extends State<StockLedgerReportScreen> {
                     ],
                   );
                 }),
-              ),
-            ),
+              )),
           ),
         ),
       ],

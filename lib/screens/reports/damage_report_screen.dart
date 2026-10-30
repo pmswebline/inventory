@@ -10,6 +10,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../controllers/reports/damage_report_controller.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 //
 class DamageReportSumScreen extends StatefulWidget {
@@ -199,6 +200,11 @@ class _DamageReportSumScreenState extends State<DamageReportSumScreen> {
                         DateFormat('dd-MMM-yyyy').format(header.date),
                         style: TextStyle(color: Colors.grey.shade600),
                       ),
+                      const SizedBox(width: 16),
+                      Text(
+                        'User: ${header.user}',
+                        style: TextStyle(color: Colors.grey.shade600),
+                      ),
                       const Spacer(),
                       Text(
                         "₹${total.toStringAsFixed(2)}",
@@ -215,9 +221,7 @@ class _DamageReportSumScreenState extends State<DamageReportSumScreen> {
                   const SizedBox(height: 14),
 
                   // TABLE
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: DataTable(
+                  ScrollableDataTable(child: DataTable(
                       headingRowColor:
                           WidgetStateProperty.all(Colors.grey.shade100),
                       headingTextStyle: const TextStyle(
@@ -226,6 +230,7 @@ class _DamageReportSumScreenState extends State<DamageReportSumScreen> {
                       dataRowMinHeight: 44,
                       columns: const [
                         DataColumn(label: Text('Item')),
+                        DataColumn(label: Text('Brand')),
                         DataColumn(label: Text('Unit')),
                         DataColumn(label: Text('Qty')),
                         DataColumn(label: Text('Rate')),
@@ -236,6 +241,7 @@ class _DamageReportSumScreenState extends State<DamageReportSumScreen> {
                         return DataRow(
                           cells: [
                             DataCell(Text(e.itemName)),
+                            DataCell(Text(e.brand)),
                             DataCell(Text(e.unit)),
                             DataCell(Text(e.qty.toString())),
                             DataCell(Text(e.rate.toStringAsFixed(2))),
@@ -248,8 +254,7 @@ class _DamageReportSumScreenState extends State<DamageReportSumScreen> {
                           ],
                         );
                       }).toList(),
-                    ),
-                  ),
+                    )),
 
                   const SizedBox(height: 12),
 
@@ -342,7 +347,7 @@ class _DamageReportSumScreenState extends State<DamageReportSumScreen> {
           .cell(exc.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: row));
 
       headerCell.value = exc.TextCellValue('Damage: ${header.damageNo} | '
-          '${DateFormat('dd-MMM-yyyy').format(header.date)}');
+          '${DateFormat('dd-MMM-yyyy').format(header.date)} | User: ${header.user}');
 
       headerCell.cellStyle = exc.CellStyle(
         bold: true,
@@ -471,7 +476,8 @@ class _DamageReportSumScreenState extends State<DamageReportSumScreen> {
                 color: PdfColors.blueGrey100,
                 child: pw.Text(
                   'Damage: ${header.damageNo} | '
-                  '${DateFormat('dd-MMM-yyyy').format(header.date)}',
+                  '${DateFormat('dd-MMM-yyyy').format(header.date)} | '
+                  'User: ${header.user}',
                   style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                 ),
               ),
@@ -481,6 +487,7 @@ class _DamageReportSumScreenState extends State<DamageReportSumScreen> {
               pw.Table.fromTextArray(
                 headers: const [
                   'Item',
+                  'Brand',
                   'Unit',
                   'Qty',
                   'Rate',
@@ -498,6 +505,7 @@ class _DamageReportSumScreenState extends State<DamageReportSumScreen> {
                 data: header.items.map((item) {
                   return [
                     item.itemName,
+                    item.brand,
                     item.unit,
                     item.qty.toString(),
                     item.rate.toStringAsFixed(2),

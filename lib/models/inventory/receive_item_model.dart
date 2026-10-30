@@ -26,6 +26,7 @@ class ReceiveItem {
 
   double get amount => qty * rate;
   double get gst => amount * tax / 100;
+  double get netAmount => amount + gst;
 
   Map<String, dynamic> toJson() => {
         'item_id': itemId,

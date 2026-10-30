@@ -112,8 +112,8 @@ exports.deleteTransactionalDataForOutlet = async (req, res) => {
             });
         }
 
-        const outlet_id = req.user.outlet_id;
-        if (!outlet_id) {
+        const outlet_id = Number(req.user?.outlet_id);
+        if (!Number.isSafeInteger(outlet_id) || outlet_id <= 0) {
             await t.rollback();
             return res.status(400).json({
                 success: false,
@@ -256,8 +256,7 @@ exports.deleteTransactionalDataForOutlet = async (req, res) => {
             'damage_headers',
             'purchase_orders',
             'supplier_return_headers',
-            'goods_receipts',
-            'audit_logs'
+            'goods_receipts'
         ];
 
         for (const table of directTables) {

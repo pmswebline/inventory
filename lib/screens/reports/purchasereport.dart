@@ -12,6 +12,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../controllers/reports/purchase_report_controller.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class PurchaseOrderReportScreen extends StatefulWidget {
   const PurchaseOrderReportScreen({super.key});
@@ -320,7 +321,9 @@ class _PurchaseOrderReportScreenState extends State<PurchaseOrderReportScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             _chip('Total Orders', ctrl.totalOrders.toDouble(), Colors.blue),
-            _chip('Total Amount', ctrl.totalAmount, Colors.green),
+            _chip('Subtotal', ctrl.totalSubtotal, Colors.blueGrey),
+            _chip('Tax', ctrl.totalTax, Colors.orange),
+            _chip('Total', ctrl.totalAmount, Colors.green),
           ],
         ),
       ),
@@ -332,11 +335,7 @@ class _PurchaseOrderReportScreenState extends State<PurchaseOrderReportScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       return SizedBox(
         height: constraints.maxHeight,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.vertical,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
+        child: ScrollableDataTable(child: DataTable(
               headingRowColor: WidgetStateProperty.all(
                 Theme.of(context).colorScheme.surfaceContainerHighest,
               ),
@@ -345,7 +344,9 @@ class _PurchaseOrderReportScreenState extends State<PurchaseOrderReportScreen> {
                 DataColumn(label: Text('Date')),
                 DataColumn(label: Text('Supplier')),
                 DataColumn(label: Text('Status')),
-                DataColumn(label: Text('Total')),
+                DataColumn(label: Text('Subtotal')),
+                DataColumn(label: Text('Tax')),
+                DataColumn(label: Text('Total (Incl. Tax)')),
               ],
               rows: ctrl.list.map((po) {
                 return DataRow(cells: [
@@ -354,11 +355,11 @@ class _PurchaseOrderReportScreenState extends State<PurchaseOrderReportScreen> {
                   DataCell(Text(po.supplierName)),
                   DataCell(Text(po.status)),
                   DataCell(Text(po.totalAmount.toStringAsFixed(2))),
+                  DataCell(Text(po.taxAmount.toStringAsFixed(2))),
+                  DataCell(Text(po.netAmount.toStringAsFixed(2))),
                 ]);
               }).toList(),
-            ),
-          ),
-        ),
+            )),
       );
     });
   }
@@ -435,7 +436,7 @@ class _PurchaseOrderReportScreenState extends State<PurchaseOrderReportScreen> {
     row += 2;
 
     // ===== Headers =====
-    final headers = ['PO No', 'Date', 'Supplier', 'Status', 'Total'];
+    final headers = ['PO No', 'Date', 'Supplier', 'Status', 'Subtotal', 'Tax', 'Total (Incl. Tax)'];
 
     for (int i = 0; i < headers.length; i++) {
       final cell = sheet
@@ -472,6 +473,8 @@ class _PurchaseOrderReportScreenState extends State<PurchaseOrderReportScreen> {
       setCell(2, exc.TextCellValue(po.supplierName));
       setCell(3, exc.TextCellValue(po.status));
       setCell(4, exc.DoubleCellValue(po.totalAmount));
+      setCell(5, exc.DoubleCellValue(po.taxAmount));
+      setCell(6, exc.DoubleCellValue(po.netAmount));
 
       row++;
     }
@@ -481,11 +484,15 @@ class _PurchaseOrderReportScreenState extends State<PurchaseOrderReportScreen> {
     // ===== Summary =====
     sheet
         .cell(exc.CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row))
-        .value = exc.TextCellValue('Total Amount');
+        .value = exc.TextCellValue('Subtotal');
 
     sheet
         .cell(exc.CellIndex.indexByColumnRow(columnIndex: 4, rowIndex: row))
-        .value = exc.DoubleCellValue(ctrl.totalAmount);
+        .value = exc.DoubleCellValue(ctrl.totalSubtotal);
+    sheet.cell(exc.CellIndex.indexByColumnRow(columnIndex: 5, rowIndex: row))
+      .value = exc.DoubleCellValue(ctrl.totalTax);
+    sheet.cell(exc.CellIndex.indexByColumnRow(columnIndex: 6, rowIndex: row))
+      .value = exc.DoubleCellValue(ctrl.totalAmount);
 
     final dir = await getApplicationDocumentsDirectory();
     final file = File(
@@ -528,7 +535,7 @@ class _PurchaseOrderReportScreenState extends State<PurchaseOrderReportScreen> {
         build: (context) {
           return [
             pw.Table.fromTextArray(
-              headers: const ['PO No', 'Date', 'Supplier', 'Status', 'Total'],
+              headers: const ['PO No', 'Date', 'Supplier', 'Status', 'Subtotal', 'Tax', 'Total (Incl. Tax)'],
               headerDecoration:
                   const pw.BoxDecoration(color: PdfColors.blueGrey700),
               headerStyle: pw.TextStyle(
@@ -544,6 +551,8 @@ class _PurchaseOrderReportScreenState extends State<PurchaseOrderReportScreen> {
                   po.supplierName,
                   po.status,
                   po.totalAmount.toStringAsFixed(2),
+                  po.taxAmount.toStringAsFixed(2),
+                  po.netAmount.toStringAsFixed(2),
                 ];
               }).toList(),
             ),
@@ -552,7 +561,9 @@ class _PurchaseOrderReportScreenState extends State<PurchaseOrderReportScreen> {
               alignment: pw.Alignment.centerRight,
               child: pw.Text(
                 'Total Orders: ${ctrl.totalOrders}     '
-                'Total Amount: ${ctrl.totalAmount.toStringAsFixed(2)}',
+                'Subtotal: ${ctrl.totalSubtotal.toStringAsFixed(2)}     '
+                'Tax: ${ctrl.totalTax.toStringAsFixed(2)}     '
+                'Total: ${ctrl.totalAmount.toStringAsFixed(2)}',
                 style:
                     pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11),
               ),

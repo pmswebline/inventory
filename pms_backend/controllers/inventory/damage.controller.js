@@ -6,6 +6,7 @@ exports.createDamage = async (req, res) => {
     const t = await req.propertyDb.transaction();
     try {
         const { header, items } = req.body;
+        const user_id = req.user.user_id || req.user.id;
 
         let total = 0;
         const damageNumber = await buildDocumentNumber(req.propertyDb, {
@@ -20,7 +21,7 @@ exports.createDamage = async (req, res) => {
             damage_no: damageNumber.number,
             damage_date: header.damage_date,
             outlet_id: req.user.outlet_id,
-            created_by: req.user.id,
+            created_by: user_id,
             status: 'OPEN',
             approval_status: 'PENDING'
         }, { transaction: t });

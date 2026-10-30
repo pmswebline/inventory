@@ -9,6 +9,7 @@ import '../../controllers/inventory/return_controller.dart';
 import '../../controllers/settings/property_info_controller.dart';
 import '../../models/inventory/issued_item_model.dart';
 import '../../core/auth/token_storage.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 /// ================= SCREEN =================
 class ReturnIssuedItemScreen extends StatefulWidget {
@@ -41,6 +42,7 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
   final qtyCtrl = TextEditingController();
   final rateCtrl = TextEditingController();
   final valueCtrl = TextEditingController();
+  final remarksCtrl = TextEditingController();
 
   int? _editIndex;
 
@@ -94,6 +96,7 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
     setState(() {
       selectedIssuedItem = e;
       editingReturnItem = null;
+      remarksCtrl.clear();
 
       remainingQty = selectedIssuedItem!.qty - alreadyReturnedDB.toDouble();
 
@@ -108,9 +111,10 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
 
   // ================= CALC =================
   void recalc() {
-    final q = int.tryParse(qtyCtrl.text) ?? 0;
+    final q = double.tryParse(qtyCtrl.text) ?? 0;
     final r = double.tryParse(rateCtrl.text) ?? 0;
-    valueCtrl.text = (q * r).toStringAsFixed(2);
+    final tax = selectedIssuedItem?.tax ?? 0;
+    valueCtrl.text = (q * r * (1 + tax / 100)).toStringAsFixed(2);
   }
 
   // ================= SAVE RETURN =================
@@ -119,6 +123,7 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
     if (selectedIssuedItem == null) return;
 
     final qty = double.tryParse(qtyCtrl.text) ?? 0;
+    final rate = double.tryParse(rateCtrl.text) ?? 0;
 
     if (qty <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -146,11 +151,13 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
       issueItemId: selectedIssuedItem!.issueItemId,
       itemCode: selectedIssuedItem!.itemCode,
       itemName: selectedIssuedItem!.itemName,
+      brand: selectedIssuedItem!.brand,
       unit: selectedIssuedItem!.unit,
       qty: qty,
-      rate: selectedIssuedItem!.rate,
+      rate: rate,
       tax: selectedIssuedItem!.tax,
       itemId: selectedIssuedItem!.itemId,
+      remarks: remarksCtrl.text.trim(),
     );
 
     setState(() {
@@ -179,6 +186,7 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
       editingReturnItem = e;
       qtyCtrl.text = e.qty.toString();
       rateCtrl.text = e.rate.toStringAsFixed(2);
+      remarksCtrl.text = e.remarks;
 
       recalc();
     });
@@ -191,6 +199,7 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
     qtyCtrl.clear();
     rateCtrl.clear();
     valueCtrl.clear();
+    remarksCtrl.clear();
     _editIndex = null;
     setState(() {});
   }
@@ -207,8 +216,12 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
   }
 
   double get issuedTotal => issuedItems.fold(0, (s, e) => s + e.amount);
+  double get issuedTax => issuedItems.fold(0, (s, e) => s + e.taxAmount);
+  double get issuedNetTotal => issuedTotal + issuedTax;
 
   double get returnTotal => returnItems.fold(0, (s, e) => s + e.amount);
+  double get returnTax => returnItems.fold(0, (s, e) => s + e.taxAmount);
+  double get returnNetTotal => returnTotal + returnTax;
 
   // ================= UI =================
   @override
@@ -277,7 +290,7 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
               decoration: const InputDecoration(labelText: 'Indent No'),
             ),
           ),
-          _amountChip('Issued Total', issuedTotal),
+          _amountChip('Issued Total', issuedNetTotal),
         ],
       ),
     );
@@ -288,16 +301,15 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       return SizedBox(
           height: constraints.maxHeight,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.vertical,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
+          child: ScrollableDataTable(child: DataTable(
                 columns: const [
                   DataColumn(label: Text('Item')),
+                  DataColumn(label: Text('Brand')),
                   DataColumn(label: Text('Unit')),
                   DataColumn(label: Text('Qty')),
                   DataColumn(label: Text('Rate')),
+                  DataColumn(label: Text('Tax %')),
+                  DataColumn(label: Text('Amount (Incl. Tax)')),
                 ],
                 rows: issuedItems.map((e) {
                   return DataRow(
@@ -305,15 +317,16 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
                     onSelectChanged: (_) => selectIssuedItem(e),
                     cells: [
                       DataCell(Text(e.itemName)),
+                      DataCell(Text(e.brand)),
                       DataCell(Text(e.unit)),
                       DataCell(Text(e.qty.toString())),
                       DataCell(Text(e.rate.toStringAsFixed(2))),
+                      DataCell(Text(e.tax.toStringAsFixed(2))),
+                      DataCell(Text(e.netAmount.toStringAsFixed(2))),
                     ],
                   );
                 }).toList(),
-              ),
-            ),
-          ));
+              )));
     });
   }
 
@@ -322,16 +335,15 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       return SizedBox(
           height: constraints.maxHeight,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.vertical,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
+          child: ScrollableDataTable(child: DataTable(
                 columns: const [
                   DataColumn(label: Text('Item')),
+                  DataColumn(label: Text('Brand')),
                   DataColumn(label: Text('Qty')),
                   DataColumn(label: Text('Rate')),
-                  DataColumn(label: Text('Amount')),
+                  DataColumn(label: Text('Tax %')),
+                  DataColumn(label: Text('Amount (Incl. Tax)')),
+                  DataColumn(label: Text('Remarks')),
                   DataColumn(label: Text('Action')),
                 ],
                 rows: List.generate(returnItems.length, (i) {
@@ -339,9 +351,12 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
 
                   return DataRow(cells: [
                     DataCell(Text(e.itemName)),
+                    DataCell(Text(e.brand)),
                     DataCell(Text(e.qty.toString())),
                     DataCell(Text(e.rate.toStringAsFixed(2))),
-                    DataCell(Text(e.amount.toStringAsFixed(2))),
+                    DataCell(Text(e.tax.toStringAsFixed(2))),
+                    DataCell(Text(e.netAmount.toStringAsFixed(2))),
+                    DataCell(Text(e.remarks)),
                     DataCell(Row(
                       children: [
                         IconButton(
@@ -361,9 +376,7 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
                     )),
                   ]);
                 }),
-              ),
-            ),
-          ));
+              )));
     });
   }
 
@@ -380,6 +393,13 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
           _editField(qtyCtrl, 'Return Qty', recalc),
           _editField(rateCtrl, 'Rate', recalc),
           _roField('Value', valueCtrl.text),
+          SizedBox(
+            width: 220,
+            child: TextField(
+              controller: remarksCtrl,
+              decoration: const InputDecoration(labelText: 'Remarks'),
+            ),
+          ),
           FilledButton.icon(
             icon: const Icon(Icons.add),
             label: Text(_editIndex == null ? 'Add Item' : 'Update Item'),
@@ -391,7 +411,7 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
             onPressed: clearDetail,
             child: const Text('Clear'),
           ),
-          _amountChip('Returned Total', returnTotal),
+          _amountChip('Returned Total', returnNetTotal),
         ],
       ),
     );
@@ -438,6 +458,7 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
         'item_id': e.itemId,
         'qty': e.qty,
         'rate': e.rate,
+        'remarks': e.remarks,
       };
     }).toList();
 
@@ -545,6 +566,10 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
               2: const pw.FlexColumnWidth(1),
               3: const pw.FlexColumnWidth(1),
               4: const pw.FlexColumnWidth(1),
+              5: const pw.FlexColumnWidth(1),
+              6: const pw.FlexColumnWidth(1),
+              7: const pw.FlexColumnWidth(1.2),
+              8: const pw.FlexColumnWidth(2),
             },
             children: [
               pw.TableRow(
@@ -552,9 +577,13 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
                 children: [
                   _cell("S.No", bold: true),
                   _cell("Item"),
+                  _cell("Brand"),
                   _cell("Unit"),
                   _cell("Qty"),
                   _cell("Rate"),
+                  _cell("Tax %"),
+                  _cell("Amount (Incl. Tax)"),
+                  _cell("Remarks"),
                 ],
               ),
               ...List.generate(returnItems.length, (i) {
@@ -563,9 +592,13 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
                   children: [
                     _cell("${i + 1}"),
                     _cell(r.itemName),
+                    _cell(r.brand),
                     _cell(r.unit),
                     _cell(r.qty.toString()),
                     _cell(r.rate.toStringAsFixed(2)),
+                    _cell(r.tax.toStringAsFixed(2)),
+                    _cell(r.netAmount.toStringAsFixed(2)),
+                    _cell(r.remarks),
                   ],
                 );
               })
@@ -580,11 +613,14 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.end,
               children: [
+                pw.Text("Issued Subtotal : ${issuedTotal.toStringAsFixed(2)}"),
+                pw.Text("Issued Tax : ${issuedTax.toStringAsFixed(2)}"),
+                pw.Text("Issued Total : ${issuedNetTotal.toStringAsFixed(2)}"),
+                pw.SizedBox(height: 8),
+                pw.Text("Returned Subtotal : ${returnTotal.toStringAsFixed(2)}"),
+                pw.Text("Returned Tax : ${returnTax.toStringAsFixed(2)}"),
                 pw.Text(
-                  "Issued Total : ${issuedTotal.toStringAsFixed(2)}",
-                ),
-                pw.Text(
-                  "Returned Total : ${returnTotal.toStringAsFixed(2)}",
+                  "Returned Total : ${returnNetTotal.toStringAsFixed(2)}",
                   style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                 ),
               ],
@@ -704,7 +740,7 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
           ],
           decoration: InputDecoration(labelText: l),
           onChanged: (val) {
-            final entered = int.tryParse(val) ?? 0;
+            final entered = double.tryParse(val) ?? 0;
 
             if (entered > remainingQty) {
               ScaffoldMessenger.of(context).showSnackBar(
@@ -722,6 +758,7 @@ class _ReturnIssuedItemScreenState extends State<ReturnIssuedItemScreen> {
             }
 
             f();
+            if (mounted) setState(() {});
           },
         ),
       );

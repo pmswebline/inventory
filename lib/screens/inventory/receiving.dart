@@ -19,6 +19,7 @@ import '../../core/auth/token_storage.dart';
 import '../../models/inventory/item_model.dart';
 import '../../models/inventory/receive_item_model.dart';
 import '../../models/inventory/stock_location_model.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class ReceivingScreen extends StatefulWidget {
   const ReceivingScreen({super.key});
@@ -879,11 +880,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       return SizedBox(
           height: constraints.maxHeight,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.vertical,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
+          child: ScrollableDataTable(child: DataTable(
                 headingRowColor: WidgetStateProperty.all(
                   Theme.of(context).colorScheme.surfaceContainerHighest,
                 ),
@@ -896,7 +893,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                   DataColumn(label: Text('Rate')),
                   DataColumn(label: Text('Gst %')),
                   DataColumn(label: Text('Qty')),
-                  DataColumn(label: Text('Amount')),
+                  DataColumn(label: Text('Amount (Incl. GST)')),
                   DataColumn(label: Text('Supplier')),
                   DataColumn(label: Text('Department')),
                   DataColumn(label: Text('Status')),
@@ -930,7 +927,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                       DataCell(Text(r.rate.toString())),
                       DataCell(Text(r.tax.toString())),
                       DataCell(Text(r.qty.toString())),
-                      DataCell(Text(r.amount.toString())),
+                      DataCell(Text(r.netAmount.toStringAsFixed(2))),
                       DataCell(Text(_selectedSupplier ?? '')),
                       DataCell(Text(depname)),
                       DataCell(
@@ -964,9 +961,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                     ],
                   );
                 }),
-              ),
-            ),
-          ));
+              )));
     });
   }
 
@@ -1095,6 +1090,7 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
               4: const pw.FlexColumnWidth(1),
               5: const pw.FlexColumnWidth(1),
               6: const pw.FlexColumnWidth(1),
+              7: const pw.FlexColumnWidth(1),
             },
             children: [
               pw.TableRow(
@@ -1102,11 +1098,12 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                 children: [
                   _cell("S.No", bold: true),
                   _cell("Item"),
+                  _cell("Brand"),
                   _cell("Unit"),
                   _cell("Qty"),
                   _cell("Rate"),
                   _cell("GST %"),
-                  _cell("Amount"),
+                  _cell("Amount (Incl. GST)"),
                 ],
               ),
               ...List.generate(_items.length, (i) {
@@ -1115,11 +1112,12 @@ class _ReceivingScreenState extends State<ReceivingScreen> {
                   children: [
                     _cell("${i + 1}"),
                     _cell(r.name),
+                    _cell(r.brand),
                     _cell(r.unit),
                     _cell(r.qty.toString()),
                     _cell(r.rate.toStringAsFixed(2)),
                     _cell(r.tax.toStringAsFixed(2)),
-                    _cell(r.amount.toStringAsFixed(2)),
+                    _cell(r.netAmount.toStringAsFixed(2)),
                   ],
                 );
               })

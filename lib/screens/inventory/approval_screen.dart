@@ -458,6 +458,7 @@ class _ApprovalScreenState extends State<ApprovalScreen>
                           itemName = i['item_master']['item_name'];
                         }
 
+                        final brand = i['brand'] ?? i['item_master']?['brand'] ?? i['item']?['brand'] ?? '';
                         final qty = i['qty']?.toString() ?? '0';
                         final rate =
                             double.tryParse(i['rate']?.toString() ?? '0') ?? 0;
@@ -471,7 +472,7 @@ class _ApprovalScreenState extends State<ApprovalScreen>
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Expanded(
-                                child: Text('$itemName (Qty: $qty)',
+                                child: Text('$itemName${brand.toString().isEmpty ? '' : ' - $brand'} (Qty: $qty)',
                                     style: const TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w500)),

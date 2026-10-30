@@ -155,14 +155,33 @@ exports.getPurchaseOrderReport = async (req, res) => {
                     model: req.propertyDb.models.supplier_master,
                     as: 'supplier',
                     attributes: []
+                },
+                {
+                    model: req.propertyDb.models.purchase_order_items,
+                    as: 'items',
+                    attributes: ['qty', 'rate', 'tax']
                 }
             ],
             order: [['po_date', 'DESC']]
         });
 
+        const reportData = data.map(order => {
+            const row = order.toJSON();
+            const subtotal = Number(row.total_amount || 0);
+            const taxAmount = (row.items || []).reduce((sum, item) =>
+                sum + Number(item.qty || 0) * Number(item.rate || 0) *
+                    Number(item.tax || 0) / 100, 0);
+            return {
+                ...row,
+                subtotal,
+                tax_amount: taxAmount,
+                net_amount: subtotal + taxAmount
+            };
+        });
+
         res.json({
             success: true,
-            data
+            data: reportData
         });
 
     } catch (err) {
@@ -208,10 +227,22 @@ exports.getPoByDate = async (req, res) => {
                 outlet_id,
                 po_date: date,
                 status: {
-                    [Op.notIn]: ['CLOSED', 'CANCELLED']
+                    [Op.ne]: 'CANCELLED'
                 }
             },
-            attributes: ['id', 'po_no']
+            attributes: ['id', 'po_no', 'supplier_id', 'status'],
+            include: [
+                {
+                    model: req.propertyDb.models.supplier_master,
+                    as: 'supplier',
+                    attributes: ['supplier_name']
+                },
+                {
+                    model: req.propertyDb.models.users,
+                    as: 'creator',
+                    attributes: ['full_name', 'username']
+                }
+            ]
         });
 
         res.json({ success: true, data });
@@ -237,6 +268,11 @@ exports.getPurchaseOrderForPrint = async (req, res) => {
                 {
                     model: req.propertyDb.models.supplier_master,
                     as: 'supplier'
+                },
+                {
+                    model: req.propertyDb.models.users,
+                    as: 'creator',
+                    attributes: ['full_name', 'username']
                 }
             ]
         });
@@ -311,7 +347,7 @@ exports.modifyPurchaseOrder = async (req, res) => {
                 unit: i.unit,
                 qty: i.qty,
                 rate: i.rate,
-                // tax: i.tax,
+                tax: i.tax || 0,
                 amount: i.qty * i.rate,
                 department: i.department,
                 status: normalizeItemStatus(i.status, 'OPEN')

@@ -4,6 +4,7 @@ import 'package:syncfusion_flutter_charts/charts.dart';
 
 import '../../controllers/reports/damage_report_controller.dart';
 import '../../models/reports/damage_item_model.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class DamageReportScreen extends StatefulWidget {
   const DamageReportScreen({super.key});
@@ -169,11 +170,7 @@ class _DamageReportScreenState extends State<DamageReportScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       return SizedBox(
           height: constraints.maxHeight,
-          child: SingleChildScrollView(
-              scrollDirection: Axis.vertical,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
+          child: ScrollableDataTable(child: DataTable(
                   headingRowColor: WidgetStateProperty.all(
                       Theme.of(context).colorScheme.surfaceContainerHighest),
                   columns: const [
@@ -207,8 +204,7 @@ class _DamageReportScreenState extends State<DamageReportScreen> {
                       ],
                     );
                   }).toList(),
-                ),
-              )));
+                )));
     });
   }
 }

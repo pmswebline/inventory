@@ -3,6 +3,8 @@ import 'package:inventory/controllers/security/user_controller.dart';
 
 import '../../controllers/public/outlet_controller.dart' show OutletController;
 import '../../models/security/app_user_model.dart';
+import '../../models/auth/user_roles.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 /// ================= SCREEN =================
 class Permission1 {
@@ -153,9 +155,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
       child: Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
+        child: ScrollableDataTable(child: DataTable(
             headingRowColor: WidgetStateProperty.all(
               Theme.of(context).colorScheme.surfaceContainerHighest,
             ),
@@ -228,8 +228,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                 ],
               );
             }).toList(),
-          ),
-        ),
+          )),
       ),
     );
   }
@@ -339,7 +338,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                           initialValue: role,
                           decoration: const InputDecoration(
                               labelText: 'Role', border: OutlineInputBorder()),
-                        items: ['ADMIN', 'STORE', 'ACCOUNTS', 'HR']
+                        items: UserRoles.all
                               .map((e) =>
                                   DropdownMenuItem(value: e, child: Text(e)))
                               .toList(),
@@ -649,7 +648,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                           initialValue: role,
                           decoration: const InputDecoration(
                               labelText: 'Role', border: OutlineInputBorder()),
-                          items: ['ADMIN', 'STORE', 'ACCOUNTS', 'HR']
+                          items: UserRoles.all
                               .map((e) =>
                                   DropdownMenuItem(value: e, child: Text(e)))
                               .toList(),

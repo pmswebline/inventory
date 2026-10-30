@@ -39,6 +39,8 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
   List items = [];
   bool isLoading = false;
 
+  bool get _isClosed => (ctrl.poDetails['status'] ?? '').toString().toUpperCase() == 'CLOSED';
+
   @override
   void initState() {
     super.initState();
@@ -99,6 +101,14 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
     }
     return t;
   }
+
+  double get totalGst => items.fold<double>(0, (sum, item) {
+        final amount = (double.tryParse(item['qty'].toString()) ?? 0) *
+            (double.tryParse(item['rate'].toString()) ?? 0);
+        final tax = double.tryParse(item['tax']?.toString() ?? '') ?? 0;
+        return sum + amount * tax / 100;
+      });
+  double get grandTotal => total + totalGst;
 
   Future<void> _save() async {
     if (selectedPoId == null) {
@@ -179,7 +189,8 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
   }
 
   Future<void> reprintPO(int id) async {
-    final res = await ApiClient.get('${ApiEndpoints.purchaseOrders}/$id');
+    await supplierCtrl.load();
+    final res = await ApiClient.get('${ApiEndpoints.purchaseOrders}/$id/print');
     final po = PurchaseOrder.fromJson(res['data']);
     await _printPO(po);
   }
@@ -269,6 +280,7 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
                   pw.Text("PO No: ${po.poNo}"),
+                  pw.Text("Created By: ${po.createdBy}"),
                   pw.Text(
                     "Date: ${DateFormat('dd-MM-yyyy').format(po.poDate)}",
                   ),
@@ -286,7 +298,8 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
               3: pw.FixedColumnWidth(50),
               4: pw.FixedColumnWidth(60),
               5: pw.FixedColumnWidth(40),
-              6: pw.FixedColumnWidth(70),
+              6: pw.FixedColumnWidth(55),
+              7: pw.FixedColumnWidth(70),
             },
             children: [
               pw.TableRow(
@@ -294,11 +307,12 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                 children: [
                   _tableCell("S.No", bold: true),
                   _tableCell("Item Description", bold: true),
+                  _tableCell("Brand", bold: true),
                   _tableCell("Unit", bold: true),
                   _tableCell("Qty", bold: true),
                   _tableCell("Rate", bold: true),
                   _tableCell("GST %", bold: true),
-                  _tableCell("Amount", bold: true),
+                  _tableCell("Amount (Incl. GST)", bold: true),
                 ],
               ),
               ...List.generate(po.items.length, (i) {
@@ -309,11 +323,12 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                   children: [
                     _tableCell("${i + 1}"),
                     _tableCell(item.itemName),
+                    _tableCell(item.brand),
                     _tableCell(item.unit),
                     _tableCell(item.qty.toStringAsFixed(2)),
                     _tableCell(item.rate.toStringAsFixed(2)),
                     _tableCell("${item.tax}%"),
-                    _tableCell(itemTotal.toStringAsFixed(2)),
+                    _tableCell((itemTotal + itemTotal * item.tax / 100).toStringAsFixed(2)),
                   ],
                 );
               }),
@@ -465,7 +480,7 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                           child: Text(s.supplierName, overflow: TextOverflow.ellipsis),
                         ))
                     .toList(),
-                onChanged: (v) {
+                onChanged: _isClosed ? null : (v) {
                   setState(() {
                     supplierId = v;
                   });
@@ -506,6 +521,10 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                       (s) => s?.id == supId,
                       orElse: () => null,
                     );
+                final supplierName = po['supplier']?['supplier_name'] ??
+                    sup?.supplierName ?? po['supplier_name'] ?? 'N/A';
+                final creator = po['creator']?['full_name'] ??
+                    po['creator']?['username'] ?? 'Unknown';
 
                 return InkWell(
                   onTap: () => _loadDetails(id, po['po_no'] ?? ''),
@@ -543,8 +562,13 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                "Supplier: ${sup?.supplierName ?? (po['supplier_name'] ?? 'N/A')}",
+                                "Supplier: $supplierName",
                                 style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                "Created by: $creator",
+                                style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ],
@@ -598,7 +622,8 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                         DataColumn(label: Text("Brand")),
                         DataColumn(label: Text("Qty")),
                         DataColumn(label: Text("Rate")),
-                        DataColumn(label: Text("Amount")),
+                        DataColumn(label: Text("Tax %")),
+                        DataColumn(label: Text("Amount (Incl. GST)")),
                         DataColumn(label: Text("Action")),
                       ],
                       rows: List.generate(items.length, (i) {
@@ -607,7 +632,9 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                         final brand = item['brand'] ?? (item['item_master'] != null ? item['item_master']['brand'] : '') ?? '';
                         final qty = double.tryParse(item['qty'].toString()) ?? 0;
                         final rate = double.tryParse(item['rate'].toString()) ?? 0;
+                        final tax = double.tryParse(item['tax']?.toString() ?? '') ?? 0;
                         final amount = qty * rate;
+                        final netAmount = amount * (1 + tax / 100);
 
                         return DataRow(
                           color: WidgetStateProperty.resolveWith(
@@ -629,6 +656,7 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                                   ),
                                   child: TextFormField(
                                     initialValue: item['qty'].toString(),
+                                    enabled: !_isClosed,
                                     keyboardType: TextInputType.number,
                                     decoration: const InputDecoration(
                                       border: InputBorder.none,
@@ -654,6 +682,7 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                                   ),
                                   child: TextFormField(
                                     initialValue: item['rate'].toString(),
+                                    enabled: !_isClosed,
                                     keyboardType: TextInputType.number,
                                     decoration: const InputDecoration(
                                       border: InputBorder.none,
@@ -668,8 +697,11 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                               ),
                             ),
                             DataCell(
+                              Text(tax.toStringAsFixed(2)),
+                            ),
+                            DataCell(
                               Text(
-                                amount.toStringAsFixed(2),
+                                netAmount.toStringAsFixed(2),
                                 style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
                             ),
@@ -677,7 +709,7 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
                               IconButton(
                                 icon: const Icon(Icons.delete_outline, color: Colors.red),
                                 tooltip: "Remove Item",
-                                onPressed: () {
+                                onPressed: _isClosed ? null : () {
                                   if (items.length == 1) {
                                     _msg("At least 1 item is required");
                                     return;
@@ -702,10 +734,16 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
     return Row(
       children: [
         if (selectedPoId != null) ...[
+          _amountChip('Subtotal', total),
+          _amountChip('Tax', totalGst),
+          _amountChip('Total', grandTotal),
+        ],
+        const Spacer(),
+        if (selectedPoId != null) ...[
           OutlinedButton.icon(
             icon: const Icon(Icons.cancel_outlined, color: Colors.red),
             label: const Text('Cancel PO', style: TextStyle(color: Colors.red)),
-            onPressed: _cancelPO,
+            onPressed: _isClosed ? null : _cancelPO,
           ),
           const SizedBox(width: 12),
           OutlinedButton.icon(
@@ -714,11 +752,10 @@ class _PurchaseOrderModifyScreenState extends State<PurchaseOrderModifyScreen> {
             onPressed: _reprint,
           ),
         ],
-        const Spacer(),
         FilledButton.icon(
           icon: const Icon(Icons.save),
           label: const Text('Save Changes'),
-          onPressed: selectedPoId == null ? null : _save,
+          onPressed: selectedPoId == null || _isClosed ? null : _save,
         ),
         const SizedBox(width: 12),
         OutlinedButton(

@@ -9,6 +9,7 @@ import '../../controllers/inventory/supplier_return_controller.dart';
 import '../../controllers/settings/property_info_controller.dart';
 import '../../models/inventory/grn_item_model.dart';
 import '../../core/auth/token_storage.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class SupplierReturnScreen extends StatefulWidget {
   const SupplierReturnScreen({super.key});
@@ -193,9 +194,14 @@ class _SupplierReturnScreenState extends State<SupplierReturnScreen> {
     setState(() {});
   }
 
-  double get grnTotal => grnItems.fold(0, (s, e) => s + e.qty * e.rate);
+  double get grnTotal => grnItems.fold(0, (s, e) => s + e.amount);
+  double get grnTax => grnItems.fold(0, (s, e) => s + e.taxAmount);
+  double get grnNetTotal => grnTotal + grnTax;
   double get returnTotal =>
       returnItems.fold(0, (s, e) => s + e.qty * e.item.rate);
+  double get returnTax => returnItems.fold(
+      0, (s, e) => s + e.qty * e.item.rate * e.item.tax / 100);
+  double get returnNetTotal => returnTotal + returnTax;
 
   @override
   Widget build(BuildContext context) {
@@ -262,7 +268,9 @@ class _SupplierReturnScreenState extends State<SupplierReturnScreen> {
               decoration: const InputDecoration(labelText: 'GRN No'),
             ),
           ),
-          _amountChip('GRN Total', grnTotal),
+          _amountChip('GRN Subtotal', grnTotal),
+          _amountChip('Tax', grnTax),
+          _amountChip('GRN Total', grnNetTotal),
         ],
       ),
     );
@@ -272,16 +280,15 @@ class _SupplierReturnScreenState extends State<SupplierReturnScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       return SizedBox(
         height: constraints.maxHeight,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.vertical,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
+        child: ScrollableDataTable(child: DataTable(
               columns: const [
                 DataColumn(label: Text('Item')),
+                DataColumn(label: Text('Brand')),
                 DataColumn(label: Text('Unit')),
                 DataColumn(label: Text('Qty')),
                 DataColumn(label: Text('Rate')),
+                DataColumn(label: Text('Tax %')),
+                DataColumn(label: Text('Amount (Incl. Tax)')),
               ],
               rows: grnItems.map((e) {
                 return DataRow(
@@ -289,15 +296,16 @@ class _SupplierReturnScreenState extends State<SupplierReturnScreen> {
                   onSelectChanged: (_) => selectGrnItem(e),
                   cells: [
                     DataCell(Text(e.itemName)),
+                    DataCell(Text(e.brand)),
                     DataCell(Text(e.unit)),
                     DataCell(Text(e.qty.toString())),
                     DataCell(Text(e.rate.toStringAsFixed(2))),
+                    DataCell(Text(e.tax.toStringAsFixed(2))),
+                    DataCell(Text(e.netAmount.toStringAsFixed(2))),
                   ],
                 );
               }).toList(),
-            ),
-          ),
-        ),
+            )),
       );
     });
   }
@@ -306,25 +314,25 @@ class _SupplierReturnScreenState extends State<SupplierReturnScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       return SizedBox(
         height: constraints.maxHeight,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.vertical,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
+        child: ScrollableDataTable(child: DataTable(
               columns: const [
                 DataColumn(label: Text('Item')),
+                DataColumn(label: Text('Brand')),
                 DataColumn(label: Text('Qty')),
                 DataColumn(label: Text('Rate')),
-                DataColumn(label: Text('Amount')),
+                DataColumn(label: Text('Tax %')),
+                DataColumn(label: Text('Amount (Incl. Tax)')),
                 DataColumn(label: Text('Action')),
               ],
               rows: List.generate(returnItems.length, (i) {
                 final e = returnItems[i];
                 return DataRow(cells: [
                   DataCell(Text(e.item.itemName)),
+                  DataCell(Text(e.item.brand)),
                   DataCell(Text(e.qty.toString())),
                   DataCell(Text(e.item.rate.toStringAsFixed(2))),
-                  DataCell(Text((e.qty * e.item.rate).toStringAsFixed(2))),
+                  DataCell(Text(e.item.tax.toStringAsFixed(2))),
+                  DataCell(Text((e.qty * e.item.rate * (1 + e.item.tax / 100)).toStringAsFixed(2))),
                   DataCell(Row(
                     children: [
                       IconButton(
@@ -344,9 +352,7 @@ class _SupplierReturnScreenState extends State<SupplierReturnScreen> {
                   )),
                 ]);
               }),
-            ),
-          ),
-        ),
+            )),
       );
     });
   }
@@ -373,7 +379,9 @@ class _SupplierReturnScreenState extends State<SupplierReturnScreen> {
             onPressed: clearDetail,
             child: const Text('Clear'),
           ),
-          _amountChip('Returned Total', returnTotal),
+          _amountChip('Subtotal', returnTotal),
+          _amountChip('Tax', returnTax),
+          _amountChip('Returned Total', returnNetTotal),
         ],
       ),
     );
@@ -510,6 +518,9 @@ class _SupplierReturnScreenState extends State<SupplierReturnScreen> {
               2: const pw.FlexColumnWidth(1),
               3: const pw.FlexColumnWidth(1),
               4: const pw.FlexColumnWidth(1),
+              5: const pw.FlexColumnWidth(1),
+              6: const pw.FlexColumnWidth(1),
+              7: const pw.FlexColumnWidth(1.2),
             },
             children: [
               pw.TableRow(
@@ -517,9 +528,12 @@ class _SupplierReturnScreenState extends State<SupplierReturnScreen> {
                 children: [
                   _cell("S.No", bold: true),
                   _cell("Item"),
+                  _cell("Brand"),
                   _cell("Unit"),
                   _cell("Qty"),
                   _cell("Rate"),
+                  _cell("Tax %"),
+                  _cell("Amount (Incl. Tax)"),
                 ],
               ),
               ...List.generate(returnItems.length, (i) {
@@ -528,9 +542,12 @@ class _SupplierReturnScreenState extends State<SupplierReturnScreen> {
                   children: [
                     _cell("${i + 1}"),
                     _cell(r.item.itemName),
+                    _cell(r.item.brand),
                     _cell(r.item.unit),
                     _cell(r.qty.toString()),
                     _cell(r.item.rate.toStringAsFixed(2)),
+                    _cell(r.item.tax.toStringAsFixed(2)),
+                    _cell((r.qty * r.item.rate * (1 + r.item.tax / 100)).toStringAsFixed(2)),
                   ],
                 );
               })
@@ -539,9 +556,16 @@ class _SupplierReturnScreenState extends State<SupplierReturnScreen> {
           pw.SizedBox(height: 20),
           pw.Align(
             alignment: pw.Alignment.centerRight,
-            child: pw.Text(
-              "Returned Total : ${returnTotal.toStringAsFixed(2)}",
-              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+            child: pw.Container(
+              width: 220,
+              child: pw.Column(
+                children: [
+                  _total('Subtotal', returnTotal),
+                  _total('Tax', returnTax),
+                  pw.Divider(),
+                  _total('Returned Total', returnNetTotal, bold: true),
+                ],
+              ),
             ),
           ),
         ],
@@ -561,6 +585,26 @@ class _SupplierReturnScreenState extends State<SupplierReturnScreen> {
           fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
         ),
       ),
+    );
+  }
+
+  pw.Widget _total(String label, double value, {bool bold = false}) {
+    return pw.Row(
+      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+      children: [
+        pw.Text(
+          label,
+          style: pw.TextStyle(
+            fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+          ),
+        ),
+        pw.Text(
+          value.toStringAsFixed(2),
+          style: pw.TextStyle(
+            fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+          ),
+        ),
+      ],
     );
   }
 

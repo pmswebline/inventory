@@ -11,6 +11,7 @@ import 'package:printing/printing.dart';
 
 import '../../controllers/reports/stock_in_report_controller.dart';
 import '../../models/reports/stock_in_model.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class StockInReportScreen extends StatefulWidget {
   const StockInReportScreen({super.key});
@@ -363,9 +364,7 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                       const SizedBox(height: 10),
 
                       // ðŸ”· TABLE
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: DataTable(
+                      ScrollableDataTable(child: DataTable(
                           headingRowColor:
                               WidgetStateProperty.all(Colors.grey.shade100),
                           headingTextStyle: const TextStyle(
@@ -403,8 +402,7 @@ class _StockInReportScreenState extends State<StockInReportScreen> {
                               ],
                             );
                           }).toList(),
-                        ),
-                      ),
+                        )),
 
                       const SizedBox(height: 10),
 

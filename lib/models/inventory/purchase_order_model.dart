@@ -5,6 +5,7 @@ class PurchaseOrder {
   final String manualNo;
   final int supplierId;
   final DateTime poDate;
+  final String createdBy;
   final List<PurchaseItem> items;
 
   PurchaseOrder({
@@ -12,6 +13,7 @@ class PurchaseOrder {
     required this.manualNo,
     required this.supplierId,
     required this.poDate,
+    this.createdBy = '',
     required this.items,
   });
 
@@ -21,6 +23,9 @@ class PurchaseOrder {
       manualNo: json['manual_no'] ?? '',
       supplierId: json['supplier_id'],
       poDate: DateTime.parse(json['po_date']),
+      createdBy: (json['creator']?['full_name'] as String?)?.trim().isNotEmpty == true
+          ? (json['creator']['full_name'] as String).trim()
+          : (json['creator']?['username'] as String?) ?? '',
       items:
           (json['items'] as List).map((e) => PurchaseItem.fromJson(e)).toList(),
     );

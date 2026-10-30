@@ -8,7 +8,10 @@
   final String itemCode;
   final double qty;
   final double rate;
+  final double tax;
   final double amount;
+  final double taxAmount;
+  final double netAmount;
   final String? remarks;
 
   SupplierReturnReportItem({
@@ -21,7 +24,10 @@
     required this.itemCode,
     required this.qty,
     required this.rate,
+    required this.tax,
     required this.amount,
+    required this.taxAmount,
+    required this.netAmount,
     this.remarks,
   });
 
@@ -38,7 +44,11 @@
       itemCode: json['item_code'] ?? '',
       qty: double.tryParse(json['qty'].toString()) ?? 0,
       rate: double.tryParse(json['rate'].toString()) ?? 0,
+      tax: double.tryParse(json['tax']?.toString() ?? '') ?? 0,
       amount: double.tryParse(json['amount'].toString()) ?? 0,
+      taxAmount: double.tryParse(json['tax_amount']?.toString() ?? '') ?? 0,
+      netAmount: double.tryParse(json['net_amount']?.toString() ?? '') ??
+          (double.tryParse(json['amount'].toString()) ?? 0),
       remarks: json['remarks'],
     );
   }

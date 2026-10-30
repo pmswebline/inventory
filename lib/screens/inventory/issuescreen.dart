@@ -17,6 +17,7 @@ import '../../models/inventory/issue_item_model.dart';
 import '../../models/inventory/item_model.dart';
 import '../../models/inventory/stock_location_model.dart';
 import '../../utils/date_picker_helper.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class IssueScreen extends StatefulWidget {
   const IssueScreen({super.key});
@@ -191,6 +192,7 @@ class _IssueScreenState extends State<IssueScreen> {
       itemId: _selectedItem!.id,
       itemCode: _selectedItem!.itemCode,
       itemName: _selectedItem!.itemName,
+      brand: _selectedItem!.brand,
       unit: _selectedItem!.unit,
       qty: qty,
       rate: rate,
@@ -431,6 +433,7 @@ class _IssueScreenState extends State<IssueScreen> {
                         itemId: i['item_id'],
                         itemCode: i['item_code'],
                         itemName: i['item_master']['item_name'],
+                        brand: i['item_master']?['brand'] ?? i['brand'] ?? '',
                         unit: i['item_master']['unit'],
                         qty: double.parse(i['qty'].toString()),
                         rate: double.parse(i['rate'].toString()),
@@ -695,22 +698,19 @@ class _IssueScreenState extends State<IssueScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       return SizedBox(
           height: constraints.maxHeight,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.vertical,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
+          child: ScrollableDataTable(child: DataTable(
                 headingRowColor: WidgetStateProperty.all(
                   Theme.of(context).colorScheme.surfaceContainerHighest,
                 ),
                 columns: const [
                   DataColumn(label: Text('S.No')),
                   DataColumn(label: Text('Item')),
+                  DataColumn(label: Text('Brand')),
                   DataColumn(label: Text('Unit')),
                   DataColumn(label: Text('Qty')),
                   DataColumn(label: Text('Rate')),
                   DataColumn(label: Text('Tax %')),
-                  DataColumn(label: Text('Amount')),
+                      DataColumn(label: Text('Amount (Incl. Tax)')),
                   DataColumn(label: Text('Code')),
                   DataColumn(label: Text('Type')),
                   DataColumn(label: Text('Status')),
@@ -724,11 +724,12 @@ class _IssueScreenState extends State<IssueScreen> {
                     cells: [
                       DataCell(Text('${i + 1}')),
                       DataCell(Text(r.itemName)),
+                      DataCell(Text(r.brand)),
                       DataCell(Text(r.unit)),
                       DataCell(Text(r.qty.toString())),
                       DataCell(Text(r.rate.toStringAsFixed(2))),
                       DataCell(Text(r.tax.toStringAsFixed(2))),
-                      DataCell(Text(r.amount.toStringAsFixed(2))),
+                      DataCell(Text(r.netAmount.toStringAsFixed(2))),
                       DataCell(Text(r.itemCode)),
                       DataCell(Text(r.type)),
                       DataCell(
@@ -762,9 +763,7 @@ class _IssueScreenState extends State<IssueScreen> {
                     ],
                   );
                 }),
-              ),
-            ),
-          ));
+              )));
     });
   }
 
@@ -1105,6 +1104,7 @@ class _IssueScreenState extends State<IssueScreen> {
               4: const pw.FlexColumnWidth(1),
               5: const pw.FlexColumnWidth(1),
               6: const pw.FlexColumnWidth(1),
+              7: const pw.FlexColumnWidth(1),
             },
             children: [
               pw.TableRow(
@@ -1112,11 +1112,12 @@ class _IssueScreenState extends State<IssueScreen> {
                 children: [
                   _cell("S.No", bold: true),
                   _cell("Item"),
+                  _cell("Brand"),
                   _cell("Unit"),
                   _cell("Qty"),
                   _cell("Rate"),
                   _cell("Tax %"),
-                  _cell("Amount"),
+                  _cell("Amount (Incl. Tax)"),
                 ],
               ),
               ...List.generate(_items.length, (i) {
@@ -1125,11 +1126,12 @@ class _IssueScreenState extends State<IssueScreen> {
                   children: [
                     _cell("${i + 1}"),
                     _cell(r.itemName),
+                    _cell(r.brand),
                     _cell(r.unit),
                     _cell(r.qty.toString()),
                     _cell(r.rate.toStringAsFixed(2)),
                     _cell(r.tax.toString()),
-                    _cell(r.amount.toStringAsFixed(2)),
+                    _cell(r.netAmount.toStringAsFixed(2)),
                   ],
                 );
               })

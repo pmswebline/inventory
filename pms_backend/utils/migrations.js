@@ -894,6 +894,13 @@ ALTER TABLE request_items ADD COLUMN IF NOT EXISTS tax INT;
       `);
     }
   },
+  {
+    version: 16,
+    description: "Add remarks to returned issue items",
+    up: async (db) => {
+      await db.query(`ALTER TABLE return_items ADD COLUMN IF NOT EXISTS remarks TEXT;`);
+    }
+  },
 
 ];
 

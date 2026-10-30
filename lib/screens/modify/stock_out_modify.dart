@@ -10,6 +10,7 @@ import '../../controllers/modify/issue_modify_controller.dart';
 import '../../controllers/settings/property_info_controller.dart';
 import '../../models/common/property_info_model.dart' show PropertyInfo;
 import '../../models/inventory/stock_location_model.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class IssueModifyScreen extends StatefulWidget {
   const IssueModifyScreen({super.key});
@@ -102,6 +103,13 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
     }
     return t;
   }
+  double get totalTax => items.fold<double>(0, (sum, item) {
+        final amount = (double.tryParse(item['qty'].toString()) ?? 0) *
+            (double.tryParse(item['rate'].toString()) ?? 0);
+        final tax = double.tryParse(item['tax']?.toString() ?? '') ?? 0;
+        return sum + amount * tax / 100;
+      });
+  double get netTotal => total + totalTax;
 
   Future<void> _save() async {
     try {
@@ -148,6 +156,9 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
     final property = propertyCtrl.data;
     final issue = ctrl.issueDetails;
     final issueDate = DateTime.tryParse(issue['issue_date'] ?? '') ?? DateTime.now();
+    final subTotal = total;
+    final gstTotal = totalTax;
+    final grandTotal = netTotal;
 
     pdf.addPage(
       pw.MultiPage(
@@ -224,6 +235,7 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
               4: const pw.FlexColumnWidth(1),
               5: const pw.FlexColumnWidth(1),
               6: const pw.FlexColumnWidth(1),
+              7: const pw.FlexColumnWidth(1),
             },
             children: [
               pw.TableRow(
@@ -235,25 +247,29 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
                   _cell("Unit"),
                   _cell("Qty"),
                   _cell("Rate"),
-                  _cell("Amount"),
+                  _cell("Tax %"),
+                  _cell("Amount (Incl. Tax)"),
                 ],
               ),
               ...List.generate(items.length, (i) {
                 final r = items[i];
                 final qty = double.tryParse(r['qty'].toString()) ?? 0;
                 final rate = double.tryParse(r['rate'].toString()) ?? 0;
+                final tax = double.tryParse(r['tax']?.toString() ?? '') ?? 0;
                 final amount = qty * rate;
+                final netAmount = amount * (1 + tax / 100);
                 final brand = r['brand'] ?? (r['item_master'] != null ? r['item_master']['brand'] : '') ?? '';
 
                 return pw.TableRow(
                   children: [
                     _cell("${i + 1}"),
-                    _cell(r['item_name'] ?? ''),
+                    _cell(r['item_name'] ?? r['item_master']?['item_name'] ?? ''),
                     _cell(brand.toString()),
-                    _cell(r['unit'] ?? ""),
+                    _cell(r['unit'] ?? r['item_master']?['unit'] ?? ""),
                     _cell(qty.toString()),
                     _cell(rate.toStringAsFixed(2)),
-                    _cell(amount.toStringAsFixed(2)),
+                    _cell(tax.toStringAsFixed(2)),
+                    _cell(netAmount.toStringAsFixed(2)),
                   ],
                 );
               }),
@@ -266,9 +282,10 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
               width: 250,
               child: pw.Column(
                 children: [
-                  _total("Sub Total", total),
+                  _total("Sub Total", subTotal),
+                  _total("Tax", gstTotal),
                   pw.Divider(),
-                  _total("Net Amount", total, bold: true),
+                  _total("Net Amount", grandTotal, bold: true),
                 ],
               ),
             ),
@@ -410,7 +427,11 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
               ),
             ),
           _amountChip('Issues Found', ctrl.issues.length.toDouble()),
-          if (issueId != null) _amountChip('Issue Total', total),
+          if (issueId != null) ...[
+            _amountChip('Subtotal', total),
+            _amountChip('Tax', totalTax),
+            _amountChip('Net Total', netTotal),
+          ],
         ],
       ),
     );
@@ -516,11 +537,7 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
               ? const Center(
                   child: Text("No items in this issue", style: TextStyle(color: Colors.grey)),
                 )
-              : SingleChildScrollView(
-                  scrollDirection: Axis.vertical,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: DataTable(
+              : ScrollableDataTable(child: DataTable(
                       headingRowColor: WidgetStateProperty.all(Colors.grey.shade100),
                       columnSpacing: 24,
                       columns: const [
@@ -530,7 +547,8 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
                         DataColumn(label: Text("Unit")),
                         DataColumn(label: Text("Qty")),
                         DataColumn(label: Text("Rate")),
-                        DataColumn(label: Text("Amount")),
+                        DataColumn(label: Text("Tax %")),
+                        DataColumn(label: Text("Amount (Incl. Tax)")),
                         DataColumn(label: Text("Action")),
                       ],
                       rows: List.generate(items.length, (i) {
@@ -540,7 +558,9 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
                         final unit = item['unit'] ?? (item['item_master'] != null ? item['item_master']['unit'] : '');
                         final qty = double.tryParse(item['qty'].toString()) ?? 0;
                         final rate = double.tryParse(item['rate'].toString()) ?? 0;
+                        final tax = double.tryParse(item['tax']?.toString() ?? '') ?? 0;
                         final amount = qty * rate;
+                        final netAmount = amount * (1 + tax / 100);
 
                         return DataRow(
                           color: WidgetStateProperty.resolveWith(
@@ -601,9 +621,10 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
                                 ),
                               ),
                             ),
+                            DataCell(Text(tax.toStringAsFixed(2))),
                             DataCell(
                               Text(
-                                amount.toStringAsFixed(2),
+                                netAmount.toStringAsFixed(2),
                                 style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
                             ),
@@ -625,9 +646,7 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
                           ],
                         );
                       }),
-                    ),
-                  ),
-                ),
+                    )),
     );
   }
 
@@ -635,14 +654,15 @@ class _IssueModifyScreenState extends State<IssueModifyScreen> {
   Widget _footer() {
     return Row(
       children: [
+        const Spacer(),
         if (issueId != null) ...[
           OutlinedButton.icon(
             icon: const Icon(Icons.print),
             label: const Text('Reprint Issue'),
             onPressed: _reprint,
           ),
+          const SizedBox(width: 12),
         ],
-        const Spacer(),
         FilledButton.icon(
           icon: const Icon(Icons.save),
           label: const Text('Save Changes'),

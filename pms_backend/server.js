@@ -160,8 +160,8 @@ app.use('/api/receiving', require('./routes/receiving.routes'));
 app.use('/api/suppliers', require('./routes/supplier.routes'));
 app.use('/api/users', require('./routes/user.routes'));
 app.use('/api/reports', require('./routes/reports.routes'));
+app.use('/api/audit', require('./routes/audit.routes'));
 app.use('/api/notifications', require('./routes/notification.routes'));
-// app.use('/api/audit', require('./routes/audit.routes'));
 
 // not found
 app.use((req, res) => {

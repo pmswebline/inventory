@@ -3,6 +3,7 @@ import 'package:syncfusion_flutter_charts/charts.dart';
 
 import '../../controllers/reports/stock_balance_controller.dart';
 import '../../models/reports/stock_item_model.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class StockBalanceScreen extends StatefulWidget {
   const StockBalanceScreen({super.key});
@@ -173,11 +174,7 @@ class _StockBalanceScreenState extends State<StockBalanceScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       return SizedBox(
           height: constraints.maxHeight,
-          child: SingleChildScrollView(
-              scrollDirection: Axis.vertical,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
+          child: ScrollableDataTable(child: DataTable(
                   headingRowColor: WidgetStateProperty.all(
                       Theme.of(context).colorScheme.surfaceContainerHighest),
                   columns: const [
@@ -209,8 +206,7 @@ class _StockBalanceScreenState extends State<StockBalanceScreen> {
                       ],
                     );
                   }).toList(),
-                ),
-              )));
+                )));
     });
   }
 }

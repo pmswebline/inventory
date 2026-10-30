@@ -35,6 +35,11 @@ exports.getReturnReport = async (req, res) => {
                     as: 'return_items',
                     include: [
                         {
+                            model: req.propertyDb.models.issue_items,
+                            as: 'issue_item',
+                            attributes: ['tax']
+                        },
+                        {
                             model: req.propertyDb.models.item_master,
                             as: 'item_master',
                             attributes: ['item_name', 'brand']
@@ -55,18 +60,27 @@ exports.getReturnReport = async (req, res) => {
 
             let totalQty = 0;
             let totalAmount = 0;
+            let totalTax = 0;
 
             const items = h.return_items.map(i => {
-                const amount = i.qty * i.rate;
+                const amount = Number(i.qty) * Number(i.rate);
+                const tax = Number(i.issue_item?.tax || 0);
+                const taxAmount = amount * tax / 100;
+                const netAmount = amount + taxAmount;
                 totalQty += Number(i.qty);
                 totalAmount += amount;
+                totalTax += taxAmount;
 
                 return {
                     item_name: i.item_master?.item_name || '',
                     brand: i.item_master?.brand || '',
                     qty: i.qty,
                     rate: i.rate,
-                    amount
+                    tax,
+                    amount,
+                    tax_amount: taxAmount,
+                    net_amount: netAmount,
+                    remarks: i.remarks || ''
                 };
             });
 
@@ -77,6 +91,8 @@ exports.getReturnReport = async (req, res) => {
                 issue_no: h.issue?.issue_no || null,
                 total_qty: totalQty,
                 total_amount: totalAmount,
+                total_tax: totalTax,
+                net_amount: totalAmount + totalTax,
                 items
             };
         });

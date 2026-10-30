@@ -544,7 +544,15 @@ exports.getIssue = async (req, res) => {
             id: req.params.id,
             outlet_id: req.user.outlet_id
         },
-        include: [{ model: req.propertyDb.models.issue_items, as: 'items' }]
+        include: [{
+            model: req.propertyDb.models.issue_items,
+            as: 'items',
+            include: [{
+                model: req.propertyDb.models.item_master,
+                as: 'item_master',
+                attributes: ['item_name', 'unit', 'brand', 'item_code']
+            }]
+        }]
     });
 
     if (!issue) {

@@ -93,7 +93,8 @@ exports.saveReturn = async (req, res) => {
                 issue_item_id: it.issue_item_id,
                 item_id: it.item_id,
                 qty: it.qty,
-                rate: it.rate
+                rate: it.rate,
+                remarks: it.remarks || null
             }, { transaction: t });
 
             await insertLedger({
@@ -207,6 +208,7 @@ exports.updateReturnItem = async (req, res) => {
 
         await req.propertyDb.models.audit_logs.create({
             user_id,
+            outlet_id: req.user.outlet_id,
             module: 'RETURN',
             action: 'UPDATE_ITEM',
             table_name: 'return_items',
@@ -253,6 +255,7 @@ exports.deleteReturnItem = async (req, res) => {
 
         await req.propertyDb.models.audit_logs.create({
             user_id,
+            outlet_id: req.user.outlet_id,
             module: 'RETURN',
             action: 'DELETE_ITEM',
             table_name: 'return_items',
@@ -302,6 +305,7 @@ exports.cancelReturn = async (req, res) => {
 
         await req.propertyDb.models.audit_logs.create({
             user_id,
+            outlet_id: req.user.outlet_id,
             module: 'RETURN',
             action: 'CANCEL',
             table_name: 'return_headers',

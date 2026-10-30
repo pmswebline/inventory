@@ -34,6 +34,10 @@ class GrnItem {
       tax: double.tryParse(json['tax'].toString()) ?? 0,
     );
   }
+
+  double get amount => qty * rate;
+  double get taxAmount => amount * tax / 100;
+  double get netAmount => amount + taxAmount;
 }
 
 class SupplierReturnItemPayload {

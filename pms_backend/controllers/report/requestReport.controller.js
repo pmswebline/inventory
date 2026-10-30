@@ -61,18 +61,25 @@ exports.getRequestReport = async (req, res) => {
 
             let totalQty = 0;
             let totalAmount = 0;
+            let totalTax = 0;
 
             const items = h.items.map(i => {
                 const amount = Number(i.qty) * Number(i.rate);
+                const tax = Number(i.tax || 0);
+                const taxAmount = amount * tax / 100;
                 totalQty += Number(i.qty);
                 totalAmount += amount;
+                totalTax += taxAmount;
 
                 return {
                     item_name: i.item_master?.item_name || '',
                     brand: i.item_master?.brand || '',
                     qty: Number(i.qty),
                     rate: Number(i.rate),
-                    amount
+                    tax,
+                    amount,
+                    tax_amount: taxAmount,
+                    net_amount: amount + taxAmount
                 };
             });
 
@@ -84,6 +91,8 @@ exports.getRequestReport = async (req, res) => {
                 status: h.status,
                 total_qty: totalQty,
                 total_amount: totalAmount,
+                total_tax: totalTax,
+                net_amount: totalAmount + totalTax,
                 items
             };
         });

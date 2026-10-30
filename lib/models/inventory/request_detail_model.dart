@@ -6,6 +6,7 @@ class RequestDetail {
   final String department;
   final DateTime requestDate;
   final String status;
+  final String createdBy;
   final List<RequestItemnew> items;
 
   RequestDetail({
@@ -14,6 +15,7 @@ class RequestDetail {
     required this.department,
     required this.requestDate,
     required this.status,
+    required this.createdBy,
     required this.items,
   });
 
@@ -24,6 +26,9 @@ class RequestDetail {
       department: json['department'],
       requestDate: DateTime.parse(json['request_date']),
       status: json['status'] ?? '',
+      createdBy: (json['creator']?['full_name'] as String?)?.trim().isNotEmpty == true
+          ? (json['creator']['full_name'] as String).trim()
+          : (json['creator']?['username'] as String?) ?? '',
       items: (json['items'] as List)
           .map((e) => RequestItemnew.fromJson(e))
           .toList(),

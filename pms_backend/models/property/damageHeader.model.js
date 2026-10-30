@@ -16,6 +16,10 @@ module.exports = (sequelize, DataTypes) => {
     });
 
     DamageHeader.associate = (models) => {
+        DamageHeader.belongsTo(models.users, {
+            foreignKey: 'created_by',
+            as: 'creator'
+        });
         DamageHeader.hasMany(models.damage_items, {
             foreignKey: 'damage_id',
             as: 'items'

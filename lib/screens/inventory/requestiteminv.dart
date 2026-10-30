@@ -14,6 +14,7 @@ import '../../models/inventory/item_model.dart';
 import '../../models/inventory/request_item_model.dart';
 import '../../models/inventory/stock_location_model.dart';
 import '../../utils/date_picker_helper.dart' show pickSingleDate;
+import '../../widgets/scrollable_data_table.dart';
 
 class RequestItemScreen extends StatefulWidget {
   const RequestItemScreen({super.key});
@@ -71,6 +72,8 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
 
   // ================= TOTAL =================
   double get totalAmount => _items.fold(0, (s, e) => s + e.amount);
+  double get totalTax => _items.fold(0, (s, e) => s + e.taxAmount);
+  double get grandTotal => totalAmount + totalTax;
 
   @override
   void initState() {
@@ -147,6 +150,7 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
     final r = RequestItem(
         code: _selectedItem!.itemCode,
         name: _selectedItem!.itemName,
+        brand: _selectedItem!.brand,
         unit: _selectedItem!.unit,
         qty: qty,
         rate: rate,
@@ -622,22 +626,19 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       return SizedBox(
           height: constraints.maxHeight,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.vertical,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
+          child: ScrollableDataTable(child: DataTable(
                 headingRowColor: WidgetStateProperty.all(
                   Theme.of(context).colorScheme.surfaceContainerHighest,
                 ),
                 columns: const [
                   DataColumn(label: Text('S.No')),
                   DataColumn(label: Text('Item')),
+                  DataColumn(label: Text('Brand')),
                   DataColumn(label: Text('Unit')),
                   DataColumn(label: Text('Qty')),
                   DataColumn(label: Text('Rate')),
                   DataColumn(label: Text('Tax %')),
-                  DataColumn(label: Text('Amount')),
+                  DataColumn(label: Text('Amount (Incl. Tax)')),
                   DataColumn(label: Text('Code')),
                   DataColumn(label: Text('Action')),
                 ],
@@ -649,11 +650,12 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
                     cells: [
                       DataCell(Text('${i + 1}')),
                       DataCell(Text(r.name)),
+                      DataCell(Text(r.brand)),
                       DataCell(Text(r.unit)),
                       DataCell(Text(r.qty.toString())),
                       DataCell(Text(r.rate.toStringAsFixed(2))),
                       DataCell(Text(r.tax.toStringAsFixed(2))),
-                      DataCell(Text(r.amount.toStringAsFixed(2))),
+                      DataCell(Text(r.netAmount.toStringAsFixed(2))),
                       DataCell(Text(r.code)),
                       DataCell(Row(
                         children: [
@@ -670,9 +672,7 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
                     ],
                   );
                 }),
-              ),
-            ),
-          ));
+              )));
     });
   }
 
@@ -683,7 +683,9 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
         children: [
           Chip(
             label: Text(
-              'Total : ${totalAmount.toStringAsFixed(2)}',
+              'Subtotal: ${totalAmount.toStringAsFixed(2)}   '
+              'Tax: ${totalTax.toStringAsFixed(2)}   '
+              'Total: ${grandTotal.toStringAsFixed(2)}',
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
@@ -747,20 +749,151 @@ class _RequestItemScreenState extends State<RequestItemScreen> {
 
   Future<void> _printRequest() async {
     final pdf = pw.Document();
-    final property = propertyCtrl.data;
+    final requestDate = _date;
+    final subtotal = totalAmount;
+    final taxTotal = totalTax;
+    final total = grandTotal;
 
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(24),
         build: (context) => [
-          // Keep your existing PDF layout logic here!
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      propertyCtrl.data?.propertyName ?? '',
+                      style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
+                    ),
+                    pw.Text(propertyCtrl.data?.address ?? ''),
+                    pw.Text("GSTIN: ${propertyCtrl.data?.gstNo ?? ''}"),
+                  ],
+                ),
+              ),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(8),
+                decoration: pw.BoxDecoration(border: pw.Border.all()),
+                child: pw.Text(
+                  "PURCHASE REQUISITION",
+                  style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 20),
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text("Requisition No: ${_requestNo.text}"),
+                  pw.Text("Department: ${_selectedDepartment?.locationName ?? ''}"),
+                  pw.Text("Created By: $_currentUserName"),
+                ],
+              ),
+              pw.Text("Date: ${DateFormat('dd-MM-yyyy').format(requestDate)}"),
+            ],
+          ),
+          pw.SizedBox(height: 20),
+          pw.Table(
+            border: pw.TableBorder.all(),
+            columnWidths: const {
+              0: pw.FixedColumnWidth(30),
+              1: pw.FixedColumnWidth(60),
+              2: pw.FlexColumnWidth(3),
+              3: pw.FixedColumnWidth(60),
+              4: pw.FixedColumnWidth(50),
+              5: pw.FixedColumnWidth(55),
+              6: pw.FixedColumnWidth(60),
+              7: pw.FixedColumnWidth(45),
+              8: pw.FixedColumnWidth(75),
+            },
+            children: [
+              pw.TableRow(
+                decoration: const pw.BoxDecoration(color: PdfColors.grey300),
+                children: [
+                  _pdfCell("S.No", bold: true),
+                  _pdfCell("Code", bold: true),
+                  _pdfCell("Item Description", bold: true),
+                  _pdfCell("Brand", bold: true),
+                  _pdfCell("Unit", bold: true),
+                  _pdfCell("Qty", bold: true),
+                  _pdfCell("Rate", bold: true),
+                  _pdfCell("Tax %", bold: true),
+                  _pdfCell("Amount (Incl. Tax)", bold: true),
+                ],
+              ),
+              ...List.generate(_items.length, (i) {
+                final item = _items[i];
+                return pw.TableRow(
+                  children: [
+                    _pdfCell("${i + 1}"),
+                    _pdfCell(item.code),
+                    _pdfCell(item.name),
+                    _pdfCell(item.brand),
+                    _pdfCell(item.unit),
+                    _pdfCell(item.qty.toStringAsFixed(2)),
+                    _pdfCell(item.rate.toStringAsFixed(2)),
+                    _pdfCell('${item.tax}%'),
+                    _pdfCell(item.netAmount.toStringAsFixed(2)),
+                  ],
+                );
+              }),
+            ],
+          ),
+          pw.SizedBox(height: 15),
+          pw.Align(
+            alignment: pw.Alignment.centerRight,
+            child: pw.SizedBox(
+              width: 200,
+              child: pw.Column(
+                children: [
+                  _totalRow('Subtotal', subtotal),
+                  _totalRow('Tax Total', taxTotal),
+                  pw.Divider(),
+                  _totalRow('Net Amount', total, bold: true),
+                ],
+              ),
+            ),
+          ),
+          pw.SizedBox(height: 40),
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Column(children: [pw.Text("Prepared By"), pw.SizedBox(height: 30)]),
+              pw.Column(children: [pw.Text("Store Incharge"), pw.SizedBox(height: 30)]),
+              pw.Column(children: [pw.Text("Approved By"), pw.SizedBox(height: 30)]),
+            ],
+          ),
         ],
       ),
     );
 
-    await Printing.layoutPdf(
-      onLayout: (format) async => pdf.save(),
+    await Printing.layoutPdf(onLayout: (format) async => pdf.save());
+  }
+
+  pw.Widget _pdfCell(String text, {bool bold = false}) => pw.Padding(
+        padding: const pw.EdgeInsets.all(5),
+        child: pw.Text(text, style: pw.TextStyle(fontSize: 8, fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
+      );
+
+  pw.Widget _totalRow(String label, double value, {bool bold = false}) {
+    final style = pw.TextStyle(
+      fontSize: 9,
+      fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+    );
+    return pw.Row(
+      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+      children: [
+        pw.Text(label, style: style),
+        pw.Text(value.toStringAsFixed(2), style: style),
+      ],
     );
   }
 

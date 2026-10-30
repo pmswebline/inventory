@@ -9,8 +9,9 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
-import '../../controllers/reports/return_report_controller.dart'
-    show ReturnReportController;
+import '../../controllers/reports/return_report_controller.dart' show ReturnReportController;
+import '../../widgets/scrollable_data_table.dart';
+
 
 class ReturnReportScreen extends StatefulWidget {
   const ReturnReportScreen({super.key});
@@ -314,7 +315,7 @@ class _ReturnReportScreenState extends State<ReturnReportScreen> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         const Text(
-                          "Net Amount",
+                        "Net Amount (Incl. Tax)",
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.grey,
@@ -322,7 +323,7 @@ class _ReturnReportScreenState extends State<ReturnReportScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          "${header.totalAmount.toStringAsFixed(2)}",
+                          "${header.netAmount.toStringAsFixed(2)}",
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -338,9 +339,7 @@ class _ReturnReportScreenState extends State<ReturnReportScreen> {
                 const SizedBox(height: 14),
 
                 // ================= TABLE =================
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
+                ScrollableDataTable(child: DataTable(
                     headingRowColor:
                         WidgetStateProperty.all(Colors.grey.shade100),
                     headingTextStyle: const TextStyle(
@@ -354,7 +353,11 @@ class _ReturnReportScreenState extends State<ReturnReportScreen> {
                       DataColumn(label: Text('Brand')),
                       DataColumn(label: Text('Qty')),
                       DataColumn(label: Text('Rate')),
-                      DataColumn(label: Text('Amount')),
+                      DataColumn(label: Text('Tax %')),
+                      DataColumn(label: Text('Subtotal')),
+                      DataColumn(label: Text('Tax Amount')),
+                      DataColumn(label: Text('Amount (Incl. Tax)')),
+                      DataColumn(label: Text('Remarks')),
                     ],
                     rows: List.generate(items.length, (i) {
                       final item = items[i];
@@ -371,15 +374,21 @@ class _ReturnReportScreenState extends State<ReturnReportScreen> {
                           DataCell(Text(item.brand)),
                           DataCell(Text(item.qty.toString())),
                           DataCell(Text(item.rate.toStringAsFixed(2))),
+                          DataCell(Text(item.tax.toStringAsFixed(2))),
                           DataCell(Text(
                             item.amount.toStringAsFixed(2),
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           )),
+                          DataCell(Text(item.taxAmount.toStringAsFixed(2))),
+                          DataCell(Text(
+                            item.netAmount.toStringAsFixed(2),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          )),
+                          DataCell(Text(item.remarks)),
                         ],
                       );
                     }),
-                  ),
-                ),
+                  )),
 
                 const SizedBox(height: 10),
 
@@ -394,7 +403,9 @@ class _ReturnReportScreenState extends State<ReturnReportScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      "Return Total : ${header.totalAmount.toStringAsFixed(2)}",
+                      "Subtotal: ${header.totalAmount.toStringAsFixed(2)}   "
+                      "Tax: ${header.totalTax.toStringAsFixed(2)}   "
+                      "Total: ${header.netAmount.toStringAsFixed(2)}",
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                       ),
@@ -453,6 +464,8 @@ class _ReturnReportScreenState extends State<ReturnReportScreen> {
 
     int row = 0;
     double grandTotal = 0;
+    double grandSubtotal = 0;
+    double grandTax = 0;
 
     // ===== Title =====
     sheet
@@ -487,7 +500,10 @@ class _ReturnReportScreenState extends State<ReturnReportScreen> {
       row++;
 
       // ===== Table Header =====
-      final columns = ['Item Name', 'Qty', 'Rate', 'Amount'];
+      final columns = [
+        'Item Name', 'Qty', 'Rate', 'Tax %', 'Subtotal', 'Tax Amount',
+        'Amount (Incl. Tax)', 'Remarks',
+      ];
 
       for (int i = 0; i < columns.length; i++) {
         final cell = sheet.cell(
@@ -521,33 +537,45 @@ class _ReturnReportScreenState extends State<ReturnReportScreen> {
         setCell(0, exc.TextCellValue(item.itemName));
         setCell(1, exc.DoubleCellValue(item.qty));
         setCell(2, exc.DoubleCellValue(item.rate));
-        setCell(3, exc.DoubleCellValue(item.amount));
+        setCell(3, exc.DoubleCellValue(item.tax));
+        setCell(4, exc.DoubleCellValue(item.amount));
+        setCell(5, exc.DoubleCellValue(item.taxAmount));
+        setCell(6, exc.DoubleCellValue(item.netAmount));
+        setCell(7, exc.TextCellValue(item.remarks));
 
         row++;
       }
 
       // ===== Return Total =====
-      sheet
-          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: row))
-          .value = exc.TextCellValue('Return Total');
-
-      sheet
-          .cell(exc.CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row))
-          .value = exc.DoubleCellValue(header.totalAmount);
-
-      grandTotal += header.totalAmount;
-
-      row += 2;
+      for (final totalRow in [
+        ('Subtotal', header.totalAmount),
+        ('Tax', header.totalTax),
+        ('Total', header.netAmount),
+      ]) {
+        sheet.cell(exc.CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row))
+          .value = exc.TextCellValue(totalRow.$1);
+        sheet.cell(exc.CellIndex.indexByColumnRow(columnIndex: 6, rowIndex: row))
+          .value = exc.DoubleCellValue(totalRow.$2);
+        row++;
+      }
+      grandSubtotal += header.totalAmount;
+      grandTax += header.totalTax;
+      grandTotal += header.netAmount;
+      row++;
     }
 
     // ===== Grand Total =====
-    sheet
-        .cell(exc.CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: row))
-        .value = exc.TextCellValue('Grand Total');
-
-    sheet
-        .cell(exc.CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row))
-        .value = exc.DoubleCellValue(grandTotal);
+    for (final totalRow in [
+      ('Grand Subtotal', grandSubtotal),
+      ('Grand Tax', grandTax),
+      ('Grand Total', grandTotal),
+    ]) {
+      sheet.cell(exc.CellIndex.indexByColumnRow(columnIndex: 3, rowIndex: row))
+        .value = exc.TextCellValue(totalRow.$1);
+      sheet.cell(exc.CellIndex.indexByColumnRow(columnIndex: 6, rowIndex: row))
+        .value = exc.DoubleCellValue(totalRow.$2);
+      row++;
+    }
 
     final dir = await getApplicationDocumentsDirectory();
     final file = File(
@@ -560,6 +588,8 @@ class _ReturnReportScreenState extends State<ReturnReportScreen> {
   Future<void> exportToPdf() async {
     final pdf = pw.Document();
     double grandTotal = 0;
+    double grandSubtotal = 0;
+    double grandTax = 0;
 
     pdf.addPage(
       pw.MultiPage(
@@ -590,7 +620,9 @@ class _ReturnReportScreenState extends State<ReturnReportScreen> {
           final widgets = <pw.Widget>[];
 
           for (final header in ctrl.list) {
-            grandTotal += header.totalAmount;
+            grandSubtotal += header.totalAmount;
+            grandTax += header.totalTax;
+            grandTotal += header.netAmount;
 
             widgets.add(
               pw.Container(
@@ -608,7 +640,10 @@ class _ReturnReportScreenState extends State<ReturnReportScreen> {
 
             widgets.add(
               pw.Table.fromTextArray(
-                headers: const ['Item Name', 'Qty', 'Rate', 'Amount'],
+                headers: const [
+                  'Item Name', 'Qty', 'Rate', 'Tax %', 'Subtotal',
+                  'Tax Amount', 'Amount (Incl. Tax)', 'Remarks',
+                ],
                 headerDecoration:
                     const pw.BoxDecoration(color: PdfColors.blueGrey700),
                 headerStyle: pw.TextStyle(
@@ -622,7 +657,11 @@ class _ReturnReportScreenState extends State<ReturnReportScreen> {
                     item.itemName,
                     item.qty.toString(),
                     item.rate.toStringAsFixed(2),
+                    item.tax.toStringAsFixed(2),
                     item.amount.toStringAsFixed(2),
+                    item.taxAmount.toStringAsFixed(2),
+                    item.netAmount.toStringAsFixed(2),
+                    item.remarks,
                   ];
                 }).toList(),
               ),
@@ -634,7 +673,9 @@ class _ReturnReportScreenState extends State<ReturnReportScreen> {
                 child: pw.Padding(
                   padding: const pw.EdgeInsets.only(top: 6),
                   child: pw.Text(
-                    'Return Total : ${header.totalAmount.toStringAsFixed(2)}',
+                    'Subtotal: ${header.totalAmount.toStringAsFixed(2)}   '
+                    'Tax: ${header.totalTax.toStringAsFixed(2)}   '
+                    'Total: ${header.netAmount.toStringAsFixed(2)}',
                     style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
                   ),
                 ),
@@ -652,7 +693,9 @@ class _ReturnReportScreenState extends State<ReturnReportScreen> {
             pw.Align(
               alignment: pw.Alignment.centerRight,
               child: pw.Text(
-                'Grand Total : ${grandTotal.toStringAsFixed(2)}',
+                'Subtotal: ${grandSubtotal.toStringAsFixed(2)}   '
+                'Tax: ${grandTax.toStringAsFixed(2)}   '
+                'Grand Total: ${grandTotal.toStringAsFixed(2)}',
                 style:
                     pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12),
               ),

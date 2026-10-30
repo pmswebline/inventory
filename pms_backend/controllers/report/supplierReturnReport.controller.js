@@ -22,10 +22,14 @@
               sri.item_code,
               sri.qty,
               sri.rate,
+              COALESCE(gri.tax, 0) AS tax,
               (sri.qty * sri.rate) AS amount,
+              ((sri.qty * sri.rate) * COALESCE(gri.tax, 0) / 100) AS tax_amount,
+              ((sri.qty * sri.rate) * (1 + COALESCE(gri.tax, 0) / 100)) AS net_amount,
               sri.remarks
             FROM supplier_return_headers srh
             JOIN supplier_return_items sri ON sri.return_id = srh.id
+            LEFT JOIN goods_receipt_items gri ON gri.id = sri.grn_item_id
             JOIN goods_receipts gr ON gr.id = srh.grn_id
             JOIN supplier_master sm ON sm.id = srh.supplier_id
             JOIN item_master im ON im.id = sri.item_id

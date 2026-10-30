@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../controllers/inventory/supplier_controller.dart';
 import '../../core/api/api_client.dart';
 import '../../models/inventory/supplier_model.dart';
+import '../../widgets/scrollable_data_table.dart';
 
 class SupplierMasterScreen extends StatefulWidget {
   const SupplierMasterScreen({super.key});
@@ -345,11 +346,7 @@ class _SupplierMasterScreenState extends State<SupplierMasterScreen> {
     return LayoutBuilder(builder: (context, constraints) {
       return SizedBox(
         height: constraints.maxHeight,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.vertical,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
+        child: ScrollableDataTable(child: DataTable(
               headingRowColor: WidgetStateProperty.all(
                 Theme.of(context).colorScheme.surfaceContainerHighest,
               ),
@@ -391,9 +388,7 @@ class _SupplierMasterScreenState extends State<SupplierMasterScreen> {
                   ],
                 );
               }),
-            ),
-          ),
-        ),
+            )),
       );
     });
   }
