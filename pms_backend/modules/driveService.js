@@ -121,7 +121,7 @@ async function createClientFolder(outletCode) {
 }
 
 async function uploadBackupViaScript(filePath, fileName, targetFolderId) {
-    if (!(await isOnline())) return log("No internet, skipping upload");
+    if (!(await isOnline())) throw new Error("No internet connection; cloud backup upload was not completed.");
 
     try {
         log(`Uploading ${fileName}...`);
@@ -136,8 +136,10 @@ async function uploadBackupViaScript(filePath, fileName, targetFolderId) {
         });
 
         log(`Upload success! File ID: ${res.fileId}`);
+        return res;
     } catch (error) {
         console.error("[DRIVE_SERVICE] Upload failed:", error.message);
+        throw error;
     }
 }
 

@@ -26,14 +26,14 @@ function getBackupStatus(outletCode) {
 }
 
 // ✅ 2. Update the sync time for a specific outlet
-function updateSyncSuccess(outletCode) {
+function updateSyncSuccess(outletCode, uploadedAt = Date.now()) {
     const allData = _readAllStatuses();
 
     if (!allData[outletCode]) {
         allData[outletCode] = { lastSyncTime: null, isCloudEnabled: false };
     }
 
-    allData[outletCode].lastSyncTime = new Date().getTime();
+    allData[outletCode].lastSyncTime = uploadedAt;
     fs.writeFileSync(STATUS_FILE, JSON.stringify(allData, null, 2));
 }
 

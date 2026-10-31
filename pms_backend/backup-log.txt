@@ -636,3 +636,64 @@
 2026-08-04T10:44:03.190Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
 2026-08-04T10:44:03.304Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
 2026-10-29T07:41:00.538Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:22:21.556Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:22:21.805Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:22:21.812Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:24:29.405Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:24:29.445Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:24:29.453Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:27:07.805Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:27:10.222Z [INFO] Backup job already running for outlet [OUTLET202610291314]. Skipping duplicate trigger.
+2026-10-31T11:30:00.097Z [INFO] Hourly backup job started.
+2026-10-31T11:30:00.457Z [INFO] Hourly backup job started.
+2026-10-31T11:30:00.768Z [INFO] Hourly backup job started.
+2026-10-31T11:30:01.036Z [INFO] Hourly backup job started.
+2026-10-31T11:30:01.467Z [INFO] Backup created. File size: 0.02 MB
+2026-10-31T11:30:01.493Z [INFO] Verifying backup integrity before local retention and upload.
+2026-10-31T11:30:01.555Z [INFO] Backup created. File size: 0.02 MB
+2026-10-31T11:30:01.559Z [INFO] Verifying backup integrity before local retention and upload.
+2026-10-31T11:30:02.193Z [INFO] Cloud Sync enabled for outlet [OUTLET202604171159]. Initiating upload.
+2026-10-31T11:30:02.232Z [INFO] Cloud Sync disabled for outlet [OUTLET202610291314]. Bypassing upload.
+2026-10-31T11:30:02.235Z [INFO] Hourly backup job execution finished.
+2026-10-31T11:30:02.260Z [INFO] Backup created. File size: 0.02 MB
+2026-10-31T11:30:02.262Z [INFO] Verifying backup integrity before local retention and upload.
+2026-10-31T11:30:02.278Z [INFO] Backup created. File size: 0.02 MB
+2026-10-31T11:30:02.279Z [INFO] Verifying backup integrity before local retention and upload.
+2026-10-31T11:30:02.342Z [INFO] Cloud Sync enabled for outlet [OUTLET202604071611]. Initiating upload.
+2026-10-31T11:30:02.352Z [INFO] Cloud Sync enabled for outlet [OUTLET202604231549]. Initiating upload.
+2026-10-31T11:30:05.513Z [INFO] Cloud upload sequence completed successfully.
+2026-10-31T11:30:05.513Z [INFO] Hourly backup job execution finished.
+2026-10-31T11:30:07.604Z [INFO] Cloud upload sequence completed successfully.
+2026-10-31T11:30:07.607Z [INFO] Hourly backup job execution finished.
+2026-10-31T11:30:08.061Z [INFO] Cloud upload sequence completed successfully.
+2026-10-31T11:30:08.064Z [INFO] Hourly backup job execution finished.
+2026-10-31T11:30:48.164Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:30:48.201Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:30:48.209Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:30:48.215Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:34:25.791Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:34:25.830Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:34:25.837Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:34:25.845Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:42:21.440Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:42:21.476Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:42:21.484Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:42:21.490Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:42:21.497Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:45:17.424Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:45:17.460Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:45:17.467Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:45:17.474Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:45:17.479Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:46:56.344Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:46:56.383Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:46:56.390Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:46:56.396Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:46:56.402Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T11:56:30.885Z [INFO] Backup job already running for outlet [OUTLET202604171159]. Skipping duplicate trigger.
+2026-10-31T11:58:17.656Z [INFO] Backup job already running for outlet [OUTLET202610291314]. Skipping duplicate trigger.
+2026-10-31T12:03:30.871Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T12:03:30.906Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T12:03:30.914Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T12:03:30.921Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *
+2026-10-31T12:03:30.927Z [INFO] Backup scheduler initialized. Running cron: 0 * * * *

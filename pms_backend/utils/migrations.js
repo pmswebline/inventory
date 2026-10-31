@@ -901,6 +901,19 @@ ALTER TABLE request_items ADD COLUMN IF NOT EXISTS tax INT;
       await db.query(`ALTER TABLE return_items ADD COLUMN IF NOT EXISTS remarks TEXT;`);
     }
   },
+  {
+    version: 17,
+    description: "Repair missing opening_rate after restoring older schemas",
+    up: async (db) => {
+      await db.query(`
+        ALTER TABLE IF EXISTS item_master
+          ADD COLUMN IF NOT EXISTS opening_rate NUMERIC(12,2);
+        UPDATE item_master
+        SET opening_rate = rate
+        WHERE opening_rate IS NULL;
+      `);
+    }
+  },
 
 ];
 

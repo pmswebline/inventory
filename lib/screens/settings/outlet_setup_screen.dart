@@ -489,7 +489,7 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
               SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  "Use Restore to select a backup file (.enc or .sql) and restore data.",
+                  "Restore replaces the whole database with the selected backup. Use a backup created after this outlet was set up; newer outlets and users may not exist in older backups.",
                   style: TextStyle(color: Colors.blue),
                 ),
               ),
@@ -512,7 +512,7 @@ class _OutletSetupScreenState extends State<OutletSetupScreen> {
                   builder: (ctx) => AlertDialog(
                     title: const Text('Confirm Restore'),
                     content: const Text(
-                      'This will restore database from selected backup file. Continue?',
+                      'This replaces the whole database with the selected backup. Outlets and users created after that backup may be removed. Continue?',
                     ),
                     actions: [
                       TextButton(

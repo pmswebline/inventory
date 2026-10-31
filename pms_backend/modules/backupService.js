@@ -29,6 +29,9 @@ function createBackup(dbName, backupStem) {
             "-U", config.db_user,
             "-F", "p",
             "-c",
+            "--if-exists",
+            "--no-owner",
+            "--no-acl",
             "-f", file,
             dbName
         ];

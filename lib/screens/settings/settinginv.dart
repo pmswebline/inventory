@@ -293,7 +293,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           builder: (ctx) => AlertDialog(
                             title: const Text('Confirm Restore'),
                             content: const Text(
-                              'This will restore database from selected backup file. Continue?',
+                              'This replaces the whole database with the selected backup. Outlets and users created after that backup may be removed. Continue?',
                             ),
                             actions: [
                               TextButton(

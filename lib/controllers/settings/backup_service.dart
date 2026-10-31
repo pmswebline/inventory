@@ -6,6 +6,20 @@ import '../../core/api/api_client.dart';
 import '../../core/api/endpoints.dart';
 
 class BackupService {
+  static Future<Map<String, dynamic>> getCloudStatus() async {
+    final res = await ApiClient.get(ApiEndpoints.backupStatus);
+    return Map<String, dynamic>.from(res as Map);
+  }
+
+  static Future<DateTime> uploadCloudBackupNow() async {
+    final res = await ApiClient.post(ApiEndpoints.uploadCloudBackupNow, {});
+    final value = res['uploadedAt'];
+    final milliseconds = value is int ? value : int.tryParse('$value');
+    return DateTime.fromMillisecondsSinceEpoch(
+      milliseconds ?? DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+
   static Future<String> checkStatus() async {
     try {
       final res = await ApiClient.get(ApiEndpoints.backupStatus);

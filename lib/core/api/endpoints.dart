@@ -20,6 +20,7 @@ class ApiEndpoints {
   static const createOutlet = '/api/public/outlet';
   static const backupStatus = '/api/inventory/status';
   static const toggleBackup = '/api/inventory/toggle';
+  static const uploadCloudBackupNow = '/api/inventory/backup/upload-now';
   static const manualBackup = '/api/public/backup/manual';
   static const restoreBackup = '/api/public/backup/restore';
   static const syncLatest = '/api/inventory/sync-latest';

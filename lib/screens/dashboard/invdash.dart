@@ -7,6 +7,7 @@ import 'package:inventory/screens/reports/return_report_screen.dart';
 import 'package:inventory/screens/settings/settinginv.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
+import 'package:intl/intl.dart';
 
 import '../../controllers/dashboard/dashboard_controller.dart'
     as UserProfiledata;
@@ -93,6 +94,8 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
   List<_SupplierPayment> supplierPayments = [];
   List<_UnpaidSupplier> unpaidSuppliers = [];
   Timer? _notificationTimer;
+  Timer? _clockTimer;
+  Timer? _backupStatusTimer;
   String currentVersion = "";
   final InventoryDashboardController dashboardCtrl =
       InventoryDashboardController();
@@ -101,7 +104,10 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
   PropertyInfo? property;
   String _userRole = '';
   bool _isSyncing = false;
+  bool _isUploadingCloudBackup = false;
   bool _notificationsEnabled = true;
+  DateTime _dashboardClock = DateTime.now();
+  Map<String, dynamic>? _cloudBackupStatus;
 
   @override
   void initState() {
@@ -111,6 +117,12 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
     _verifyDataProtection();
     loadUser();
     _loadUserRole();
+    _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() => _dashboardClock = DateTime.now());
+    });
+    _backupStatusTimer = Timer.periodic(const Duration(minutes: 5), (_) {
+      _loadCloudBackupStatus();
+    });
   }
 
   Future<void> _loadUserRole() async {
@@ -118,8 +130,11 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
 
     if (mounted) {
       setState(() {
-        _userRole = role!;
+        _userRole = role ?? '';
       });
+      if ((role ?? '').toUpperCase() == 'ADMIN') {
+        _loadCloudBackupStatus();
+      }
     }
   }
 
@@ -154,17 +169,120 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
   }
 
   Future<void> _verifyDataProtection() async {
-    if (_isNetworkTerminal()) return;
+    await _loadCloudBackupStatus();
+  }
 
-    final alertStatus = await BackupService.checkStatus();
-
-    if (!mounted) return;
-
-    if (alertStatus == 'ENABLE_PROMPT') {
-      _showEnableCloudDialog();
-    } else if (alertStatus == 'SYNC_FAILED') {
-      _showSyncWarningDialog();
+  Future<void> _loadCloudBackupStatus() async {
+    if (_userRole.toUpperCase() != 'ADMIN') return;
+    try {
+      final status = await BackupService.getCloudStatus();
+      if (mounted) setState(() => _cloudBackupStatus = status);
+    } catch (_) {
+      // Keep the last known status visible if the server is temporarily offline.
     }
+  }
+
+  Future<void> _uploadCloudBackupNow() async {
+    if (_isUploadingCloudBackup) return;
+    setState(() => _isUploadingCloudBackup = true);
+    try {
+      final uploadedAt = await BackupService.uploadCloudBackupNow();
+      await _loadCloudBackupStatus();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Cloud backup uploaded at ${DateFormat('dd MMM yyyy, hh:mm a').format(uploadedAt)}',
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception:', '').trim()),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isUploadingCloudBackup = false);
+    }
+  }
+
+  DateTime? _lastCloudUploadAt() {
+    final value = _cloudBackupStatus?['lastSyncTime'];
+    if (value is num) {
+      return DateTime.fromMillisecondsSinceEpoch(value.toInt());
+    }
+    final milliseconds = int.tryParse(value?.toString() ?? '');
+    return milliseconds == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(milliseconds);
+  }
+
+  Widget _cloudBackupBanner() {
+    if (_userRole.toUpperCase() != 'ADMIN' || _cloudBackupStatus == null) {
+      return const SizedBox.shrink();
+    }
+
+    final lastUpload = _lastCloudUploadAt();
+    final isOverdue = lastUpload == null ||
+        DateTime.now().difference(lastUpload) > const Duration(hours: 24);
+    final color = isOverdue ? Colors.orange.shade800 : Colors.green.shade800;
+    final background = isOverdue ? Colors.orange.shade50 : Colors.green.shade50;
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withOpacity(0.25)),
+      ),
+      child: Row(
+        children: [
+          Icon(isOverdue ? Icons.cloud_upload_outlined : Icons.cloud_done,
+              color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  lastUpload == null
+                      ? 'No successful cloud backup yet'
+                      : 'Last uploaded to cloud: ${DateFormat('dd MMM yyyy, hh:mm a').format(lastUpload)}',
+                  style: TextStyle(fontWeight: FontWeight.w700, color: color),
+                ),
+                Text(
+                  isOverdue
+                      ? 'Backup is due. Upload a backup now.'
+                      : 'Cloud backup is current.',
+                  style: TextStyle(color: color, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          if (isOverdue)
+            FilledButton.icon(
+              onPressed:
+                  _isUploadingCloudBackup ? null : _uploadCloudBackupNow,
+              icon: _isUploadingCloudBackup
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.upload, size: 18),
+              label: Text(_isUploadingCloudBackup ? 'Uploading...' : 'Upload'),
+              style: FilledButton.styleFrom(backgroundColor: color),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _loadPropertyInfo() async {
@@ -330,6 +448,8 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
   @override
   void dispose() {
     _notificationTimer?.cancel();
+    _clockTimer?.cancel();
+    _backupStatusTimer?.cancel();
     super.dispose();
   }
 
@@ -347,7 +467,48 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
     return Scaffold(
       drawer: _buildInventoryDrawer(),
       appBar: AppBar(
-        title: const Text('Inventory Dashboard'),
+        centerTitle: true,
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Inventory Dashboard',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(width: 18),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF5E35B1), Color(0xFF8E24AA)],
+                ),
+                borderRadius: BorderRadius.circular(9),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF5E35B1).withOpacity(0.22),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.schedule, size: 18, color: Colors.white),
+                  const SizedBox(width: 7),
+                  Text(
+                    '${DateFormat('dd MMM yyyy').format(_dashboardClock)}  |  ${DateFormat('hh:mm a').format(_dashboardClock)}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
         actions: [
           if (_userRole == 'ADMIN' && !isNetworkTerminal)
             Padding(
@@ -485,6 +646,7 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
+                  _cloudBackupBanner(),
                   _kpiRow(),
                   const SizedBox(height: 12),
 

@@ -1,15 +1,18 @@
 // backend/controllers/backup.controller.js
-const { getBackupStatus, toggleCloudBackup } = require("../../utils/backupTracker");
+const { getBackupStatus, updateSyncSuccess, toggleCloudBackup } = require("../../utils/backupTracker");
 const { spawn } = require("child_process");
-const fs = require("fs");
 const fsp = require("fs").promises;
 const path = require("path");
 const loadConfig = require("../../utils/decryptConfig");
 const { processBackup } = require("../../modules/backupService");
+const { uploadBackupViaScript, cleanOldBackups } = require("../../modules/driveService");
 const { decryptAndUnzip } = require("../../utils/decrypt");
+const { findPgBinary } = require("../../utils/pgBinFinder");
+const propertyDb = require("../../db/models");
+const runMigrations = require("../../utils/migrationRunner");
+const { sanitizeRestoreSql } = require("../../utils/sanitizeRestoreSql");
 
-const pgDumpPath = "C:\\Program Files\\PostgreSQL\\18\\bin\\pg_dump.exe";
-const psqlPath = "C:\\Program Files\\PostgreSQL\\18\\bin\\psql.exe";
+const psqlPath = findPgBinary("psql.exe");
 const isCompiled = typeof process.pkg !== "undefined";
 const baseDir = isCompiled ? path.dirname(process.execPath) : path.join(__dirname, "..", "..");
 
@@ -36,7 +39,9 @@ exports.getBackupStatusAlert = (req, res) => {
         // 4. Send the standard JSON response
         return res.status(200).json({
             success: true,
-            alert: alertType
+            alert: alertType,
+            lastSyncTime: status.lastSyncTime || null,
+            isCloudEnabled: Boolean(status.isCloudEnabled)
         });
 
     } catch (err) {
@@ -85,7 +90,68 @@ exports.takeManualBackup = async (req, res) => {
     }
 };
 
+exports.uploadBackupNow = async (req, res) => {
+    try {
+        if (String(req.user?.role || "").toUpperCase() !== "ADMIN") {
+            return res.status(403).json({ success: false, message: "Only an admin can upload a cloud backup." });
+        }
+
+        const outletCode = req.outlet_code;
+        const clientFile = path.join(baseDir, "client.json");
+        let clients;
+        try {
+            clients = JSON.parse(await fsp.readFile(clientFile, "utf8"));
+        } catch (error) {
+            console.error("Cloud upload client.json read failed:", error.message);
+            return res.status(409).json({
+                success: false,
+                message: "Client configuration is missing or invalid. Please log out and log in again, then retry the cloud upload."
+            });
+        }
+
+        const clientList = Array.isArray(clients) ? clients : [clients];
+        const client = clientList.find((entry) => entry?.outlet_code === outletCode);
+
+        if (!client) {
+            return res.status(409).json({
+                success: false,
+                message: "This outlet is missing from client.json. Please log out and log in again, then retry the cloud upload."
+            });
+        }
+
+        if (!client.folderId) {
+            return res.status(409).json({
+                success: false,
+                message: "This outlet has no cloud folder in client.json. Please log out and log in again, then retry the cloud upload."
+            });
+        }
+
+        const config = loadConfig();
+        const backupPath = await processBackup(config.db_database);
+        const fileName = path.basename(backupPath);
+        const stats = await fsp.stat(backupPath);
+        if (!stats.size) throw new Error("The generated backup file is empty.");
+
+        await uploadBackupViaScript(backupPath, fileName, client.folderId);
+        await cleanOldBackups(client.folderId);
+
+        const uploadedAt = Date.now();
+        updateSyncSuccess(outletCode, uploadedAt);
+
+        return res.json({
+            success: true,
+            message: "Cloud backup uploaded successfully.",
+            uploadedAt,
+            fileName
+        });
+    } catch (err) {
+        console.error("Manual cloud backup upload failed:", err);
+        return res.status(500).json({ success: false, error: err.message });
+    }
+};
+
 exports.restoreManualBackup = async (req, res) => {
+    let restoreDir;
     try {
         const { fileName, base64 } = req.body || {};
         if (!fileName || !base64) {
@@ -105,36 +171,51 @@ exports.restoreManualBackup = async (req, res) => {
         }
 
         const config = loadConfig();
-        const restoreDir = path.join(baseDir, "backups", "manual-restore");
+        restoreDir = path.join(
+            baseDir,
+            "backups",
+            `manual-restore-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+        );
         await fsp.mkdir(restoreDir, { recursive: true });
-        const inputPath = path.join(restoreDir, `${Date.now()}_${safeName}`);
+        const inputPath = path.join(restoreDir, safeName);
         await fsp.writeFile(inputPath, Buffer.from(base64, "base64"));
 
         let sqlPath = inputPath;
-        let tempZipPath = null;
         if (lowerName.endsWith(".enc")) {
-            tempZipPath = path.join(restoreDir, `${Date.now()}_restore.zip`);
+            const tempZipPath = path.join(restoreDir, "restore.zip");
             sqlPath = await decryptAndUnzip(inputPath, tempZipPath, restoreDir);
         }
 
+        const sanitizedSqlPath = path.join(restoreDir, "backup.restore.sql");
+        const sanitized = await sanitizeRestoreSql(sqlPath, sanitizedSqlPath);
+        console.log(`[RESTORE] Removed ${sanitized.removedCommands} source ownership/ACL commands; guarded ${sanitized.guardedDropCommands} DROP statements, ${sanitized.guardedAlterDrops} ALTER TABLE drops, and ${sanitized.guardedAlterTables} ALTER TABLE statements.`);
+
         await new Promise((resolve, reject) => {
             const env = { ...process.env, PGPASSWORD: config.db_password };
-            const args = ["-U", config.db_user, "-d", config.db_database, "-f", sqlPath];
+            const args = [
+                "-v", "ON_ERROR_STOP=1",
+                "-h", config.db_host || "127.0.0.1",
+                "-p", String(config.db_port || 5432),
+                "-U", config.db_user,
+                "-d", config.db_database,
+                "-f", sanitizedSqlPath
+            ];
+            console.log(`[RESTORE] Applying ${safeName} to ${config.db_database} using ${psqlPath}`);
             const restore = spawn(psqlPath, args, { env });
             let errText = "";
             restore.stderr.on("data", (d) => { errText += d.toString(); });
             restore.on("error", reject);
             restore.on("close", (code) => {
                 if (code === 0) resolve();
-                else reject(new Error(errText || `psql failed with code ${code}`));
+                else reject(new Error(errText.trim() || `psql restore failed with code ${code}`));
             });
         });
 
-        try {
-            if (fs.existsSync(inputPath)) await fsp.unlink(inputPath);
-            if (sqlPath !== inputPath && fs.existsSync(sqlPath)) await fsp.unlink(sqlPath);
-            if (tempZipPath && fs.existsSync(tempZipPath)) await fsp.unlink(tempZipPath);
-        } catch (_) { }
+        console.log("[RESTORE] Checking restored schema and running pending migrations...");
+        await propertyDb.authenticate();
+        await propertyDb.sync({ alter: false });
+        await runMigrations(propertyDb);
+        console.log("[RESTORE] Database migrations complete.");
 
         return res.json({
             success: true,
@@ -142,5 +223,11 @@ exports.restoreManualBackup = async (req, res) => {
         });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });
+    } finally {
+        if (restoreDir) {
+            try {
+                await fsp.rm(restoreDir, { recursive: true, force: true });
+            } catch (_) { }
+        }
     }
 };
