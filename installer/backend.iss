@@ -90,6 +90,16 @@ Filename: "powershell.exe"; \
 Parameters: "-ExecutionPolicy Bypass -WindowStyle Hidden -Command ""$p=Join-Path $env:ProgramData 'Webline\Inventory\PostgreSQL18Data'; if(Test-Path -LiteralPath $p){{ Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue }}"""; \
 Flags: runhidden waituntilterminated
 
+
+; ------------------------------------------------------------
+; Delete ONLY PostgreSQL binaries installed by this Webline
+; backend installer.
+; ------------------------------------------------------------
+
+Filename: "powershell.exe"; \
+Parameters: "-ExecutionPolicy Bypass -WindowStyle Hidden -Command ""$p=Join-Path '{app}' 'PostgreSQL18'; if(Test-Path -LiteralPath $p){{ Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue }}"""; \
+Flags: runhidden waituntilterminated
+
 [Code]
 
 const
@@ -97,7 +107,10 @@ const
 
   WEBLINE_PG_SERVICE = 'WeblineInventoryPostgreSQL18';
 
-  WEBLINE_DB_NAME = 'POSINV';
+  { PostgreSQL folds unquoted SQL identifiers to lowercase, and psql's
+    -d value is case-sensitive. Keep the configured name lowercase so the
+    CREATE DATABASE and subsequent connections refer to the same database. }
+  WEBLINE_DB_NAME = 'posinv';
 
   WEBLINE_DB_USER = 'inv_admin';
 
@@ -343,6 +356,49 @@ begin
   Result :=
     Result and
     (ResultCode = 0);
+end;
+
+
+{ ====================================================================== }
+{ REMOVE ONLY A STALE WEBLINE POSTGRESQL SERVICE                          }
+{ ====================================================================== }
+
+function RemoveStaleWeblinePostgresService(): Boolean;
+var
+  ResultCode: Integer;
+  Attempt: Integer;
+begin
+  Result := True;
+
+  if not ServiceExists(WEBLINE_PG_SERVICE) then
+    Exit;
+
+  Exec(
+    'sc.exe',
+    'stop "' + WEBLINE_PG_SERVICE + '"',
+    '',
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  );
+
+  Exec(
+    'sc.exe',
+    'delete "' + WEBLINE_PG_SERVICE + '"',
+    '',
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  );
+
+  for Attempt := 1 to 15 do
+  begin
+    Sleep(1000);
+    if not ServiceExists(WEBLINE_PG_SERVICE) then
+      Exit;
+  end;
+
+  Result := False;
 end;
 
 
@@ -1162,6 +1218,8 @@ begin
     LogPath +
     '" 2>&1' + CRLF +
 
+    '  if errorlevel 1 exit /b 1' + CRLF +
+
     ') else (' + CRLF +
 
     '  echo 3. Database ' + DbName + ' already exists. >> "' +
@@ -1441,6 +1499,7 @@ var
   DataDirectory: String;
   ServiceName: String;
   Parameters: String;
+  DebugTrace: String;
   ExistingBin: String;
   ExistingPort: String;
   PwFile: String;
@@ -1505,7 +1564,22 @@ begin
   { (Avoids EDB installer refusing to install parallel versions) }
   { ------------------------------------------------------------ }
 
-  if FindPostgresBinPath(ExistingBin, ExistingPort) and FileExists(AddBackslash(ExistingBin) + 'initdb.exe') then
+  { Prefer the PostgreSQL installation owned by this app. It is not in
+    the standard PostgreSQL registry locations, so without this check an
+    upgrade can launch the bundled installer again and fail with exit code 1. }
+  ExistingBin := AddBackslash(InstallPrefix) + 'bin\';
+
+  if not FileExists(ExistingBin + 'initdb.exe') then
+  begin
+    ExistingBin := '';
+
+    if FindPostgresBinPath(ExistingBin, ExistingPort) then
+    begin
+      ExistingBin := AddBackslash(ExistingBin);
+    end;
+  end;
+
+  if (ExistingBin <> '') and FileExists(ExistingBin + 'initdb.exe') then
   begin
     WizardForm.StatusLabel.Caption :=
       'Initializing dedicated Webline database cluster on port ' + FreePort + '...';
@@ -1672,6 +1746,40 @@ begin
   { Create directories                                           }
   { ------------------------------------------------------------ }
 
+  { If a previous install stopped before PostgreSQL initialized,
+    discard only the incomplete Webline data directory. Never
+    overwrite a cluster that already contains PG_VERSION. }
+  if FileExists(AddBackslash(DataDirectory) + 'PG_VERSION') then
+  begin
+    MsgBox(
+      'The Webline PostgreSQL data directory exists, but its PostgreSQL binaries were not found.' + CRLF + CRLF +
+      'The existing database was preserved. Restore the PostgreSQL18 folder or contact support before retrying.',
+      mbError,
+      MB_OK
+    );
+    Exit;
+  end;
+
+  { A previous failed/uninstall run can leave the Webline service
+    registered after its binaries were removed. Remove only this exact
+    product service before reinstalling into its owned paths. }
+  if not RemoveStaleWeblinePostgresService() then
+  begin
+    MsgBox(
+      'The Webline PostgreSQL service is still registered after cleanup was attempted.' + CRLF + CRLF +
+      'No database files were removed. Restart Windows and run setup again.',
+      mbError,
+      MB_OK
+    );
+    Exit;
+  end;
+
+  if DirExists(DataDirectory) then
+    DelTree(DataDirectory, True, True, True);
+
+  if DirExists(InstallPrefix) then
+    DelTree(InstallPrefix, True, True, True);
+
   ForceDirectories(
     InstallPrefix
   );
@@ -1718,6 +1826,17 @@ begin
 
     '--install_runtimes 0';
 
+  DebugTrace :=
+    ExpandConstant(
+      '{commonappdata}\Webline\Inventory\PostgreSQLInstaller.log'
+    );
+
+  DeleteFile(DebugTrace);
+
+  Parameters :=
+    Parameters +
+    ' --debugtrace "' + DebugTrace + '" --debuglevel 4';
+
 
   WizardForm.StatusLabel.Caption :=
     'Installing dedicated Webline PostgreSQL 18...';
@@ -1743,8 +1862,11 @@ begin
 
     MsgBox(
       'Webline PostgreSQL installation failed.' +
+      CRLF +
       'Installer exit code: ' +
-      IntToStr(ResultCode),
+      IntToStr(ResultCode) +
+      CRLF + CRLF +
+      'Diagnostic log: ' + DebugTrace,
       mbError,
       MB_OK
     );
@@ -2310,7 +2432,6 @@ begin
       InstallOK := InstallPostgres(MasterPassword, PgBin, DbPort);
       if not InstallOK then
       begin
-        MsgBox('PostgreSQL installation failed.', mbError, MB_OK);
         Exit;
       end;
 
