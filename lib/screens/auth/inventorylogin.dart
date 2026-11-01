@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:inventory/core/auth/auth_service.dart';
 import 'package:inventory/core/config/app_config.dart';
+import 'package:inventory/core/config/server_check.dart';
 import 'package:inventory/screens/settings/outlet_setup_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -34,6 +35,8 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
 
   bool _isloading = false;
   String currentVersion = "";
+  bool _serverConnected = false;
+  bool _checkingServer = true;
 
   // NEW: Focus nodes for keyboard navigation
   final FocusNode _usernameFocus = FocusNode();
@@ -44,6 +47,7 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
   void initState() {
     super.initState();
     getVersion();
+    _refreshServerStatus();
     if (AppConfig.outlets.isNotEmpty) {
       _selectedOutlet = AppConfig.outlets.first;
     }
@@ -57,6 +61,140 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _usernameFocus.requestFocus();
     });
+  }
+
+  Future<void> _refreshServerStatus() async {
+    if (mounted) setState(() => _checkingServer = true);
+    final health = await checkServer();
+    if (!mounted) return;
+    setState(() {
+      _serverConnected = health.isRunning;
+      _checkingServer = false;
+    });
+  }
+
+  Future<void> _showServerSettings() async {
+    final urlCtrl = TextEditingController(text: AppConfig.baseUrl);
+    final formKey = GlobalKey<FormState>();
+    bool saving = false;
+    String? status;
+    bool connected = _serverConnected;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.dns_rounded, color: Color(0xFF2563EB)),
+              SizedBox(width: 10),
+              Text('Server & Connectivity'),
+            ],
+          ),
+          content: SizedBox(
+            width: 480,
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Configure the active server endpoint URL for this workstation.',
+                  ),
+                  const SizedBox(height: 18),
+                  TextFormField(
+                    controller: urlCtrl,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                      labelText: 'Target Server URL / IP',
+                      hintText: 'http://192.168.1.100:3000',
+                      prefixIcon: Icon(Icons.link),
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (value) {
+                      final text = value?.trim() ?? '';
+                      final uri = Uri.tryParse(text);
+                      if (uri == null ||
+                          !{'http', 'https'}.contains(uri.scheme) ||
+                          uri.host.isEmpty) {
+                        return 'Enter a valid URL, for example http://192.168.1.100:3000';
+                      }
+                      return null;
+                    },
+                  ),
+                  if (status != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      status!,
+                      style: TextStyle(
+                        color: connected
+                            ? Colors.green.shade700
+                            : Colors.red.shade700,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (!(formKey.currentState?.validate() ?? false)) return;
+                      var url = urlCtrl.text.trim();
+                      while (url.endsWith('/')) {
+                        url = url.substring(0, url.length - 1);
+                      }
+                      setDialogState(() {
+                        saving = true;
+                        status = 'Saving and checking server…';
+                      });
+                      try {
+                        await AppConfig.saveConfig(url, AppConfig.outlets);
+                        final health = await checkServer();
+                        connected = health.isRunning;
+                        setDialogState(() {
+                          saving = false;
+                          status = connected
+                              ? 'Connected successfully.'
+                              : 'Saved, but the server is still unreachable. Check the URL and server.';
+                        });
+                        if (mounted) {
+                          setState(() {
+                            _serverConnected = connected;
+                            _checkingServer = false;
+                          });
+                        }
+                      } catch (error) {
+                        setDialogState(() {
+                          saving = false;
+                          status = 'Could not save server settings: $error';
+                          connected = false;
+                        });
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Save & Reconnect'),
+            ),
+          ],
+        ),
+      ),
+    );
+    urlCtrl.dispose();
+    if (mounted) _refreshServerStatus();
   }
 
   void getVersion() async {
@@ -438,6 +576,59 @@ class _InventoryLoginScreenState extends State<InventoryLoginScreen>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: _checkingServer
+                  ? Colors.blue.withOpacity(0.08)
+                  : _serverConnected
+                      ? Colors.green.withOpacity(0.08)
+                      : Colors.red.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: _checkingServer
+                    ? Colors.blue.withOpacity(0.3)
+                    : _serverConnected
+                        ? Colors.green.withOpacity(0.3)
+                        : Colors.red.withOpacity(0.3),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.circle,
+                  size: 9,
+                  color: _checkingServer
+                      ? Colors.blue
+                      : _serverConnected
+                          ? Colors.green
+                          : Colors.red,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    _checkingServer
+                        ? 'Checking server…'
+                        : _serverConnected
+                            ? 'Server • Online'
+                            : 'Server • Offline',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                TextButton.icon(
+                  onPressed: _showServerSettings,
+                  icon: const Icon(Icons.tune, size: 16),
+                  label: Text(_serverConnected ? 'Server' : 'Change server'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(

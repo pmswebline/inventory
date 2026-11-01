@@ -117,7 +117,7 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
     _verifyDataProtection();
     loadUser();
     _loadUserRole();
-    _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _dashboardClock = DateTime.now());
     });
     _backupStatusTimer = Timer.periodic(const Duration(minutes: 5), (_) {
@@ -497,7 +497,7 @@ class _UserInventoryDashboardState extends State<UserInventoryDashboard> {
                   const Icon(Icons.schedule, size: 18, color: Colors.white),
                   const SizedBox(width: 7),
                   Text(
-                    '${DateFormat('dd MMM yyyy').format(_dashboardClock)}  |  ${DateFormat('hh:mm a').format(_dashboardClock)}',
+                    '${DateFormat('dd MMM yyyy').format(_dashboardClock)}  |  ${DateFormat('hh:mm:ss a').format(_dashboardClock)}',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 20,

@@ -61,6 +61,11 @@ class _SplashScreenState extends State<SplashScreen> {
         _navigate(FullRecoveryScreen(message: health.message));
         break;
       case 'SERVER_DOWN':
+      case 'SERVER_ERROR':
+        // Keep login reachable while the configured server is offline so the
+        // workstation can be pointed at the correct server from the login UI.
+        _navigate(const InventoryLoginScreen());
+        break;
       default:
         _navigate(const ServerErrorScreen());
         break;
