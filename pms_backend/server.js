@@ -20,6 +20,8 @@ const dbMiddleware = require('./middlewares/db.middleware');
 const ensureDatabase = require("./utils/ensureDatabase");
 const runMigrations = require('./utils/migrationRunner');
 const rootDir = process.pkg ? path.dirname(process.execPath) : process.cwd();
+const isLocalInstalledServer = process.env.WEBLINE_LOCAL_SERVER === '1';
+const serverPortFile = path.join(rootDir, 'server_port.txt');
 
 
 const CLIENT_FILE = path.join(rootDir, "client.json");
@@ -176,6 +178,8 @@ app.use((err, req, res, next) => {
 
 // Helper: automatically persist active port to server_config.json so frontend connects seamlessly
 function updateServerConfigPort(assignedPort) {
+    if (!isLocalInstalledServer) return;
+
     try {
         const configPath = path.join(rootDir, 'server_config.json');
         let configData = {};
@@ -198,8 +202,34 @@ function updateServerConfigPort(assignedPort) {
     }
 }
 
+function readSavedServerPort() {
+    if (!isLocalInstalledServer || !fs.existsSync(serverPortFile)) return null;
+    try {
+        const value = fs.readFileSync(serverPortFile, 'utf8').trim();
+        if (!/^\d{1,5}$/.test(value)) return null;
+        const port = Number(value);
+        return port >= 1 && port <= 65535 ? port : null;
+    } catch (err) {
+        console.error('⚠️ [SYSTEM] Could not read server_port.txt:', err.message);
+        return null;
+    }
+}
+
+function saveServerPort(assignedPort) {
+    if (!isLocalInstalledServer) return;
+    try {
+        fs.writeFileSync(serverPortFile, `${assignedPort}\n`, 'utf8');
+        console.log(`✅ [SYSTEM] Local backend port saved to server_port.txt: ${assignedPort}`);
+    } catch (err) {
+        console.error('⚠️ [SYSTEM] Could not save server_port.txt:', err.message);
+    }
+}
+
 // Server port auto-detection & collision fallback
-const DEFAULT_PORT = parseInt(process.env.PORT, 10) || 3000;
+const configuredPort = parseInt(process.env.PORT, 10);
+const DEFAULT_PORT = (configuredPort >= 1 && configuredPort <= 65535)
+    ? configuredPort
+    : (readSavedServerPort() || 3000);
 const HOST = license.allowed_mode === 'ONLINE' ? '0.0.0.0' : '0.0.0.0';
 
 function startListening(portToTry, maxPort) {
@@ -223,6 +253,7 @@ function startListening(portToTry, maxPort) {
 
     serverInstance.listen(portToTry, HOST, () => {
         console.log(`🚀 PMS API running on http://${HOST}:${portToTry}`);
+        saveServerPort(portToTry);
         updateServerConfigPort(portToTry);
     });
 }

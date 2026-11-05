@@ -94,7 +94,9 @@ end;
 procedure UpdateLocalServerConfig;
 var
   ConfigPath: String;
+  ServerPortPath: String;
   ConfigText: AnsiString;
+  PortText: AnsiString;
   LowerText: String;
   BaseUrlKey: String;
   DefaultBaseUrl: String;
@@ -106,6 +108,7 @@ var
   I: Integer;
   Prefix: String;
   SaveOk: Boolean;
+  PortValue: Integer;
 begin
   { Client-only installations must keep their configured remote server URL. }
   if not WizardIsComponentSelected('backend') then
@@ -113,6 +116,13 @@ begin
 
   ConfigPath := ExpandConstant('{app}\server_config.json');
   DefaultBaseUrl := 'http://127.0.0.1:3000';
+  ServerPortPath := ExpandConstant('{app}\server_port.txt');
+  if FileExists(ServerPortPath) and LoadStringFromFile(ServerPortPath, PortText) then
+  begin
+    PortValue := StrToIntDef(Trim(PortText), 0);
+    if (PortValue >= 1) and (PortValue <= 65535) then
+      DefaultBaseUrl := 'http://127.0.0.1:' + IntToStr(PortValue);
+  end;
   BaseUrlKey := '"baseUrl"';
 
   if not FileExists(ConfigPath) then

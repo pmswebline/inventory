@@ -490,6 +490,59 @@ end;
 
 
 { ====================================================================== }
+{ SELECT AND SAVE LOCAL INVENTORY API PORT                                }
+{ ====================================================================== }
+
+function FindFreeApiPort(): String;
+var
+  Port: Integer;
+begin
+  Result := '';
+  for Port := 3000 to 3020 do
+  begin
+    if not IsTcpPortInUse(IntToStr(Port)) then
+    begin
+      Result := IntToStr(Port);
+      Exit;
+    end;
+  end;
+
+end;
+
+procedure EnsureServerPortFile;
+var
+  PortFile: String;
+  PortText: AnsiString;
+  PortValue: Integer;
+  SelectedPort: String;
+begin
+  PortFile := ExpandConstant('{app}\server_port.txt');
+  SelectedPort := '';
+
+  { Keep the previously selected local backend port across backend upgrades. }
+  if FileExists(PortFile) and LoadStringFromFile(PortFile, PortText) then
+  begin
+    PortValue := StrToIntDef(Trim(String(PortText)), 0);
+    if (PortValue >= 3000) and (PortValue <= 3020) then
+      SelectedPort := IntToStr(PortValue);
+  end;
+
+  { On first installation, choose an API port not currently in use. }
+  if SelectedPort = '' then
+    SelectedPort := FindFreeApiPort();
+
+  if SelectedPort = '' then
+  begin
+    Log('No free Inventory API port was found between 3000 and 3020.');
+    Exit;
+  end;
+
+  if not SaveStringToFile(PortFile, SelectedPort, False) then
+    Log('Could not write the selected Inventory API port to server_port.txt.');
+end;
+
+
+{ ====================================================================== }
 { FIND EXISTING POSTGRESQL                                                }
 { ====================================================================== }
 
@@ -2506,6 +2559,12 @@ begin
         '{app}\config.json'
       )
     );
+
+    { Select and persist the local API port before Inventory Installer reads it. }
+    Exec('taskkill.exe', '/F /T /IM inventory_server.exe', '',
+      SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Sleep(500);
+    EnsureServerPortFile;
 
 
     { ================================================================== }

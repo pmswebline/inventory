@@ -40,9 +40,16 @@ async function sanitizeRestoreSql(inputPath, outputPath) {
                     guardedDropCommands += 1;
                     return `${prefix}IF EXISTS ${remainder}`;
                 });
-                safeLine = safeLine.replace(/\bDROP\s+(CONSTRAINT|COLUMN)\s+(?!IF\s+EXISTS\b)/gi, (_command, objectType) => {
+                safeLine = safeLine.replace(/\bDROP\s+CONSTRAINT\s+(?:IF\s+EXISTS\s+)?([^;]+);/gi, (_command, target) => {
                     guardedAlterDrops += 1;
-                    return `DROP ${objectType} IF EXISTS `;
+                    const cascadeTarget = /\bCASCADE\s*$/i.test(target.trim())
+                        ? target.trim()
+                        : `${target.trimEnd()} CASCADE`;
+                    return `DROP CONSTRAINT IF EXISTS ${cascadeTarget};`;
+                });
+                safeLine = safeLine.replace(/\bDROP\s+COLUMN\s+(?!IF\s+EXISTS\b)/gi, () => {
+                    guardedAlterDrops += 1;
+                    return "DROP COLUMN IF EXISTS ";
                 });
                 safeLine = safeLine.replace(/^(\s*ALTER\s+TABLE\s+)(?!IF\s+EXISTS\b)/i, (_command, prefix) => {
                     guardedAlterTables += 1;
